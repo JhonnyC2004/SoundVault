@@ -14,12 +14,16 @@ import { createCorsMiddleware } from "./middleware/cors.js";
 import { PrismaAuthRepository } from "./repositories/auth-repository.js";
 import { CatalogRepository } from "./repositories/catalog-repository.js";
 import { HistoryRepository } from "./repositories/history-repository.js";
+import { PlaylistRepository } from "./repositories/playlist-repository.js";
+import { FavoriteRepository } from "./repositories/favorite-repository.js";
 import { TrackRepository } from "./repositories/track-repository.js";
 import { AuthService } from "./services/auth-service.js";
 import { AudioStreamService } from "./services/audio-stream-service.js";
 import { AudioUploadService } from "./services/audio-upload-service.js";
 import { CatalogService } from "./services/catalog-service.js";
 import { HistoryService } from "./services/history-service.js";
+import { PlaylistService } from "./services/playlist-service.js";
+import { FavoriteService } from "./services/favorite-service.js";
 import { SessionTokenService } from "./services/session-token-service.js";
 import { TrackService } from "./services/track-service.js";
 import { LocalAudioStorage } from "./storage/local-audio-storage.js";
@@ -27,6 +31,8 @@ import { createCatalogRoutes } from "./routes/catalog-routes.js";
 import { createAuthRoutes } from "./routes/auth-routes.js";
 import { createTrackRoutes } from "./routes/track-routes.js";
 import { createHistoryRoutes } from "./routes/history-routes.js";
+import { createPlaylistRoutes } from "./routes/playlist-routes.js";
+import { createFavoriteRoutes } from "./routes/favorite-routes.js";
 
 type BackendEnvironment = z.infer<typeof BackendEnvSchema>;
 
@@ -46,6 +52,14 @@ export function createApp(configuration: BackendEnvironment = env): Express {
   const trackService = new TrackService(trackRepository);
   const catalogService = new CatalogService(new CatalogRepository(), trackService);
   const historyService = new HistoryService(new HistoryRepository(), trackRepository);
+  const playlistService = new PlaylistService(
+    new PlaylistRepository(),
+    trackRepository,
+  );
+  const favoriteService = new FavoriteService(
+    new FavoriteRepository(),
+    trackRepository,
+  );
   const streamService = new AudioStreamService(trackRepository, audioStorage);
   const uploadService = new AudioUploadService(trackRepository, audioStorage, configuration);
 
@@ -66,6 +80,8 @@ export function createApp(configuration: BackendEnvironment = env): Express {
   );
   apiRouter.use(createCatalogRoutes(catalogService, authService));
   apiRouter.use("/me/history", createHistoryRoutes(historyService, authService));
+  apiRouter.use("/me/favorites", createFavoriteRoutes(favoriteService, authService));
+  apiRouter.use("/playlists", createPlaylistRoutes(playlistService, authService));
   app.use("/api", apiRouter);
   app.use((_request, _response, next) => {
     next(new HttpError(404, "NOT_FOUND", "Recurso no encontrado."));

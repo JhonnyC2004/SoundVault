@@ -11,10 +11,11 @@ const TrackPageSchema = z.object({
 export class CatalogService {
   constructor(private readonly api: ApiClient = getApiClient()) {}
 
-  async listTracks(): Promise<z.infer<typeof TrackPageSchema>["items"]> {
+  async listTracks(signal?: AbortSignal): Promise<z.infer<typeof TrackPageSchema>["items"]> {
     const page = await this.api.getJson(
       "/tracks?limit=100",
       TrackPageSchema,
+      signal,
     );
     return page.items;
   }

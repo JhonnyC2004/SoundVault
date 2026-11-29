@@ -26,6 +26,7 @@ export interface QueueEntry {
 export interface PlayerState extends AudioEngineState {
   track: PublicTrack | null;
   historyError: string | null;
+  historyRevision: number;
   queue: QueueEntry[];
   currentEntryId: string | null;
   shuffle: boolean;
@@ -69,6 +70,7 @@ export class PlayerService {
       ...engine.getSnapshot(),
       track: null,
       historyError: null,
+      historyRevision: 0,
       queue: [],
       currentEntryId: null,
       shuffle: false,
@@ -220,6 +222,7 @@ export class PlayerService {
       await this.historyRecorder(entry.track.id);
       if (requestId === this.requestId) {
         this.historyRecordedTrackId = entry.track.id;
+        this.update({ historyRevision: this.state.historyRevision + 1 });
       }
     } catch (error: unknown) {
       if (requestId === this.requestId) {

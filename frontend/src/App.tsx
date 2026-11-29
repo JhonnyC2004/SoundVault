@@ -1,5 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 
+import FavoritesView from "./components/FavoritesView";
+import { LibraryView, PlaylistDetailView } from "./components/PlaylistViews";
+import RecentHistory from "./components/RecentHistory";
+import RouteLink from "./components/RouteLink";
+import SearchView from "./components/SearchView";
+import TrackRow from "./components/TrackRow";
 import type { PublicTrack } from "./schemas/track";
 import { getCatalogService } from "./services/catalog-service";
 import { installPlayerShortcuts } from "./services/keyboard-shortcuts";
@@ -29,37 +35,6 @@ function usePathname(): [string, (path: string) => void] {
     }
   };
   return [pathname, navigate];
-}
-
-function RouteLink({
-  href,
-  navigate,
-  children,
-}: {
-  href: string;
-  navigate: (path: string) => void;
-  children: ReactNode;
-}) {
-  return (
-    <a
-      href={href}
-      onClick={(event) => {
-        if (
-          event.button !== 0
-          || event.metaKey
-          || event.ctrlKey
-          || event.shiftKey
-          || event.altKey
-        ) {
-          return;
-        }
-        event.preventDefault();
-        navigate(href);
-      }}
-    >
-      {children}
-    </a>
-  );
 }
 
 function formatTime(seconds: number): string {
@@ -97,12 +72,6 @@ function TrackCatalog({
     };
   }, []);
 
-  const playTrack = (track: PublicTrack): void => {
-    void playerStore.play(track).catch((playError: unknown) => {
-      console.error("Track playback failed.", playError);
-    });
-  };
-
   return (
     <section aria-labelledby="catalog-heading">
       <div className="section-heading">
@@ -125,30 +94,23 @@ function TrackCatalog({
       {!loading && !error && tracks.length > 0 && (
         <ul className="track-list" aria-label="Pistas del catálogo">
           {tracks.map((track) => (
-            <li className="track-row" key={track.id}>
-              <button
-                className="track-play"
-                aria-label={`Reproducir ${track.title}`}
-                onClick={() => playTrack(track)}
-              >
-                ▶
-              </button>
-              <div className="track-info">
-                <strong>{track.title}</strong>
-                <span>{track.artist.name}{track.album ? ` · ${track.album.title}` : ""}</span>
-              </div>
-              <span className="track-duration">{formatTime(track.durationMs / 1000)}</span>
-              <button
-                className="icon-button"
-                aria-label={`Añadir ${track.title} a la cola`}
-                onClick={() => playerStore.addToQueue(track)}
-              >
-                +
-              </button>
-            </li>
+            <TrackRow
+              key={track.id}
+              track={track}
+              actions={(
+                <button
+                  className="icon-button"
+                  aria-label={`Añadir ${track.title} a la cola`}
+                  onClick={() => playerStore.addToQueue(track)}
+                >
+                  +
+                </button>
+              )}
+            />
           ))}
         </ul>
       )}
+      <RecentHistory navigate={onNavigate} />
     </section>
   );
 }
@@ -164,19 +126,13 @@ function MainRoute({
     return <TrackCatalog onNavigate={navigate} />;
   }
   if (pathname === "/search") {
-    return (
-      <section>
-        <p className="eyebrow">Encuentra tu próxima pista</p>
-        <h1>Buscar</h1>
-        <label className="search-field">
-          <span className="visually-hidden">Buscar en el catálogo</span>
-          <input type="search" placeholder="Pistas, artistas o álbumes" />
-        </label>
-        <p className="section-description">
-          La búsqueda del catálogo estará disponible próximamente.
-        </p>
-      </section>
-    );
+    return <SearchView navigate={navigate} />;
+  }
+  if (pathname === "/library") {
+    return <LibraryView navigate={navigate} />;
+  }
+  if (pathname === "/favorites") {
+    return <FavoritesView navigate={navigate} />;
   }
 
   const routeLabels: Record<string, string> = {
@@ -188,6 +144,9 @@ function MainRoute({
   const playlistMatch = pathname.match(/^\/playlists\/([^/]+)$/);
   const artistMatch = pathname.match(/^\/artists\/([^/]+)$/);
   const albumMatch = pathname.match(/^\/albums\/([^/]+)$/);
+  if (playlistMatch?.[1]) {
+    return <PlaylistDetailView playlistId={playlistMatch[1]} navigate={navigate} />;
+  }
   const title = routeLabels[pathname]
     ?? (playlistMatch ? "Playlist" : artistMatch ? "Artista" : albumMatch ? "Álbum" : "Página no encontrada");
 

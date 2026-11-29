@@ -138,6 +138,25 @@ export class TrackRepository {
     });
   }
 
+  async findVisibleIds(
+    ids: string[],
+    userId: string | undefined,
+  ): Promise<string[]> {
+    const visibility: Prisma.TrackWhereInput = userId
+      ? {
+          OR: [
+            { visibility: "PUBLIC" },
+            { uploadedById: userId },
+          ],
+        }
+      : { visibility: "PUBLIC" };
+    const tracks = await prisma.track.findMany({
+      where: { AND: [{ id: { in: ids } }, visibility] },
+      select: { id: true },
+    });
+    return tracks.map(({ id }) => id);
+  }
+
   async createUploadedTrack(input: {
     title: string;
     artistName: string;

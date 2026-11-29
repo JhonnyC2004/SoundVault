@@ -16,16 +16,16 @@ Backlog de implementación de SoundVault. Estados permitidos: `Pendiente`, `En p
 | T-10 | 3 | Implementar rutas base, layout oscuro y reproductor inferior persistente | T-09 | Sidebar, área principal, player fijo y panel cola/letras siguen layout UX; cambio de ruta mantiene montada la instancia de player | Hecho |
 | T-11 | 3 | Implementar AudioEngine singleton y resolución de fuente API | T-08, T-10 | Play/pausa/seek funcionan con stream; singleton conserva elemento y posición tras navegación; errores de stream llegan al store sin catch silencioso | Hecho |
 | T-12 | 3 | Implementar cola, Fisher–Yates, repeat, hotkeys y Media Session | T-11 | Tests reproducibles verifican cada entrada una vez/ciclo, sin repetición inmediata, modos repeat, exclusión de campos de texto y acciones Media Session compatibles; cola sobrevive navegación | Hecho |
-
-**Alcance acordado para T-12:** la cola vive en el singleton y se conserva al cambiar de ruta; restaurar `player_state` tras recarga mediante Dexie queda diferido, sin incluir descargas offline ni Cache API en esta etapa.
-| T-13 | 4 | Implementar CRUD de playlists y lectura según visibilidad/rol | T-03, T-05 | Owner crea/edita/borra; privado no se filtra; Editor/Viewer tienen permisos esperados; playlist pública no concede acceso a tracks privados | Pendiente |
-| T-14 | 4 | Implementar añadir/quitar/reordenar, permisos y drag-and-drop accesible | T-13 | Duplicados devuelven conflicto; orden completo persiste atómicamente; rollback UI ante fallo; teclado puede mover pista y lector anuncia posición | Pendiente |
-| T-15 | 4 | Implementar favoritos y vistas de colección | T-05, T-10 | PUT/DELETE idempotentes; clave única impide duplicados; favoritos paginados se recuperan tras recarga | Pendiente |
-| T-16 | 4 | Implementar UI de búsqueda, resultados por tipo, filtros y recientes | T-05, T-10 | Debounce de 300 ms, paginación, respuesta obsoleta ignorada; pistas/artistas/álbumes/playlists enlazan a rutas correctas | Pendiente |
+| T-13 | 4 | Implementar CRUD de playlists y lectura según visibilidad/rol | T-03, T-05 | Owner crea/edita/borra; privado no se filtra; Editor/Viewer tienen permisos esperados; playlist pública no concede acceso a tracks privados | Hecho |
+| T-14 | 4 | Implementar añadir/quitar/reordenar, permisos y drag-and-drop accesible | T-13 | Duplicados devuelven conflicto; orden completo persiste atómicamente; rollback UI ante fallo; teclado puede mover pista y lector anuncia posición | Hecho |
+| T-15 | 4 | Implementar favoritos y vistas de colección | T-05, T-10 | PUT/DELETE idempotentes; clave única impide duplicados; favoritos paginados se recuperan tras recarga | Hecho |
+| T-16 | 4 | Implementar UI de búsqueda, resultados por tipo, filtros y recientes | T-05, T-10 | Debounce de 300 ms, paginación, respuesta obsoleta ignorada; pistas/artistas/álbumes/playlists enlazan a rutas correctas | Hecho |
 | T-17 | 5 | Implementar estado de red, fallback app shell y reconciliación al reconectar | T-09, T-11 | Tests offline/online verifican que cola y posición se conservan; una fuente local no se reinicia al reconectar; sin cache audio implícito | Pendiente |
 | T-18 | 5 | Implementar Dexie/Cache API y descarga individual con progreso/checksum | T-08, T-17 | Estados `pending/downloading/completed/error`; bytes persisten tras recarga; checksum malo o descarga parcial nunca es reproducible; cálculo de bytes excluye parciales | Pendiente |
 | T-19 | 5 | Implementar descarga completa de playlist, cuota y gestor de espacio | T-14, T-18 | Descarga paginada sin duplicar tracks, máximo 2 concurrentes, progreso total; falla parcial visible; cuota insuficiente no borra completados y permite reintento | Pendiente |
 | T-20 | 5 | Ejecutar suite de integración/regresión, accesibilidad y rendimiento offline | T-12, T-15, T-16, T-19 | Pruebas HU-01–HU-13 cubiertas en rutas principales; catálogo/playlist paginados; reproducción descargada funciona en modo avión; `npm run lint`, `npm run typecheck`, `npm test` en verde | Pendiente |
+
+**Alcance acordado para T-12:** la cola vive en el singleton y se conserva al cambiar de ruta; restaurar `player_state` tras recarga mediante Dexie queda diferido, sin incluir descargas offline ni Cache API en esta etapa.
 
 ## Mapa de trazabilidad HU → contrato → tarea
 
@@ -36,10 +36,10 @@ Backlog de implementación de SoundVault. Estados permitidos: `Pendiente`, `En p
 | HU-03 cola | `player_state` Dexie | T-12 |
 | HU-04 shuffle | Fisher–Yates en PlayerService | T-12 |
 | HU-05 repeat | `player_state` / PlayerService | T-12 |
-| HU-06 CRUD playlist | `/playlists` | T-13 |
-| HU-07 reorder | `PUT /playlists/:playlistId/order` | T-14 |
-| HU-08 favoritos | `/me/favorites` | T-15 |
-| HU-09 búsqueda | `GET /search` | T-05, T-16 |
+| HU-06 CRUD playlist | `GET/POST /playlists`, `GET/PATCH/DELETE /playlists/:playlistId`, `GET/PUT/DELETE /playlists/:playlistId/members/:userId` | T-13 |
+| HU-07 reorder | `POST/DELETE /playlists/:playlistId/tracks`, `PUT /playlists/:playlistId/order` | T-14 |
+| HU-08 favoritos | `GET /me/favorites`, `PUT/DELETE /me/favorites/:trackId` | T-15 |
+| HU-09 búsqueda | `GET /search?q=&type=&limit=&cursor=` | T-05, T-16 |
 | HU-10 descarga pista | `GET /tracks/:trackId/stream` + `offline_tracks`, `download_queue`, Cache API | T-08, T-18 |
 | HU-11 playlist offline | `GET /playlists/:playlistId/tracks` + streams | T-14, T-19 |
 | HU-12 red/fallback | `navigator.onLine`, OfflineStorage, AudioSourceResolver | T-17 a T-20 |

@@ -1,0 +1,593 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+
+import RouteLink from "./RouteLink";
+import TrackRow from "./TrackRow";
+import type { PublicTrack } from "../schemas/track";
+import {
+  type PlaylistMember,
+  type PlaylistSummary,
+  type PlaylistTrack,
+} from "../schemas/playlist";
+import { ApiRequestError } from "../services/api-client";
+import { getCatalogService } from "../services/catalog-service";
+import { getPlaylistService } from "../services/playlist-service";
+import { persistPlaylistOrder } from "../services/playlist-order";
+
+function messageFromError(error: unknown, fallback: string): string {
+  return error instanceof ApiRequestError ? error.message : fallback;
+}
+
+async function loadAllTracks(
+  playlistId: string,
+  signal?: AbortSignal,
+): Promise<PlaylistTrack[]> {
+  const tracks: PlaylistTrack[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await getPlaylistService().listTracks(playlistId, 100, cursor, signal);
+    tracks.push(...page.items);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return tracks;
+}
+
+export function LibraryView({
+  navigate,
+}: {
+  navigate: (path: string) => void;
+}) {
+  const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [visibility, setVisibility] = useState<"PRIVATE" | "PUBLIC">("PRIVATE");
+  const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void getPlaylistService().list(100, undefined, controller.signal).then((page) => {
+      setPlaylists(page.items);
+      setNextCursor(page.nextCursor);
+      setLoading(false);
+    }).catch((requestError: unknown) => {
+      if (!controller.signal.aborted) {
+        setError(messageFromError(requestError, "No se pudo cargar la biblioteca."));
+        setLoading(false);
+      }
+    });
+    return () => controller.abort();
+  }, []);
+
+  const createPlaylist = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    setCreating(true);
+    setError(null);
+    void getPlaylistService().create({
+      name,
+      description: description.trim() ? description : undefined,
+      visibility,
+    }).then((playlist) => {
+      navigate(`/playlists/${playlist.id}`);
+    }).catch((requestError: unknown) => {
+      setError(messageFromError(requestError, "No se pudo crear la playlist."));
+      setCreating(false);
+    });
+  };
+
+  const loadMore = (): void => {
+    if (!nextCursor || loadingMore) {
+      return;
+    }
+    setLoadingMore(true);
+    setError(null);
+    void getPlaylistService().list(100, nextCursor).then((page) => {
+      setPlaylists((current) => [...current, ...page.items]);
+      setNextCursor(page.nextCursor);
+    }).catch((requestError: unknown) => {
+      setError(messageFromError(requestError, "No se pudieron cargar más playlists."));
+    }).finally(() => setLoadingMore(false));
+  };
+
+  return (
+    <section aria-labelledby="library-heading">
+      <p className="eyebrow">Tu música</p>
+      <h1 id="library-heading">Biblioteca</h1>
+      <p className="section-description">Organiza y comparte playlists.</p>
+      {error && <p className="notice notice-error" role="alert">{error}</p>}
+
+      <form className="playlist-create-form" onSubmit={createPlaylist}>
+        <h2>Crear playlist</h2>
+        <label>
+          Nombre
+          <input
+            required
+            maxLength={100}
+            value={name}
+            onChange={(event) => setName(event.currentTarget.value)}
+          />
+        </label>
+        <label>
+          Descripción
+          <textarea
+            maxLength={500}
+            value={description}
+            onChange={(event) => setDescription(event.currentTarget.value)}
+          />
+        </label>
+        <label>
+          Visibilidad
+          <select
+            value={visibility}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (value === "PRIVATE" || value === "PUBLIC") {
+                setVisibility(value);
+              }
+            }}
+          >
+            <option value="PRIVATE">Privada</option>
+            <option value="PUBLIC">Pública</option>
+          </select>
+        </label>
+        <button className="button button-primary" disabled={creating || !name.trim()}>
+          {creating ? "Creando…" : "Crear playlist"}
+        </button>
+      </form>
+
+      <div className="collection-heading">
+        <h2>Playlists disponibles</h2>
+        <RouteLink href="/favorites" navigate={navigate}>Ver favoritos</RouteLink>
+      </div>
+      {loading && <p role="status">Cargando playlists…</p>}
+      {!loading && !error && playlists.length === 0 && (
+        <p className="empty-state">Todavía no hay playlists en tu biblioteca.</p>
+      )}
+      {!loading && playlists.length > 0 && (
+        <ul className="playlist-list">
+          {playlists.map((playlist) => (
+            <li key={playlist.id}>
+              <RouteLink href={`/playlists/${playlist.id}`} navigate={navigate}>
+                <strong>{playlist.name}</strong>
+                <span>{playlist.description || "Sin descripción"} · {playlist.trackCount} pistas</span>
+                <span className="playlist-badge">
+                  {playlist.visibility === "PUBLIC" ? "Pública" : "Privada"} · {playlist.role}
+                </span>
+              </RouteLink>
+            </li>
+          ))}
+        </ul>
+      )}
+      {nextCursor && (
+        <button
+          className="button button-secondary load-more"
+          disabled={loadingMore}
+          onClick={loadMore}
+        >
+          {loadingMore ? "Cargando…" : "Cargar más"}
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function PlaylistDetailView({
+  playlistId,
+  navigate,
+}: {
+  playlistId: string;
+  navigate: (path: string) => void;
+}) {
+  const [playlist, setPlaylist] = useState<PlaylistSummary | null>(null);
+  const [tracks, setTracks] = useState<PlaylistTrack[]>([]);
+  const confirmedTracks = useRef<PlaylistTrack[]>([]);
+  const draggedTrackId = useRef<string | null>(null);
+  const [members, setMembers] = useState<PlaylistMember[]>([]);
+  const [availableTracks, setAvailableTracks] = useState<PublicTrack[]>([]);
+  const [selectedTrackId, setSelectedTrackId] = useState("");
+  const [memberId, setMemberId] = useState("");
+  const [memberRole, setMemberRole] = useState<"EDITOR" | "VIEWER">("VIEWER");
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [visibility, setVisibility] = useState<"PRIVATE" | "PUBLIC">("PRIVATE");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = async (): Promise<void> => {
+      try {
+        const summary = await getPlaylistService().get(playlistId, controller.signal);
+        const loadedTracks = await loadAllTracks(playlistId, controller.signal);
+        if (controller.signal.aborted) {
+          return;
+        }
+        setPlaylist(summary);
+        setName(summary.name);
+        setDescription(summary.description ?? "");
+        setVisibility(summary.visibility);
+        setTracks(loadedTracks);
+        confirmedTracks.current = loadedTracks;
+        if (summary.role === "OWNER" || summary.role === "EDITOR") {
+          try {
+            const catalog = await getCatalogService().listTracks(controller.signal);
+            if (!controller.signal.aborted) {
+              setAvailableTracks(catalog);
+            }
+          } catch (catalogError: unknown) {
+            if (!controller.signal.aborted) {
+              setError(messageFromError(catalogError, "No se pudo cargar el catálogo de pistas."));
+            }
+          }
+          const result = await getPlaylistService().listMembers(
+            playlistId,
+            controller.signal,
+          );
+          if (!controller.signal.aborted) {
+            setMembers(result.items);
+          }
+        }
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      } catch (requestError: unknown) {
+        if (!controller.signal.aborted) {
+          setError(messageFromError(requestError, "No se pudo cargar la playlist."));
+          setLoading(false);
+        }
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [playlistId]);
+
+  const canEdit = playlist?.role === "OWNER" || playlist?.role === "EDITOR";
+  const isOwner = playlist?.role === "OWNER";
+  const existingTrackIds = new Set(tracks.map(({ track }) => track.id));
+
+  const refreshTracks = async (): Promise<void> => {
+    const loadedTracks = await loadAllTracks(playlistId);
+    setTracks(loadedTracks);
+    confirmedTracks.current = loadedTracks;
+  };
+
+  const moveTrack = (trackId: string, destination: number): void => {
+    if (!canEdit || savingOrder) {
+      return;
+    }
+    const currentIndex = tracks.findIndex(({ track }) => track.id === trackId);
+    if (currentIndex < 0 || destination < 0 || destination >= tracks.length || currentIndex === destination) {
+      return;
+    }
+    const next = [...tracks];
+    const [moved] = next.splice(currentIndex, 1);
+    if (!moved) {
+      return;
+    }
+    next.splice(destination, 0, moved);
+    setTracks(next);
+    setSavingOrder(true);
+    setError(null);
+    void persistPlaylistOrder(
+      tracks,
+      currentIndex,
+      destination,
+      ({ track }) => track.id,
+      (trackIds) => getPlaylistService().reorder(playlistId, trackIds),
+    ).then((result) => {
+      if (result.ok) {
+        confirmedTracks.current = result.items;
+        setTracks(result.items);
+        setAnnouncement(`Pista movida a la posición ${destination + 1} de ${result.items.length}.`);
+        return;
+      }
+      setTracks(result.items);
+      setError(messageFromError(result.error, "No se pudo guardar el nuevo orden."));
+      setAnnouncement("No se guardó el cambio; se restauró el orden anterior.");
+    }).finally(() => setSavingOrder(false));
+  };
+
+  const updatePlaylist = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (!canEdit || saving) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    void getPlaylistService().update(playlistId, {
+      name,
+      description: description.trim() ? description : null,
+      ...(isOwner ? { visibility } : {}),
+    }).then((updated) => {
+      setPlaylist(updated);
+      setAnnouncement("Playlist actualizada.");
+    }).catch((requestError: unknown) => {
+      setError(messageFromError(requestError, "No se pudo actualizar la playlist."));
+    }).finally(() => setSaving(false));
+  };
+
+  const deletePlaylist = (): void => {
+    if (!isOwner || !window.confirm("¿Eliminar esta playlist? Los archivos de audio no se borrarán.")) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    void getPlaylistService().delete(playlistId).then(() => {
+      navigate("/library");
+    }).catch((requestError: unknown) => {
+      setError(messageFromError(requestError, "No se pudo eliminar la playlist."));
+      setSaving(false);
+    });
+  };
+
+  const addTrack = (): void => {
+    if (!canEdit || !selectedTrackId) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    void getPlaylistService().addTracks(playlistId, [selectedTrackId]).then(async () => {
+      await refreshTracks();
+      setSelectedTrackId("");
+    }).catch((requestError: unknown) => {
+      setError(messageFromError(requestError, "No se pudo añadir la pista."));
+    }).finally(() => setSaving(false));
+  };
+
+  const removeTrack = (trackId: string, title: string): void => {
+    if (!canEdit || !window.confirm(`¿Quitar “${title}” de esta playlist?`)) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    void getPlaylistService().removeTrack(playlistId, trackId).then(refreshTracks)
+      .catch((requestError: unknown) => {
+        setError(messageFromError(requestError, "No se pudo quitar la pista."));
+      }).finally(() => setSaving(false));
+  };
+
+  const addMember = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (!isOwner || !memberId.trim()) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    void getPlaylistService().setMemberRole(playlistId, memberId.trim(), memberRole)
+      .then(async () => {
+        const result = await getPlaylistService().listMembers(playlistId);
+        setMembers(result.items);
+        setMemberId("");
+      }).catch((requestError: unknown) => {
+        setError(messageFromError(requestError, "No se pudo actualizar el miembro."));
+      }).finally(() => setSaving(false));
+  };
+
+  const removeMember = (userId: string): void => {
+    if (!isOwner || !window.confirm("¿Quitar a este miembro de la playlist?")) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    void getPlaylistService().removeMember(playlistId, userId).then(() => {
+      setMembers((current) => current.filter((member) => member.userId !== userId));
+    }).catch((requestError: unknown) => {
+      setError(messageFromError(requestError, "No se pudo quitar al miembro."));
+    }).finally(() => setSaving(false));
+  };
+
+  const available = availableTracks.filter((track) => !existingTrackIds.has(track.id));
+
+  return (
+    <section aria-labelledby="playlist-heading">
+      <RouteLink href="/library" navigate={navigate}>← Biblioteca</RouteLink>
+      {loading && <p role="status">Cargando playlist…</p>}
+      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {!loading && playlist && (
+        <>
+          <p className="eyebrow">{playlist.visibility === "PUBLIC" ? "Playlist pública" : "Playlist privada"}</p>
+          <h1 id="playlist-heading">{playlist.name}</h1>
+          <p className="section-description">
+            {playlist.description || "Sin descripción"} · {tracks.length} pistas · Rol: {playlist.role}
+          </p>
+
+          {canEdit && (
+            <form className="playlist-create-form playlist-edit-form" onSubmit={updatePlaylist}>
+              <h2>Detalles</h2>
+              <label>
+                Nombre
+                <input required maxLength={100} value={name} onChange={(event) => setName(event.currentTarget.value)} />
+              </label>
+              <label>
+                Descripción
+                <textarea maxLength={500} value={description} onChange={(event) => setDescription(event.currentTarget.value)} />
+              </label>
+              {isOwner && (
+                <label>
+                  Visibilidad
+                  <select
+                    value={visibility}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value;
+                      if (value === "PRIVATE" || value === "PUBLIC") {
+                        setVisibility(value);
+                      }
+                    }}
+                  >
+                    <option value="PRIVATE">Privada</option>
+                    <option value="PUBLIC">Pública</option>
+                  </select>
+                </label>
+              )}
+              <div className="form-actions">
+                <button className="button button-primary" disabled={saving}>Guardar cambios</button>
+                {isOwner && (
+                  <button className="button button-danger" type="button" disabled={saving} onClick={deletePlaylist}>
+                    Eliminar playlist
+                  </button>
+                )}
+              </div>
+            </form>
+          )}
+
+          {canEdit && (
+            <div className="add-track-form">
+              <label htmlFor="playlist-track-select">Añadir una pista</label>
+              <select
+                id="playlist-track-select"
+                value={selectedTrackId}
+                onChange={(event) => setSelectedTrackId(event.currentTarget.value)}
+              >
+                <option value="">Selecciona una pista</option>
+                {available.map((track) => (
+                  <option value={track.id} key={track.id}>
+                    {track.title} — {track.artist.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="button button-secondary"
+                disabled={saving || savingOrder || !selectedTrackId}
+                onClick={addTrack}
+              >
+                Añadir pista
+              </button>
+            </div>
+          )}
+
+          <div className="collection-heading">
+            <h2>Pistas</h2>
+            {savingOrder && <span role="status">Guardando orden…</span>}
+          </div>
+          <p id="reorder-help" className="section-description">
+            {canEdit
+              ? "Arrastra una pista o selecciónala y usa Alt + flecha arriba/abajo para reordenar."
+              : "Orden de reproducción de esta playlist."}
+          </p>
+          {tracks.length === 0 && <p className="empty-state">Esta playlist todavía no tiene pistas.</p>}
+          {tracks.length > 0 && (
+            <ul className="track-list playlist-track-list" aria-label="Pistas de la playlist">
+              {tracks.map(({ track }, index) => (
+                <TrackRow
+                  key={track.id}
+                  track={track}
+                  showFavorite={false}
+                  rowProps={{
+                    tabIndex: canEdit ? 0 : undefined,
+                    draggable: canEdit && !savingOrder,
+                    "aria-roledescription": canEdit ? "Pista reordenable" : undefined,
+                    "aria-describedby": canEdit ? "reorder-help" : undefined,
+                    onDragStart: () => { draggedTrackId.current = track.id; },
+                    onDragOver: (event) => {
+                      if (canEdit && !savingOrder) {
+                        event.preventDefault();
+                      }
+                    },
+                    onDrop: (event) => {
+                      event.preventDefault();
+                      const sourceId = draggedTrackId.current;
+                      draggedTrackId.current = null;
+                      if (sourceId) {
+                        moveTrack(sourceId, index);
+                      }
+                    },
+                    onDragEnd: () => { draggedTrackId.current = null; },
+                    onKeyDown: (event) => {
+                      if (
+                        !canEdit
+                        || savingOrder
+                        || event.defaultPrevented
+                        || !event.altKey
+                        || (event.key !== "ArrowUp" && event.key !== "ArrowDown")
+                      ) {
+                        return;
+                      }
+                      event.preventDefault();
+                      moveTrack(track.id, index + (event.key === "ArrowUp" ? -1 : 1));
+                    },
+                    "aria-label": canEdit
+                      ? `${track.title}, posición ${index + 1} de ${tracks.length}`
+                      : undefined,
+                  }}
+                  actions={(
+                    <>
+                      <span className="track-position" aria-hidden="true">{index + 1}</span>
+                      {canEdit && (
+                        <button
+                          className="icon-button"
+                          aria-label={`Quitar ${track.title} de la playlist`}
+                          disabled={saving || savingOrder}
+                          onClick={() => removeTrack(track.id, track.title)}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </>
+                  )}
+                />
+              ))}
+            </ul>
+          )}
+          <p className="visually-hidden" aria-live="polite">{announcement}</p>
+
+          {(playlist.role === "OWNER" || playlist.role === "EDITOR") && (
+            <section className="members-section" aria-labelledby="members-heading">
+              <h2 id="members-heading">Miembros</h2>
+              {members.length === 0 && <p className="section-description">No hay miembros añadidos.</p>}
+              <ul className="member-list">
+                {members.map((member) => (
+                  <li key={member.userId}>
+                    <span>{member.displayName} · {member.role}</span>
+                    {isOwner && (
+                      <button
+                        className="icon-button"
+                        aria-label={`Quitar a ${member.displayName} de la playlist`}
+                        disabled={saving}
+                        onClick={() => removeMember(member.userId)}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {isOwner && (
+                <form className="member-form" onSubmit={addMember}>
+                  <label>
+                    ID de usuario
+                    <input
+                      required
+                      value={memberId}
+                      onChange={(event) => setMemberId(event.currentTarget.value)}
+                    />
+                  </label>
+                  <label>
+                    Permiso
+                    <select
+                      value={memberRole}
+                      onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        if (value === "EDITOR" || value === "VIEWER") {
+                          setMemberRole(value);
+                        }
+                      }}
+                    >
+                      <option value="VIEWER">Lector</option>
+                      <option value="EDITOR">Editor</option>
+                    </select>
+                  </label>
+                  <button className="button button-secondary" disabled={saving}>Añadir miembro</button>
+                </form>
+              )}
+            </section>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

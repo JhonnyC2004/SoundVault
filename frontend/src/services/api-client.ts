@@ -33,8 +33,12 @@ export class ApiClient {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
-  getJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
-    return this.requestJson(path, schema, { method: "GET" });
+  getJson<T>(
+    path: string,
+    schema: z.ZodType<T>,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    return this.requestJson(path, schema, { method: "GET", signal });
   }
 
   async postJson<T>(
@@ -66,6 +70,58 @@ export class ApiClient {
     });
   }
 
+  async putJson<T>(
+    path: string,
+    body: unknown,
+    schema: z.ZodType<T>,
+  ): Promise<T> {
+    const csrfToken = await this.getCsrfToken();
+    return this.requestJson(path, schema, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async patchJson<T>(
+    path: string,
+    body: unknown,
+    schema: z.ZodType<T>,
+  ): Promise<T> {
+    const csrfToken = await this.getCsrfToken();
+    return this.requestJson(path, schema, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async putVoid(path: string, body: unknown): Promise<void> {
+    const csrfToken = await this.getCsrfToken();
+    await this.requestVoid(path, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async deleteVoid(path: string): Promise<void> {
+    const csrfToken = await this.getCsrfToken();
+    await this.requestVoid(path, {
+      method: "DELETE",
+      headers: { "X-CSRF-Token": csrfToken },
+    });
+  }
+
   private async getCsrfToken(): Promise<string> {
     if (this.csrfToken) {
       return this.csrfToken;
@@ -90,18 +146,7 @@ export class ApiClient {
     schema: z.ZodType<T>,
     init: RequestInit,
   ): Promise<T> {
-    const response = await this.fetcher.call(
-      globalThis,
-      `${this.baseUrl.replace(/\/+$/, "")}${path}`,
-      {
-        ...init,
-        credentials: "include",
-        headers: {
-          Accept: "application/json",
-          ...init.headers,
-        },
-      },
-    );
+    const response = await this.send(path, init);
 
     let responseBody: unknown;
     try {
@@ -115,19 +160,6 @@ export class ApiClient {
       );
     }
 
-    if (!response.ok) {
-      const error = ApiErrorResponseSchema.safeParse(responseBody);
-      if (error.success && error.data.error.code === "CSRF_INVALID") {
-        this.csrfToken = undefined;
-      }
-      throw new ApiRequestError(
-        response.status,
-        error.success ? error.data.error.code : "REQUEST_FAILED",
-        error.success ? error.data.error.message : "La solicitud no se pudo completar.",
-        error.success ? error.data.error.requestId : null,
-      );
-    }
-
     const parsed = schema.safeParse(responseBody);
     if (!parsed.success) {
       throw new ApiRequestError(
@@ -138,6 +170,45 @@ export class ApiClient {
       );
     }
     return parsed.data;
+  }
+
+  private async requestVoid(path: string, init: RequestInit): Promise<void> {
+    await this.send(path, init);
+  }
+
+  private async send(path: string, init: RequestInit): Promise<Response> {
+    const response = await this.fetcher.call(
+      globalThis,
+      `${this.baseUrl.replace(/\/+$/, "")}${path}`,
+      {
+        ...init,
+        credentials: "include",
+        headers: {
+          Accept: "application/json",
+          ...init.headers,
+        },
+      },
+    );
+    if (response.ok) {
+      return response;
+    }
+
+    let responseBody: unknown;
+    try {
+      responseBody = await response.json();
+    } catch {
+      responseBody = undefined;
+    }
+    const error = ApiErrorResponseSchema.safeParse(responseBody);
+    if (error.success && error.data.error.code === "CSRF_INVALID") {
+      this.csrfToken = undefined;
+    }
+    throw new ApiRequestError(
+      response.status,
+      error.success ? error.data.error.code : "REQUEST_FAILED",
+      error.success ? error.data.error.message : "La solicitud no se pudo completar.",
+      error.success ? error.data.error.requestId : null,
+    );
   }
 }
 

@@ -75,6 +75,7 @@ describe("PlayerService", () => {
       isPlaying: true,
     });
     expect(recordHistory).toHaveBeenCalledTimes(1);
+    expect(player.getSnapshot().historyRevision).toBe(1);
 
     const unsubscribe = player.subscribe(() => undefined);
     unsubscribe();
@@ -85,14 +86,17 @@ describe("PlayerService", () => {
     await player.play(firstTrack);
     expect(audio.loadCount).toBe(loadsBeforeRouteChange);
     expect(recordHistory).toHaveBeenCalledTimes(1);
+    expect(player.getSnapshot().historyRevision).toBe(1);
 
     audio.dispatchEvent(new Event("ended"));
     await player.play(firstTrack);
     expect(recordHistory).toHaveBeenCalledTimes(2);
+    expect(player.getSnapshot().historyRevision).toBe(2);
 
     await player.play(secondTrack);
     expect(player.getSnapshot().track?.id).toBe(secondTrack.id);
     expect(recordHistory).toHaveBeenCalledTimes(3);
+    expect(player.getSnapshot().historyRevision).toBe(3);
   });
 
   it("surfaces history failures without stopping successful playback", async () => {
@@ -110,6 +114,7 @@ describe("PlayerService", () => {
     await player.play(firstTrack);
     expect(player.getSnapshot().isPlaying).toBe(true);
     expect(player.getSnapshot().historyError).toBe("HISTORY_RECORD_FAILED");
+    expect(player.getSnapshot().historyRevision).toBe(0);
   });
 
   it("plays each shuffled queue entry once and avoids repeating the last track", async () => {

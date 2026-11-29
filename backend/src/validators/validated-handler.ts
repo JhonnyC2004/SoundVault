@@ -71,3 +71,24 @@ export function validateParamsAndQuery<
     await controller({ params: params.data, query: query.data }, request, response, next);
   };
 }
+
+export function validateParamsAndBody<
+  ParamsSchema extends z.ZodType,
+  BodySchema extends z.ZodType,
+>(
+  paramsSchema: ParamsSchema,
+  bodySchema: BodySchema,
+  controller: ValidatedController<{
+    params: Inferred<ParamsSchema>;
+    body: Inferred<BodySchema>;
+  }>,
+): RequestHandler {
+  return async (request, response, next) => {
+    const params = paramsSchema.safeParse(request.params);
+    const body = bodySchema.safeParse(request.body);
+    if (!params.success || !body.success) {
+      throw new HttpError(400, "VALIDATION_ERROR", "Solicitud no válida.");
+    }
+    await controller({ params: params.data, body: body.data }, request, response, next);
+  };
+}
