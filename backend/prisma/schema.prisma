@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlaylistVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+enum PlaylistRole {
+  EDITOR
+  VIEWER
+}
+
+enum TrackVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+model User {
+  id                     String           @id @default(uuid()) @db.Uuid
+  email                  String           @unique
+  passwordHash           String
+  displayName            String
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+  uploadedTracks         Track[]          @relation("TrackUploader")
+  playlists              Playlist[]       @relation("PlaylistOwner")
+  playlistMembership     PlaylistMember[]
+  playlistTrackAdditions PlaylistTrack[]
+  favorites              UserFavorite[]
+  playHistory            PlayHistory[]
+}
+
+model Artist {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String
+  normalizedName String   @unique
+  createdAt      DateTime @default(now())
+  albums         Album[]
+  tracks         Track[]
+}
+
+model Album {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String
+  artistId  String   @db.Uuid
+  coverKey  String?
+  createdAt DateTime @default(now())
+  artist    Artist   @relation(fields: [artistId], references: [id], onDelete: Restrict)
+  tracks    Track[]
+
+  @@unique([artistId, title])
+  @@index([artistId, title])
+}
+
+model Track {
+  id                String         @id @default(uuid()) @db.Uuid
+  title             String
+  artistId          String         @db.Uuid
+  albumId           String?        @db.Uuid
+  uploadedById      String         @db.Uuid
+  visibility        TrackVisibility @default(PRIVATE)
+  durationMs        Int
+  mimeType          String
+  sizeBytes         BigInt
+  licenseName       String         @default("User-authorized")
+  sourceAttribution String?
+  storageKey        String         @unique
+  checksum          String
+  coverKey          String?
+  version           Int            @default(1)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  artist            Artist         @relation(fields: [artistId], references: [id], onDelete: Restrict)
+  album             Album?         @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  uploadedBy        User           @relation("TrackUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  playlistTracks    PlaylistTrack[]
+  favorites          UserFavorite[]
+  playHistory        PlayHistory[]
+
+  @@index([artistId, title])
+  @@index([albumId])
+  @@index([uploadedById, createdAt])
+}
+
+model Playlist {
+  id          String             @id @default(uuid()) @db.Uuid
+  ownerId     String             @db.Uuid
+  name        String
+  description String?
+  visibility  PlaylistVisibility @default(PRIVATE)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  owner       User               @relation("PlaylistOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  tracks      PlaylistTrack[]
+  members     PlaylistMember[]
+
+  @@index([ownerId, updatedAt])
+  @@index([visibility, updatedAt])
+}
+
+model PlaylistTrack {
+  playlistId String   @db.Uuid
+  trackId    String   @db.Uuid
+  position   Int
+  addedAt    DateTime @default(now())
+  addedById  String?  @db.Uuid
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  addedBy    User?    @relation(fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@id([playlistId, trackId])
+  @@index([playlistId, position])
+  @@index([trackId])
+}
+
+model PlaylistMember {
+  playlistId String       @db.Uuid
+  userId     String       @db.Uuid
+  role       PlaylistRole
+  createdAt  DateTime     @default(now())
+  playlist   Playlist     @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([playlistId, userId])
+  @@index([userId, createdAt])
+}
+
+model UserFavorite {
+  userId    String   @db.Uuid
+  trackId   String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@id([userId, trackId])
+  @@index([userId, createdAt])
+}
+
+model PlayHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  trackId    String   @db.Uuid
+  playedAt   DateTime @default(now())
+  progressMs Int      @default(0)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@index([userId, playedAt])
+  @@index([trackId])
+}

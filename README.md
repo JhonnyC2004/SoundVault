@@ -11,7 +11,7 @@ La documentación normativa está separada por ámbito:
 - [Índice completo de documentos](./docs/README.md).
 - [Reglas para Copilot](./.github/copilot-instructions.md).
 
-Consulta los contratos antes de implementar funcionalidades. El repositorio está en fase documental; el backlog de implementación está en [docs/tecnico/05-backlog-fases.md](./docs/tecnico/05-backlog-fases.md).
+Consulta los contratos antes de implementar funcionalidades. El trabajo inicial configura la base del monorepo y los contratos técnicos; el backlog de implementación está en [docs/tecnico/05-backlog-fases.md](./docs/tecnico/05-backlog-fases.md).
 
 ## Estructura
 
@@ -23,3 +23,18 @@ docs/tecnico/ # Contratos y especificaciones técnicas
 ```
 
 El catálogo debe contener demos libres de derechos o contenido subido/licenciado con autorización. No se extrae audio de servicios de terceros.
+
+## Desarrollo local
+
+Requisitos: Node.js y Docker Compose. Copia `.env.example` a `.env` y sustituye los valores locales de ejemplo antes de usar el entorno fuera de desarrollo.
+
+```powershell
+Copy-Item .env.example .env
+npm install
+docker compose up -d postgres
+npm run db:generate --workspace backend
+npm run db:migrate --workspace backend
+npm run db:seed --workspace backend
+```
+
+La base de pruebas se inicia por separado con `docker compose --profile test up -d postgres-test`; sus datos son temporales. El seed de esta fase solo verifica la conexión y no crea catálogo; es intencional para no adelantar T-04. Los comandos `npm run lint`, `npm run typecheck` y `npm test` ejecutan las verificaciones de ambos workspaces desde la raíz.

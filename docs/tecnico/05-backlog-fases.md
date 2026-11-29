@@ -4,8 +4,8 @@ Backlog de implementación de SoundVault. Estados permitidos: `Pendiente`, `En p
 
 | ID | Fase | Tarea | Dependencias | Criterio de aceptación | Estado |
 |---|---|---|---|---|---|
-| T-01 | 1 | Inicializar monorepo `frontend/` y `backend/`, TypeScript `strict`, scripts lint/typecheck/test y Vitest | — | `npm run lint`, `npm run typecheck` y `npm test` pasan en estructura mínima; configuración valida env mediante Zod; ninguna app funcional aún | Pendiente |
-| T-02 | 1 | Configurar Docker PostgreSQL, Prisma schema, migraciones y seed reproducible | T-01 | `docker compose up` inicia DB de desarrollo; migración limpia crea todos los modelos requeridos; seed se puede repetir sin duplicar registros | Pendiente |
+| T-01 | 1 | Inicializar monorepo `frontend/` y `backend/`, TypeScript `strict`, scripts lint/typecheck/test y Vitest | — | `npm run lint`, `npm run typecheck` y `npm test` pasan en estructura mínima; configuración valida env mediante Zod; ninguna app funcional aún | Hecho |
+| T-02 | 1 | Configurar Docker PostgreSQL, Prisma schema, migraciones y seed reproducible | T-01 | `docker compose up` inicia DB de desarrollo; migración limpia crea todos los modelos requeridos; seed se puede repetir sin duplicar registros | Hecho |
 | T-03 | 1 | Implementar registro/login JWT, cookie segura, CSRF y límites de tasa | T-02 | Pruebas cubren credenciales válidas/invalidas, cookie, CSRF, expiración y rate limit; nunca se persiste contraseña en claro | Pendiente |
 | T-04 | 1 | Cargar catálogo demo con licencia libre y metadatos Artist/Album/Track | T-02, T-03 | Seed crea mínimo 10 pistas públicas y autorizadas distribuidas en 3 artistas y 3 álbumes; registra licencia/atribución por pista; `GET /tracks` las lista y ningún archivo se sirve desde webroot | Pendiente |
 | T-05 | 2 | Implementar repositorios/capas de catálogo, artistas, álbumes, búsqueda e historial | T-03, T-04 | Endpoints paginan hasta 100, aplican permisos y Zod; pruebas verifican búsqueda por tipo, cursor y últimas 50 reproducciones | Pendiente |
