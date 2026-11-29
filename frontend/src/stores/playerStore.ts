@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { PlayerState } from "../services/player-service";
 import { getPlayerService } from "../services/player-service";
 import type { PublicTrack } from "../schemas/track";
+import type { RepeatMode } from "../services/media-session";
 
 export const playerStore = {
   getSnapshot(): PlayerState {
@@ -22,6 +23,45 @@ export const playerStore = {
   },
   setVolume(volume: number): void {
     getPlayerService().setVolume(volume);
+  },
+  togglePlayback(): void {
+    getPlayerService().togglePlayback();
+  },
+  seekBy(seconds: number): void {
+    getPlayerService().seekBy(seconds);
+  },
+  changeVolumeBy(amount: number): void {
+    getPlayerService().changeVolumeBy(amount);
+  },
+  toggleMute(): void {
+    getPlayerService().toggleMute();
+  },
+  addToQueue(track: PublicTrack) {
+    return getPlayerService().addToQueue(track);
+  },
+  removeFromQueue(entryId: string): Promise<void> {
+    return getPlayerService().removeFromQueue(entryId);
+  },
+  moveQueueEntry(entryId: string, destinationIndex: number): void {
+    getPlayerService().moveQueueEntry(entryId, destinationIndex);
+  },
+  playEntry(entryId: string): Promise<void> {
+    return getPlayerService().playEntry(entryId);
+  },
+  nextTrack(): void {
+    getPlayerService().nextTrack();
+  },
+  previousTrack(): void {
+    getPlayerService().previousTrack();
+  },
+  setShuffle(shuffle: boolean): void {
+    getPlayerService().setShuffle(shuffle);
+  },
+  setRepeatMode(mode: RepeatMode): void {
+    getPlayerService().setRepeatMode(mode);
+  },
+  cycleRepeatMode(): void {
+    getPlayerService().cycleRepeatMode();
   },
 };
 

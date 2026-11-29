@@ -12,6 +12,7 @@ class FakeAudio extends EventTarget implements AudioElementLike {
   volume = 1;
   src = "";
   crossOrigin: string | null = null;
+  loadCount = 0;
 
   async play(): Promise<void> {
     this.paused = false;
@@ -24,6 +25,7 @@ class FakeAudio extends EventTarget implements AudioElementLike {
   }
 
   load(): void {
+    this.loadCount += 1;
     this.dispatchEvent(new Event("loadedmetadata"));
   }
 }
@@ -76,10 +78,12 @@ describe("PlayerService", () => {
 
     const unsubscribe = player.subscribe(() => undefined);
     unsubscribe();
+    const loadsBeforeRouteChange = audio.loadCount;
     expect(player.getSnapshot().track?.id).toBe(firstTrack.id);
     expect(player.getSnapshot().isPlaying).toBe(true);
 
     await player.play(firstTrack);
+    expect(audio.loadCount).toBe(loadsBeforeRouteChange);
     expect(recordHistory).toHaveBeenCalledTimes(1);
 
     audio.dispatchEvent(new Event("ended"));
@@ -106,5 +110,129 @@ describe("PlayerService", () => {
     await player.play(firstTrack);
     expect(player.getSnapshot().isPlaying).toBe(true);
     expect(player.getSnapshot().historyError).toBe("HISTORY_RECORD_FAILED");
+  });
+
+  it("plays each shuffled queue entry once and avoids repeating the last track", async () => {
+    const audio = new FakeAudio();
+    const player = new PlayerService(
+      new AudioEngine(() => audio),
+      new AudioSourceResolver("https://api.example/api"),
+      async () => undefined,
+      () => 0,
+    );
+    const thirdTrack: PublicTrack = {
+      ...secondTrack,
+      id: "00000000-0000-4000-8000-000000000004",
+      title: "Third track",
+    };
+
+    await player.play(firstTrack);
+    player.addToQueue(secondTrack);
+    player.addToQueue(thirdTrack);
+    player.setShuffle(true);
+    player.setRepeatMode("all");
+
+    const cycle = [player.getSnapshot().track?.id];
+    audio.dispatchEvent(new Event("ended"));
+    cycle.push(player.getSnapshot().track?.id);
+    audio.dispatchEvent(new Event("ended"));
+    cycle.push(player.getSnapshot().track?.id);
+
+    expect(new Set(cycle)).toEqual(new Set([
+      firstTrack.id,
+      secondTrack.id,
+      thirdTrack.id,
+    ]));
+    const completedTrackId = player.getSnapshot().track?.id;
+    audio.dispatchEvent(new Event("ended"));
+    expect(player.getSnapshot().track?.id).not.toBe(completedTrackId);
+  });
+
+  it("applies repeat one and repeat off when a track ends", async () => {
+    const oneAudio = new FakeAudio();
+    const onePlayer = new PlayerService(
+      new AudioEngine(() => oneAudio),
+      new AudioSourceResolver("https://api.example/api"),
+      async () => undefined,
+    );
+    await onePlayer.play(firstTrack);
+    onePlayer.setRepeatMode("one");
+    oneAudio.dispatchEvent(new Event("ended"));
+
+    expect(onePlayer.getSnapshot()).toMatchObject({
+      track: firstTrack,
+      isPlaying: true,
+      ended: false,
+    });
+    expect(oneAudio.loadCount).toBe(1);
+
+    const offAudio = new FakeAudio();
+    const offPlayer = new PlayerService(
+      new AudioEngine(() => offAudio),
+      new AudioSourceResolver("https://api.example/api"),
+      async () => undefined,
+    );
+    await offPlayer.play(firstTrack);
+    const secondEntry = offPlayer.addToQueue(secondTrack);
+    await offPlayer.playEntry(secondEntry.entryId);
+    offAudio.dispatchEvent(new Event("ended"));
+
+    expect(offPlayer.getSnapshot()).toMatchObject({
+      track: secondTrack,
+      isPlaying: false,
+      ended: true,
+    });
+  });
+
+  it("keeps completed shuffle entries out when adding a track mid-cycle", async () => {
+    const audio = new FakeAudio();
+    const player = new PlayerService(
+      new AudioEngine(() => audio),
+      new AudioSourceResolver("https://api.example/api"),
+      async () => undefined,
+      () => 0,
+    );
+    const thirdTrack: PublicTrack = {
+      ...secondTrack,
+      id: "00000000-0000-4000-8000-000000000004",
+      title: "Third track",
+    };
+
+    await player.play(firstTrack);
+    player.addToQueue(secondTrack);
+    player.setShuffle(true);
+    audio.dispatchEvent(new Event("ended"));
+    expect(player.getSnapshot().track?.id).toBe(secondTrack.id);
+
+    player.addToQueue(thirdTrack);
+    audio.dispatchEvent(new Event("ended"));
+    expect(player.getSnapshot().track?.id).toBe(thirdTrack.id);
+  });
+
+  it("reorders and removes queue entries without losing the selected next entry", async () => {
+    const audio = new FakeAudio();
+    const player = new PlayerService(
+      new AudioEngine(() => audio),
+      new AudioSourceResolver("https://api.example/api"),
+      async () => undefined,
+    );
+
+    await player.play(firstTrack);
+    const secondEntry = player.addToQueue(secondTrack);
+    const thirdTrack: PublicTrack = {
+      ...secondTrack,
+      id: "00000000-0000-4000-8000-000000000004",
+      title: "Third track",
+    };
+    const thirdEntry = player.addToQueue(thirdTrack);
+    player.moveQueueEntry(thirdEntry.entryId, 1);
+    await player.removeFromQueue(player.getSnapshot().currentEntryId ?? "");
+
+    expect(player.getSnapshot().queue.map(({ entryId }) => entryId)).toEqual([
+      thirdEntry.entryId,
+      secondEntry.entryId,
+    ]);
+    expect(player.getSnapshot().currentEntryId).toBe(thirdEntry.entryId);
+    expect(player.getSnapshot().track?.id).toBe(thirdTrack.id);
   });
 });

@@ -90,7 +90,8 @@ export class ApiClient {
     schema: z.ZodType<T>,
     init: RequestInit,
   ): Promise<T> {
-    const response = await this.fetcher(
+    const response = await this.fetcher.call(
+      globalThis,
       `${this.baseUrl.replace(/\/+$/, "")}${path}`,
       {
         ...init,

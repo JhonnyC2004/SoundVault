@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "SoundVault",
+  "short_name": "SoundVault",
+  "description": "Tu música autorizada, sin anuncios y en un solo lugar.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0B0F17",
+  "theme_color": "#0B0F17",
+  "icons": [
+    {
+      "src": "/icons/soundvault.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
