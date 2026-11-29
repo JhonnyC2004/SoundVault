@@ -6,5 +6,21 @@ export const BackendEnvSchema = z.object({
   DATABASE_URL: z.string().url(),
   DATABASE_TEST_URL: z.string().url().optional(),
   JWT_SECRET: z.string().min(32),
+  JWT_ISSUER: z.string().min(1).default("soundvault"),
+  JWT_AUDIENCE: z.string().min(1).default("soundvault-api"),
+  SESSION_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
   CORS_ORIGIN: z.string().url(),
+  AUDIO_STORAGE_DIR: z.string().min(1).default("./.data/audio"),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(900_000),
+  RATE_LIMIT_CSRF_MAX: z.coerce.number().int().min(1).default(30),
+  RATE_LIMIT_REGISTER_MAX: z.coerce.number().int().min(1).default(5),
+  RATE_LIMIT_LOGIN_MAX: z.coerce.number().int().min(1).default(10),
+}).superRefine((configuration, context) => {
+  if (configuration.NODE_ENV === "test" && !configuration.DATABASE_TEST_URL) {
+    context.addIssue({
+      code: "custom",
+      path: ["DATABASE_TEST_URL"],
+      message: "DATABASE_TEST_URL is required in test mode.",
+    });
+  }
 });

@@ -37,4 +37,6 @@ npm run db:migrate --workspace backend
 npm run db:seed --workspace backend
 ```
 
-La base de pruebas se inicia por separado con `docker compose --profile test up -d postgres-test`; sus datos son temporales. El seed de esta fase solo verifica la conexión y no crea catálogo; es intencional para no adelantar T-04. Los comandos `npm run lint`, `npm run typecheck` y `npm test` ejecutan las verificaciones de ambos workspaces desde la raíz.
+El catálogo demo usa audio sintético original bajo licencia CC0 y el seed lo actualiza de forma idempotente. La base de pruebas se inicia por separado con `docker compose --profile test up -d postgres-test`; sus datos son temporales. Los comandos `npm run lint`, `npm run typecheck` y `npm test` ejecutan las verificaciones de ambos workspaces desde la raíz.
+
+El backend ejecuta las pruebas de integración contra `DATABASE_TEST_URL`; antes, inicia `postgres-test`. `npm test` genera el cliente Prisma y aplica las migraciones a esa base aislada antes de correr Vitest.
