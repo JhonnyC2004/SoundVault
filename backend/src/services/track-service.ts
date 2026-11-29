@@ -29,7 +29,7 @@ export interface TrackPage {
   nextCursor: string | null;
 }
 
-function toPublicTrack(track: PublicTrackRecord): PublicTrack {
+export function toPublicTrack(track: PublicTrackRecord): PublicTrack {
   if (track.sizeBytes > BigInt(Number.MAX_SAFE_INTEGER)) {
     throw new HttpError(500, "INTERNAL_ERROR", "Error interno del servidor.");
   }
@@ -58,9 +58,10 @@ export class TrackService {
     limit: number,
     encodedCursor: string | undefined,
     userId: string | undefined,
+    filters: { artistId?: string; albumId?: string } = {},
   ): Promise<TrackPage> {
     const cursor = decodeTrackCursor(encodedCursor);
-    const records = await this.repository.listVisible(limit + 1, cursor, userId);
+    const records = await this.repository.listVisible(limit + 1, cursor, userId, filters);
     const hasNextPage = records.length > limit;
     const pageRecords = hasNextPage ? records.slice(0, limit) : records;
     const lastTrack = pageRecords.at(-1);
@@ -74,5 +75,13 @@ export class TrackService {
           })
         : null,
     };
+  }
+
+  async getById(id: string, userId: string | undefined): Promise<PublicTrack> {
+    const track = await this.repository.findVisibleById(id, userId);
+    if (!track) {
+        throw new HttpError(404, "NOT_FOUND", "Pista no encontrada.");
+    }
+    return toPublicTrack(track);
   }
 }

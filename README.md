@@ -40,3 +40,7 @@ npm run db:seed --workspace backend
 El catálogo demo usa audio sintético original bajo licencia CC0 y el seed lo actualiza de forma idempotente. La base de pruebas se inicia por separado con `docker compose --profile test up -d postgres-test`; sus datos son temporales. Los comandos `npm run lint`, `npm run typecheck` y `npm test` ejecutan las verificaciones de ambos workspaces desde la raíz.
 
 El backend ejecuta las pruebas de integración contra `DATABASE_TEST_URL`; antes, inicia `postgres-test`. `npm test` genera el cliente Prisma y aplica las migraciones a esa base aislada antes de correr Vitest.
+
+La API incluye catálogo de artistas/álbumes, búsqueda, historial, upload privado y streaming HTTP Range. El upload requiere sesión, CSRF y `rightsConfirmed=true`; `UPLOAD_MAX_BYTES`, `UPLOAD_MAX_DURATION_SECONDS` y `RATE_LIMIT_UPLOAD_MAX` configuran sus límites. Los archivos temporales se eliminan al terminar y los bytes persistidos quedan fuera del webroot.
+
+En el frontend, `AudioEngine` y `PlayerService` son singletons desacoplados de las vistas; el hook `usePlayerStore` permite observar el reproductor sin manipular el elemento de audio desde componentes. La cola avanzada, la persistencia offline y la interfaz completa pertenecen a tareas posteriores del backlog.

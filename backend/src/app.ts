@@ -12,12 +12,21 @@ import { createOriginGuard } from "./middleware/origin-guard.js";
 import { csrfProtection } from "./middleware/csrf.js";
 import { createCorsMiddleware } from "./middleware/cors.js";
 import { PrismaAuthRepository } from "./repositories/auth-repository.js";
+import { CatalogRepository } from "./repositories/catalog-repository.js";
+import { HistoryRepository } from "./repositories/history-repository.js";
 import { TrackRepository } from "./repositories/track-repository.js";
 import { AuthService } from "./services/auth-service.js";
+import { AudioStreamService } from "./services/audio-stream-service.js";
+import { AudioUploadService } from "./services/audio-upload-service.js";
+import { CatalogService } from "./services/catalog-service.js";
+import { HistoryService } from "./services/history-service.js";
 import { SessionTokenService } from "./services/session-token-service.js";
 import { TrackService } from "./services/track-service.js";
+import { LocalAudioStorage } from "./storage/local-audio-storage.js";
+import { createCatalogRoutes } from "./routes/catalog-routes.js";
 import { createAuthRoutes } from "./routes/auth-routes.js";
 import { createTrackRoutes } from "./routes/track-routes.js";
+import { createHistoryRoutes } from "./routes/history-routes.js";
 
 type BackendEnvironment = z.infer<typeof BackendEnvSchema>;
 
@@ -32,7 +41,13 @@ export function createApp(configuration: BackendEnvironment = env): Express {
       ttlSeconds: configuration.SESSION_TTL_SECONDS,
     }),
   );
-  const trackService = new TrackService(new TrackRepository());
+  const trackRepository = new TrackRepository();
+  const audioStorage = new LocalAudioStorage(configuration.AUDIO_STORAGE_DIR);
+  const trackService = new TrackService(trackRepository);
+  const catalogService = new CatalogService(new CatalogRepository(), trackService);
+  const historyService = new HistoryService(new HistoryRepository(), trackRepository);
+  const streamService = new AudioStreamService(trackRepository, audioStorage);
+  const uploadService = new AudioUploadService(trackRepository, audioStorage, configuration);
 
   const app = express();
   app.disable("x-powered-by");
@@ -45,7 +60,12 @@ export function createApp(configuration: BackendEnvironment = env): Express {
   const apiRouter = express.Router();
   apiRouter.use(csrfProtection);
   apiRouter.use("/auth", createAuthRoutes(authService, configuration));
-  apiRouter.use("/tracks", createTrackRoutes(trackService, authService));
+  apiRouter.use(
+    "/tracks",
+    createTrackRoutes(trackService, authService, streamService, uploadService, configuration),
+  );
+  apiRouter.use(createCatalogRoutes(catalogService, authService));
+  apiRouter.use("/me/history", createHistoryRoutes(historyService, authService));
   app.use("/api", apiRouter);
   app.use((_request, _response, next) => {
     next(new HttpError(404, "NOT_FOUND", "Recurso no encontrado."));

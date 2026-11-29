@@ -3,6 +3,8 @@ import { z } from "zod";
 export const TracksQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().min(1).max(512).optional(),
+  artistId: z.string().uuid().optional(),
+  albumId: z.string().uuid().optional(),
 }).strict();
 
 export const TrackCursorSchema = z.object({
