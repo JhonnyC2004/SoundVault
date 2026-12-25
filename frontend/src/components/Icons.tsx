@@ -345,3 +345,22 @@ export function IconRotateCcw(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function IconEdit(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+    </SvgIcon>
+  );
+}
+
+export function IconShare(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M12 15V3" />
+      <path d="m7.5 7.5 4.5-4.5 4.5 4.5" />
+      <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+    </SvgIcon>
+  );
+}

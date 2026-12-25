@@ -1,0 +1,156 @@
+import { useEffect, useState } from "react";
+
+import type { LyricsFormat, TrackLyrics } from "../schemas/lyrics";
+import type { PublicTrack } from "../schemas/track";
+import { ApiRequestError } from "../services/api-client";
+import { getLyricsService } from "../services/lyrics-service";
+import { IconX } from "./Icons";
+
+export default function LyricsEditorSheet({
+  open,
+  track,
+  initialLyrics,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  track: PublicTrack;
+  initialLyrics: TrackLyrics | null;
+  onClose: () => void;
+  onSaved: (saved: TrackLyrics) => void;
+}) {
+  const [format, setFormat] = useState<LyricsFormat>(initialLyrics?.format ?? "LRC");
+  const [language, setLanguage] = useState(initialLyrics?.language ?? "es");
+  const [content, setContent] = useState(initialLyrics?.content ?? "");
+  const [syncOffsetMs, setSyncOffsetMs] = useState(initialLyrics?.syncOffsetMs ?? 0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) {
+    return null;
+  }
+
+  const handleSubmit = (event: React.FormEvent): void => {
+    event.preventDefault();
+    if (!content.trim()) {
+      setError("Escribe o pega al menos una línea.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    void getLyricsService().saveForTrack(track.id, {
+      format,
+      content: content.trim(),
+      language: language.trim() || "es",
+      syncOffsetMs: Math.round(syncOffsetMs),
+    }).then((saved) => {
+      onSaved(saved);
+      onClose();
+    }).catch((requestError: unknown) => {
+      setError(
+        requestError instanceof ApiRequestError
+          ? requestError.message
+          : "No se pudieron guardar las letras.",
+      );
+    }).finally(() => setSaving(false));
+  };
+
+  return (
+    <div
+      className="eq-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Editor de letras"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <form className="eq-sheet lyrics-editor-sheet" onSubmit={handleSubmit}>
+        <header className="eq-header">
+          <div>
+            <h2>Editar letras</h2>
+            <span className="eq-subtitle">{track.title} · {track.artist.name}</span>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Cerrar editor de letras"
+            onClick={onClose}
+          >
+            <IconX size={20} />
+          </button>
+        </header>
+
+        <div className="lyrics-editor-row">
+          <label className="filter-field">
+            Formato
+            <select
+              value={format}
+              onChange={(event) => setFormat(event.currentTarget.value as LyricsFormat)}
+            >
+              <option value="LRC">LRC (sincronizado)</option>
+              <option value="TTML">TTML (palabra/sílaba)</option>
+              <option value="PLAIN">Texto plano</option>
+            </select>
+          </label>
+          <label className="filter-field">
+            Idioma
+            <input
+              type="text"
+              maxLength={12}
+              value={language}
+              onChange={(event) => setLanguage(event.currentTarget.value)}
+            />
+          </label>
+          <label className="filter-field">
+            Offset (ms)
+            <input
+              type="number"
+              min={-10000}
+              max={10000}
+              step={50}
+              value={syncOffsetMs}
+              onChange={(event) => setSyncOffsetMs(Number(event.currentTarget.value) || 0)}
+            />
+          </label>
+        </div>
+
+        <label className="lyrics-editor-textarea-label">
+          Contenido
+          <textarea
+            rows={10}
+            placeholder={"[00:01.00] Escribe aquí tu primera línea\n[00:04.50] Segunda línea sincronizada"}
+            value={content}
+            onChange={(event) => setContent(event.currentTarget.value)}
+          />
+        </label>
+
+        {error && <p className="notice-error" role="alert">{error}</p>}
+
+        <div className="form-actions">
+          <button type="submit" className="button button-primary" disabled={saving}>
+            {saving ? "Guardando…" : "Guardar letras"}
+          </button>
+          <button type="button" className="button button-secondary" onClick={onClose}>
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

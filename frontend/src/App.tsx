@@ -33,6 +33,7 @@ import {
   SoundVaultLogo,
 } from "./components/Icons";
 import NowPlayingSheet from "./components/NowPlayingSheet";
+import LyricsView from "./components/LyricsView";
 import { LibraryView, PlaylistDetailView } from "./components/PlaylistViews";
 import RecentHistory from "./components/RecentHistory";
 import RouteLink from "./components/RouteLink";
@@ -371,9 +372,8 @@ function QueuePanel({ onClose }: { onClose: () => void }) {
           </ol>
         </div>
       ) : (
-        <div className="queue-content">
-          <h2>Letras</h2>
-          <p className="empty-state">No hay letras autorizadas disponibles para esta pista.</p>
+        <div className="queue-content side-lyrics-content">
+          <LyricsView track={player.track} compact />
         </div>
       )}
     </aside>

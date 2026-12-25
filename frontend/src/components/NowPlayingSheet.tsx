@@ -21,6 +21,7 @@ import {
   IconVolumeMute,
   IconX,
 } from "./Icons";
+import LyricsView from "./LyricsView";
 
 type SheetTab = "artwork" | "lyrics" | "queue";
 
@@ -220,14 +221,7 @@ export default function NowPlayingSheet({
 
           {tab === "lyrics" && (
             <div className="sheet-lyrics-stage" aria-live="polite">
-              <div className="sheet-lyrics-placeholder">
-                <IconLyrics size={36} />
-                <h2>Letras sincronizadas</h2>
-                <p>
-                  Cuando esta pista tenga letras autorizadas (LRC o TTML), aparecerán aquí sincronizadas a 60 fps con desenfoque progresivo y ajuste de tiempo.
-                </p>
-                <span className="sheet-phase-chip">Fase 3 del plan</span>
-              </div>
+              <LyricsView track={player.track} />
             </div>
           )}
 
