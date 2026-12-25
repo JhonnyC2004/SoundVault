@@ -20,6 +20,7 @@ Backlog de implementación de SoundVault. Estados permitidos: `Pendiente`, `En p
 | T-14 | 4 | Implementar añadir/quitar/reordenar, permisos y drag-and-drop accesible | T-13 | Duplicados devuelven conflicto; orden completo persiste atómicamente; rollback UI ante fallo; teclado puede mover pista y lector anuncia posición | Hecho |
 | T-15 | 4 | Implementar favoritos y vistas de colección | T-05, T-10 | PUT/DELETE idempotentes; clave única impide duplicados; favoritos paginados se recuperan tras recarga | Hecho |
 | T-16 | 4 | Implementar UI de búsqueda, resultados por tipo, filtros y recientes | T-05, T-10 | Debounce de 300 ms, paginación, respuesta obsoleta ignorada; pistas/artistas/álbumes/playlists enlazan a rutas correctas | Hecho |
+| T-21 | 4 | Añadir búsqueda externa de metadatos con APIs oficiales | T-16 | YouTube/Spotify se configuran solo en backend; respuestas externas se validan, reportan estado por proveedor y enlazan a su origen; sin audio externo en player/descargas; pruebas cubren configuración, datos inválidos y fallos | En progreso |
 | T-17 | 5 | Implementar estado de red, fallback app shell y reconciliación al reconectar | T-09, T-11 | Tests offline/online verifican que cola y posición se conservan; una fuente local no se reinicia al reconectar; sin cache audio implícito | Pendiente |
 | T-18 | 5 | Implementar Dexie/Cache API y descarga individual con progreso/checksum | T-08, T-17 | Estados `pending/downloading/completed/error`; bytes persisten tras recarga; checksum malo o descarga parcial nunca es reproducible; cálculo de bytes excluye parciales | Pendiente |
 | T-19 | 5 | Implementar descarga completa de playlist, cuota y gestor de espacio | T-14, T-18 | Descarga paginada sin duplicar tracks, máximo 2 concurrentes, progreso total; falla parcial visible; cuota insuficiente no borra completados y permite reintento | Pendiente |
@@ -40,6 +41,7 @@ Backlog de implementación de SoundVault. Estados permitidos: `Pendiente`, `En p
 | HU-07 reorder | `POST/DELETE /playlists/:playlistId/tracks`, `PUT /playlists/:playlistId/order` | T-14 |
 | HU-08 favoritos | `GET /me/favorites`, `PUT/DELETE /me/favorites/:trackId` | T-15 |
 | HU-09 búsqueda | `GET /search?q=&type=&limit=&cursor=` | T-05, T-16 |
+| HU-14 búsqueda externa | `GET /search/external?q=&source=&limit=` | T-21 |
 | HU-10 descarga pista | `GET /tracks/:trackId/stream` + `offline_tracks`, `download_queue`, Cache API | T-08, T-18 |
 | HU-11 playlist offline | `GET /playlists/:playlistId/tracks` + streams | T-14, T-19 |
 | HU-12 red/fallback | `navigator.onLine`, OfflineStorage, AudioSourceResolver | T-17 a T-20 |

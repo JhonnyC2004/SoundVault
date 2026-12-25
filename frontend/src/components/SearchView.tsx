@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
 
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
@@ -9,11 +10,62 @@ import {
   type SearchPage,
   type SearchType,
 } from "../schemas/search";
+import {
+  ExternalSearchSourceSchema,
+  type ExternalSearchItem,
+  type ExternalSearchPage,
+  type ExternalSearchProvider,
+  type ExternalSearchStatus,
+} from "../schemas/external-search";
 import { ApiRequestError } from "../services/api-client";
 import { DebouncedSearch } from "../services/debounced-search";
+import { getExternalSearchService } from "../services/external-search-service";
 import { getSearchService } from "../services/search-service";
 import { getOfflineStore } from "../stores/offlineStore";
 import { searchOfflineTracks } from "../services/offline-search";
+
+const SearchSourceSchema = z.union([
+  z.literal("catalog"),
+  ExternalSearchSourceSchema,
+]);
+
+type SearchSource = z.infer<typeof SearchSourceSchema>;
+
+function providerName(source: ExternalSearchProvider): string {
+  return source === "youtube" ? "YouTube" : "Spotify";
+}
+
+function providerStatusLabel(status: ExternalSearchStatus): string {
+  switch (status) {
+    case "ready":
+      return "Consultado";
+    case "not_configured":
+      return "No configurado en el servidor";
+    default:
+      return "No disponible";
+  }
+}
+
+function ExternalSearchResult({ item }: { item: ExternalSearchItem }) {
+  const sourceName = providerName(item.source);
+  return (
+    <li className="search-result external-search-result">
+      <div className="external-result-copy">
+        <strong>{item.title}</strong>
+        <span>{item.creator} · {sourceName}</span>
+      </div>
+      <a
+        className="button button-secondary external-result-link"
+        href={item.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Abrir ${item.title} en ${sourceName}`}
+      >
+        Abrir en {sourceName}
+      </a>
+    </li>
+  );
+}
 
 function SearchResult({
   item,
@@ -54,14 +106,21 @@ export default function SearchView({
 }) {
   const [queryInput, setQueryInput] = useState("");
   const [type, setType] = useState<SearchType>("all");
+  const [source, setSource] = useState<SearchSource>("catalog");
   const [items, setItems] = useState<SearchPage["items"]>([]);
+  const [externalPage, setExternalPage] = useState<ExternalSearchPage | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [externalLoading, setExternalLoading] = useState(false);
+  const [externalRetry, setExternalRetry] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [externalError, setExternalError] = useState<string | null>(null);
   const [usingOfflineResults, setUsingOfflineResults] = useState(false);
   const debouncer = useRef<DebouncedSearch | null>(null);
   const pageController = useRef<AbortController | null>(null);
+  const externalController = useRef<AbortController | null>(null);
+  const externalRequestId = useRef(0);
   const pageRequestId = useRef(0);
   const queryRef = useRef(queryInput);
   const typeRef = useRef(type);
@@ -120,6 +179,10 @@ export default function SearchView({
     pageController.current = null;
     pageRequestId.current += 1;
     setLoadingMore(false);
+    if (source !== "catalog") {
+      debouncer.current?.cancel();
+      return;
+    }
     if (query.length < 2) {
       debouncer.current?.cancel();
       return;
@@ -129,7 +192,58 @@ export default function SearchView({
       pageController.current?.abort();
       pageController.current = null;
     };
-  }, [queryInput, type]);
+  }, [queryInput, source, type]);
+
+  useEffect(() => {
+    const query = queryInput.trim();
+    const requestId = ++externalRequestId.current;
+    externalController.current?.abort();
+    externalController.current = null;
+    setExternalPage(null);
+    setExternalError(null);
+    setExternalLoading(false);
+
+    if (source === "catalog" || query.length < 2) {
+      return;
+    }
+    if (!getOfflineStore().getSnapshot().isOnline) {
+      setExternalError("La búsqueda externa requiere conexión a internet.");
+      return;
+    }
+
+    const controller = new AbortController();
+    externalController.current = controller;
+    setExternalLoading(true);
+    const timer = setTimeout(() => {
+      void getExternalSearchService().search(query, source, controller.signal)
+        .then((page) => {
+          if (requestId === externalRequestId.current && !controller.signal.aborted) {
+            setExternalPage(page);
+          }
+        })
+        .catch((requestError: unknown) => {
+          if (requestId === externalRequestId.current && !controller.signal.aborted) {
+            setExternalError(requestError instanceof ApiRequestError
+              ? requestError.message
+              : "No se pudieron consultar las fuentes externas.");
+          }
+        })
+        .finally(() => {
+          if (requestId === externalRequestId.current) {
+            setExternalLoading(false);
+            externalController.current = null;
+          }
+        });
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      if (externalController.current === controller) {
+        externalController.current = null;
+      }
+    };
+  }, [externalRetry, queryInput, source]);
 
   const loadMore = (): void => {
     const query = queryInput.trim();
@@ -163,6 +277,13 @@ export default function SearchView({
   };
 
   const query = queryInput.trim();
+  const externalItems = externalPage?.items ?? [];
+  const hasAvailableExternalProvider = externalPage?.providers.some(
+    (provider) => provider.status === "ready",
+  ) ?? false;
+  const hasUnavailableExternalProvider = externalPage?.providers.some(
+    (provider) => provider.status === "unavailable",
+  ) ?? false;
 
   return (
     <section aria-labelledby="search-heading">
@@ -170,47 +291,103 @@ export default function SearchView({
       <h1 id="search-heading">Buscar</h1>
       <div className="search-controls">
         <label className="search-field">
-          <span className="visually-hidden">Buscar en el catálogo</span>
+          <span className="visually-hidden">
+            {source === "catalog" ? "Buscar en el catálogo" : "Buscar en fuentes externas"}
+          </span>
           <input
             type="search"
             value={queryInput}
-            placeholder="Pistas, artistas, álbumes o playlists"
+            placeholder={source === "catalog"
+              ? "Pistas, artistas, álbumes o playlists"
+              : "Canción o artista"}
             onChange={(event) => setQueryInput(event.currentTarget.value)}
           />
         </label>
         <label className="filter-field">
-          <span>Tipo</span>
+          <span>Buscar en</span>
           <select
-            value={type}
-            onChange={(event) => setType(SearchTypeSchema.parse(event.currentTarget.value))}
+            value={source}
+            onChange={(event) => {
+              const selected = event.currentTarget.value;
+              setSource(selected === "catalog"
+                ? "catalog"
+                : SearchSourceSchema.parse(selected));
+            }}
           >
-            <option value="all">Todo</option>
-            <option value="tracks">Pistas</option>
-            <option value="artists">Artistas</option>
-            <option value="albums">Álbumes</option>
-            <option value="playlists">Playlists</option>
+            <option value="catalog">Catálogo SoundVault</option>
+            <option value="all">YouTube y Spotify</option>
+            <option value="youtube">YouTube</option>
+            <option value="spotify">Spotify</option>
           </select>
         </label>
+        {source === "catalog" && (
+          <label className="filter-field">
+            <span>Tipo</span>
+            <select
+              value={type}
+              onChange={(event) => setType(SearchTypeSchema.parse(event.currentTarget.value))}
+            >
+              <option value="all">Todo</option>
+              <option value="tracks">Pistas</option>
+              <option value="artists">Artistas</option>
+              <option value="albums">Álbumes</option>
+              <option value="playlists">Playlists</option>
+            </select>
+          </label>
+        )}
       </div>
       {query.length < 2 && (
         <p className="section-description">Escribe al menos dos caracteres para buscar.</p>
       )}
       {loading && <p role="status">Buscando…</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {source !== "catalog" && (
+        <p className="external-search-note">
+          Los resultados externos son referencias. La reproducción y las descargas offline
+          requieren una pista autorizada en el catálogo SoundVault.
+        </p>
+      )}
+      {externalLoading && <p role="status">Consultando fuentes externas…</p>}
+      {externalError && <p className="notice notice-error" role="alert">{externalError}</p>}
+      {source !== "catalog"
+        && !externalLoading
+        && (externalError !== null || hasUnavailableExternalProvider) && (
+          <button
+            className="button button-secondary external-retry"
+            onClick={() => setExternalRetry((current) => current + 1)}
+          >
+            Reintentar búsqueda externa
+          </button>
+        )}
+      {externalPage && (
+        <ul
+          className="external-provider-status"
+          aria-label="Estado de las fuentes externas"
+          role="status"
+          aria-live="polite"
+        >
+          {externalPage.providers.map((provider) => (
+            <li key={provider.source}>
+              <span>{providerName(provider.source)}:</span>{" "}
+              {providerStatusLabel(provider.status)}
+            </li>
+          ))}
+        </ul>
+      )}
       {usingOfflineResults && (
         <p className="notice" role="status">Sin conexión: resultados limitados a pistas descargadas.</p>
       )}
-      {!loading && query.length >= 2 && items.length === 0 && !error && (
+      {source === "catalog" && !loading && query.length >= 2 && items.length === 0 && !error && (
         <p className="empty-state">No se encontraron resultados.</p>
       )}
-      {items.length > 0 && (
+      {source === "catalog" && items.length > 0 && (
         <ul className="search-results" aria-label="Resultados de búsqueda">
           {items.map((item) => (
             <SearchResult key={`${item.type}-${item.id}`} item={item} navigate={navigate} />
           ))}
         </ul>
       )}
-      {nextCursor && (
+      {source === "catalog" && nextCursor && (
         <button
           className="button button-secondary load-more"
           disabled={loadingMore}
@@ -218,6 +395,20 @@ export default function SearchView({
         >
           {loadingMore ? "Cargando…" : "Cargar más"}
         </button>
+      )}
+      {source !== "catalog"
+        && externalPage
+        && !externalLoading
+        && externalItems.length === 0
+        && hasAvailableExternalProvider && (
+          <p className="empty-state">No hubo resultados en las fuentes disponibles.</p>
+        )}
+      {source !== "catalog" && externalItems.length > 0 && (
+        <ul className="search-results" aria-label="Resultados de fuentes externas">
+          {externalItems.map((item) => (
+            <ExternalSearchResult key={`${item.source}-${item.id}`} item={item} />
+          ))}
+        </ul>
       )}
     </section>
   );

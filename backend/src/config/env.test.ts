@@ -13,6 +13,7 @@ describe("backend environment configuration", () => {
     expect(BackendEnvSchema.parse(validEnvironment)).toMatchObject({
       NODE_ENV: "development",
       PORT: 3000,
+      RATE_LIMIT_EXTERNAL_SEARCH_MAX: 30,
     });
   });
 

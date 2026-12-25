@@ -43,6 +43,7 @@ Pruebas: para N > 1, cada entrada aparece exactamente una vez por ciclo; no hay 
 - Toggle de favorito hace `PUT`/`DELETE` idempotente y se refleja solo tras éxito o actualización optimista reversible.
 - Buscar espera 300 ms tras el último carácter, cancela solicitudes anteriores y descarta respuestas obsoletas; filtros de tipo y paginación conservan query.
 - Sin red, búsqueda se limita a metadata `offline_tracks` disponible y etiqueta resultados como biblioteca descargada.
+- En modo externo, la UI consulta `GET /api/search/external` tras el mismo debounce, anuncia el estado de cada proveedor y enlaza cada resultado a su plataforma oficial en otra pestaña. Estos resultados no entran en la cola, el player ni OfflineStorage; para reproducir offline, el usuario debe elegir una pista autorizada del catálogo SoundVault.
 
 ## Descarga individual y playlist completa
 

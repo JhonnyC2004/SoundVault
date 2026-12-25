@@ -28,6 +28,7 @@ Los roles editor/lector se aplican mediante permisos comprobados en backend, no 
 | HU-11 | Como oyente, quiero descargar una playlist completa para uso offline. | Se recorren todas las páginas de tracks; cada recurso único se descarga como máximo una vez; progreso total muestra completados/total; playlist solo se indica lista si cada pista necesaria está disponible o se informa claramente de fallos parciales. | `GET /api/playlists/:playlistId/tracks` y streams; T-19 |
 | HU-12 | Como oyente, quiero seguir usando contenido descargado cuando pierdo la red y recuperarme al volver. | Una pista offline verificada sigue reproduciéndose tras perder red; si la pista no está descargada se conserva cola/posición y se informa; `online` habilita reintentos sin reiniciar una reproducción local. | Catálogo/streams + estados locales; T-17 a T-20 |
 | HU-13 | Como oyente, quiero ver lo reproducido recientemente. | La pista se registra al iniciar reproducción válida; la vista muestra las 50 últimas entradas en orden descendente y no registra intentos fallidos como reproducción. | `/api/me/history`; T-05, T-16 |
+| HU-14 | Como oyente, quiero descubrir metadata de canciones en fuentes externas. | Puedo consultar YouTube y Spotify si están configurados; cada resultado identifica su fuente y abre un enlace oficial. Si un proveedor no está configurado o falla, se informa sin bloquear los demás. Los resultados externos no se reproducen ni descargan desde SoundVault. | `GET /api/search/external`; T-21 |
 
 ## Trazabilidad de cierre
 

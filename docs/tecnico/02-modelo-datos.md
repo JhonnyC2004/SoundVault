@@ -190,3 +190,5 @@ Usar nombres exactos y versionar schema Dexie. La UI no abre tablas directamente
 Estados de descarga persistidos: `pending | downloading | completed | error`; UI los traduce a Pendiente, Descargando %, Disponible offline y Error. `completed` solo tras checksum y bytes verificados. `download_queue` no duplica una descarga activa por track; descargas repetidas reutilizan recurso completo.
 
 Los bytes de audio y carátula se guardan en Cache API versionada; Dexie mantiene metadata/estado/key. El checksum es SHA-256 de los bytes de audio almacenados. Tamaño usado contabiliza recursos únicos completados y verificados, no tareas parciales; cuota del navegador siempre es estimada.
+
+Los resultados de proveedores externos son efímeros y no se persisten como `Track`, `offline_tracks` ni entradas de cola. Solo un track autorizado del catálogo puede reproducirse o descargarse desde SoundVault.

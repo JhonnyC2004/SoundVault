@@ -15,7 +15,11 @@ export const BackendEnvSchema = z.object({
   RATE_LIMIT_CSRF_MAX: z.coerce.number().int().min(1).default(30),
   RATE_LIMIT_REGISTER_MAX: z.coerce.number().int().min(1).default(5),
   RATE_LIMIT_LOGIN_MAX: z.coerce.number().int().min(1).default(10),
+  RATE_LIMIT_EXTERNAL_SEARCH_MAX: z.coerce.number().int().min(1).default(30),
   RATE_LIMIT_UPLOAD_MAX: z.coerce.number().int().min(1).default(10),
+  YOUTUBE_API_KEY: z.string().min(1).optional(),
+  SPOTIFY_CLIENT_ID: z.string().min(1).optional(),
+  SPOTIFY_CLIENT_SECRET: z.string().min(1).optional(),
   UPLOAD_MAX_BYTES: z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
     .default(52_428_800),
   UPLOAD_MAX_DURATION_SECONDS: z.coerce.number().int().min(1).max(86_400).default(1_800),

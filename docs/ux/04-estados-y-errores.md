@@ -44,6 +44,14 @@ Un cierre inesperado durante `downloading` se reconcilia al abrir: si Cache API 
 | MIME/tamaño inválido | Rechazo explícito antes de publicar; mostrar formatos y límite configurado |
 | Checksum inválido | No reproducir cache; invalidar recurso y habilitar re-descarga con conexión |
 | Pista no descargada sin red | Preservar cola, dejar reproducir tracks offline y ofrecer conectar/omitir |
+| Fuente externa no configurada | Identificar el proveedor sin resultados y explicar que requiere configuración del servidor |
+| Fuente externa no disponible | Informar del proveedor fallido; conservar resultados de otros proveedores y ofrecer reintentar |
+| Fuentes externas sin resultados | Indicar que no hubo coincidencias en las fuentes disponibles; no confundirlo con configuración o red fallida |
+| Búsqueda externa sin conexión | Indicar que requiere internet y mantener disponibles los resultados del catálogo/descargas |
+| Fuente externa no configurada | Identificar el proveedor sin resultados y explicar que requiere configuración del servidor |
+| Fuente externa no disponible | Informar del proveedor fallido; conservar resultados de otros proveedores y ofrecer reintentar |
+| Fuentes externas sin resultados | Indicar que no hubo coincidencias en las fuentes disponibles; no confundirlo con configuración o red fallida |
+| Búsqueda externa sin conexión | Indicar que requiere internet y mantener disponibles los resultados del catálogo/descargas |
 | Media Session no soportada | Sin error visible; controles dentro de app siguen activos |
 
 Los mensajes deben anunciarse a tecnologías de asistencia (`aria-live` apropiado), mantener foco y ofrecer acción concreta cuando exista. No usar spinner infinito ni estado de éxito como fallback.

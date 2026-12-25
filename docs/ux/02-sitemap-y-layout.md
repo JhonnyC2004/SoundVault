@@ -8,7 +8,7 @@ Especificación UX de rutas, navegación y layout persistente de SoundVault.
 |---|---|---|
 | `/login` | Inicio/cierre de sesión | Público |
 | `/` | Inicio, recomendaciones del catálogo autorizado y recientes | Visitante/oyente |
-| `/search` | Búsqueda con filtros de pistas, artistas, álbumes y playlists | Visitante/oyente |
+| `/search` | Búsqueda con filtros de pistas, artistas, álbumes y playlists; consulta opcional de metadata externa | Visitante/oyente |
 | `/library` | Biblioteca y playlists propias/compartidas | Oyente |
 | `/favorites` | Pistas favoritas | Oyente |
 | `/playlists/:playlistId` | Detalle, pistas y acciones según permiso | Accesible |
@@ -34,6 +34,8 @@ Rutas protegidas redirigen a `/login` conservando el destino. Un recurso inexist
 
 - **Sidebar:** navegación, biblioteca, favoritos, playlists fijadas y acceso visible a Descargas Offline.
 - **Área principal:** una ruta a la vez; scroll independiente, header con título/acciones y listas paginadas o virtualizadas.
+- **Búsqueda:** selector visible para catálogo SoundVault, YouTube, Spotify o ambos proveedores. Los resultados externos se distinguen por fuente y solo ofrecen abrir el sitio oficial; reproducción y descarga offline son exclusivas de pistas autorizadas del catálogo.
+- **Búsqueda:** selector visible para catálogo SoundVault, YouTube, Spotify o ambos proveedores. Los resultados externos se distinguen por fuente y solo ofrecen abrir el sitio oficial; reproducción y descarga offline son exclusivas de pistas autorizadas del catálogo.
 - **Reproductor inferior fijo:** portada, título/artista, favorito, play/pausa, anterior/siguiente, progreso, volumen, shuffle, repeat, cola y modo offline. Se monta una sola vez por sesión de aplicación.
 - **Panel lateral:** tabs “Cola” y “Letras”. Cola editable según estado del player. Letras muestra contenido solo si existe una fuente autorizada; si no, presenta estado vacío. En pantallas estrechas funciona como drawer, no reduce el área principal a un ancho inutilizable.
 - **Descargas Offline:** ruta dedicada con secciones En cola, Descargando, Disponibles offline y Errores; tamaño usado y espacio disponible estimado.

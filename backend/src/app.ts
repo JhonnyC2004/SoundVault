@@ -21,6 +21,7 @@ import { AuthService } from "./services/auth-service.js";
 import { AudioStreamService } from "./services/audio-stream-service.js";
 import { AudioUploadService } from "./services/audio-upload-service.js";
 import { CatalogService } from "./services/catalog-service.js";
+import { ExternalSearchService } from "./services/external-search-service.js";
 import { HistoryService } from "./services/history-service.js";
 import { PlaylistService } from "./services/playlist-service.js";
 import { FavoriteService } from "./services/favorite-service.js";
@@ -28,6 +29,7 @@ import { SessionTokenService } from "./services/session-token-service.js";
 import { TrackService } from "./services/track-service.js";
 import { LocalAudioStorage } from "./storage/local-audio-storage.js";
 import { createCatalogRoutes } from "./routes/catalog-routes.js";
+import { createExternalSearchRoutes } from "./routes/external-search-routes.js";
 import { createAuthRoutes } from "./routes/auth-routes.js";
 import { createTrackRoutes } from "./routes/track-routes.js";
 import { createHistoryRoutes } from "./routes/history-routes.js";
@@ -51,6 +53,11 @@ export function createApp(configuration: BackendEnvironment = env): Express {
   const audioStorage = new LocalAudioStorage(configuration.AUDIO_STORAGE_DIR);
   const trackService = new TrackService(trackRepository);
   const catalogService = new CatalogService(new CatalogRepository(), trackService);
+  const externalSearchService = new ExternalSearchService({
+    YOUTUBE_API_KEY: configuration.YOUTUBE_API_KEY,
+    SPOTIFY_CLIENT_ID: configuration.SPOTIFY_CLIENT_ID,
+    SPOTIFY_CLIENT_SECRET: configuration.SPOTIFY_CLIENT_SECRET,
+  });
   const historyService = new HistoryService(new HistoryRepository(), trackRepository);
   const playlistService = new PlaylistService(
     new PlaylistRepository(),
@@ -79,6 +86,10 @@ export function createApp(configuration: BackendEnvironment = env): Express {
     createTrackRoutes(trackService, authService, streamService, uploadService, configuration),
   );
   apiRouter.use(createCatalogRoutes(catalogService, authService));
+  apiRouter.use(
+    "/search",
+    createExternalSearchRoutes(externalSearchService, configuration),
+  );
   apiRouter.use("/me/history", createHistoryRoutes(historyService, authService));
   apiRouter.use("/me/favorites", createFavoriteRoutes(favoriteService, authService));
   apiRouter.use("/playlists", createPlaylistRoutes(playlistService, authService));

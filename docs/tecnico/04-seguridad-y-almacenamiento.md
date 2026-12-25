@@ -43,3 +43,10 @@ Prisma parametriza consultas. Usar migraciones revisables, constraints y transac
 - Nunca ejecutar shells sobre metadata/nombres subidos; aislar decodificadores; parches de dependencias y auditoría del lockfile.
 - No guardar secretos en código, docs de ejemplo, fixtures, logs o bundle frontend.
 - Errores HTTP genéricos con request ID; logs estructurados sin tokens/passwords ni contenido de audio.
+
+## Proveedores externos de búsqueda
+
+- Solo se consultan APIs oficiales de búsqueda de metadata (YouTube Data API y Spotify Web API); no scraping, extracción de audio ni resolución de URLs de reproducción.
+- Claves/API credentials son opcionales, se validan en configuración backend y nunca usan prefijo `VITE_`. Spotify usa Client Credentials desde el servidor; los tokens se mantienen en memoria y no se devuelven al cliente.
+- Validar con Zod las respuestas upstream, limitar query/resultados, aplicar timeout y rate limit, y devolver estados genéricos (`not_configured` / `unavailable`) sin cuerpo externo, credenciales ni detalles internos.
+- Construir los enlaces de salida desde IDs validados y permitir solo destinos HTTPS oficiales. No insertar metadata externa como Track, fuente del player o descarga offline.

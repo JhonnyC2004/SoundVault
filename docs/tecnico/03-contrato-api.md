@@ -83,6 +83,7 @@ Cookie HttpOnly/Secure en producción, SameSite configurado y protección CSRF e
 - `GET /tracks?limit=&cursor=&artistId=&albumId=` → tracks visibles para solicitante.
 - `GET /tracks/:trackId` → metadata autorizada; `404` para inexistente/no visible.
 - `GET /search?q=&type=all&limit=&cursor=` → `{ items: [{ type: "track"|"artist"|"album"|"playlist", ... }], nextCursor }`; valida con `SearchQuerySchema`, aplica permisos y limita query/página.
+- `GET /search/external?q=&source=all&limit=10` → búsqueda de metadata en proveedores externos. `q` se recorta y requiere 2–100 caracteres; `source` acepta `all | youtube | spotify` (default `all`); `limit` acepta 1–20 (default 10). Respuesta `{ items: [{ source, id, title, creator, url }], providers: [{ source, status }] }`. `status` es `ready | not_configured | unavailable`; un proveedor no configurado o que falle no invalida los resultados del otro. El endpoint es público y tiene rate limit.
 - `GET /me/favorites?limit=&cursor=` → favoritos del usuario autenticado, orden `createdAt DESC`.
 - `PUT /me/favorites/:trackId` → `204`, idempotente; inserta o conserva favorito.
 - `DELETE /me/favorites/:trackId` → `204`, idempotente.
@@ -90,6 +91,8 @@ Cookie HttpOnly/Secure en producción, SameSite configurado y protección CSRF e
 - `GET /me/history?limit=50&cursor=` → últimas entradas paginadas, orden `playedAt DESC`; default 50, máximo 100.
 
 Visitante puede listar/buscar tracks públicos; favoritos e historial requieren sesión.
+
+La búsqueda externa solo devuelve metadata y enlaces HTTPS oficiales a YouTube o Spotify. No devuelve audio, URLs de stream ni metadata de acceso al reproductor; los resultados no son descargables ni se convierten en tracks SoundVault.
 
 ## Upload, extracción de metadata y streaming
 

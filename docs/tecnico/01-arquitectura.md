@@ -77,3 +77,5 @@ PWA y navegador pueden suspender una tarea al cerrar pestaña; reportar reanudac
 ## Configuración y calidad
 
 Configurar PostgreSQL, JWT secret, upload limits, storage adapter y CORS mediante entorno; validar configuración con Zod al arrancar. No commitear secretos. Las fases se cierran con `npm run lint`, `npm run typecheck`, `npm test`; ver backlog técnico.
+
+La búsqueda externa de metadatos usa adaptadores backend para APIs oficiales de YouTube y Spotify. Sus credenciales son opcionales y solo viven en el entorno del servidor. Los resultados externos son referencias con enlaces oficiales: no son pistas del catálogo y no se envían al reproductor ni a OfflineStorage.
