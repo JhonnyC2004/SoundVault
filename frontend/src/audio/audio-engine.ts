@@ -44,6 +44,7 @@ export class AudioEngine {
   private readonly audio: AudioElementLike;
   private readonly listeners = new Set<AudioStateListener>();
   private state: AudioEngineState = { ...initialState };
+  private pendingSeek = 0;
 
   constructor(audioFactory: AudioFactory = createBrowserAudio) {
     this.audio = audioFactory();
@@ -63,9 +64,13 @@ export class AudioEngine {
     return () => this.listeners.delete(listener);
   };
 
-  load(sourceUrl: string): void {
+  load(sourceUrl: string, startAtSeconds = 0): void {
+    if (!Number.isFinite(startAtSeconds) || startAtSeconds < 0) {
+      throw new RangeError("Initial playback position must be a non-negative finite number.");
+    }
+    this.pendingSeek = startAtSeconds;
     this.update({
-      currentTime: 0,
+      currentTime: startAtSeconds,
       duration: 0,
       isPlaying: false,
       isLoading: true,
@@ -106,8 +111,15 @@ export class AudioEngine {
   }
 
   private readonly onLoadedMetadata = (): void => {
+    const duration = Number.isFinite(this.audio.duration) ? this.audio.duration : 0;
+    const currentTime = Math.min(this.pendingSeek, duration);
+    if (currentTime > 0) {
+      this.audio.currentTime = currentTime;
+    }
+    this.pendingSeek = 0;
     this.update({
-      duration: Number.isFinite(this.audio.duration) ? this.audio.duration : 0,
+      currentTime,
+      duration,
       isLoading: false,
     });
   };

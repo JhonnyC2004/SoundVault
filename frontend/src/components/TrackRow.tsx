@@ -8,6 +8,7 @@ import type { PublicTrack } from "../schemas/track";
 import { ApiRequestError } from "../services/api-client";
 import { getFavoriteService } from "../services/favorite-service";
 import { playerStore } from "../stores/playerStore";
+import OfflineDownloadButton from "./OfflineDownloadButton";
 
 function formatDuration(durationMs: number): string {
   const seconds = Math.floor(durationMs / 1000);
@@ -83,6 +84,7 @@ export default function TrackRow({
       <span className="track-duration">{formatDuration(track.durationMs)}</span>
       <div className="track-actions">
         {showFavorite && <FavoriteAction track={track} />}
+        <OfflineDownloadButton track={track} />
         {actions}
       </div>
     </li>

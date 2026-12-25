@@ -6,6 +6,9 @@ import type { PublicTrack } from "../schemas/track";
 import type { RepeatMode } from "../services/media-session";
 
 export const playerStore = {
+  initialize(): Promise<void> {
+    return getPlayerService().initialize();
+  },
   getSnapshot(): PlayerState {
     return getPlayerService().getSnapshot();
   },

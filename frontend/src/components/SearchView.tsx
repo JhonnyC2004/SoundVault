@@ -12,6 +12,8 @@ import {
 import { ApiRequestError } from "../services/api-client";
 import { DebouncedSearch } from "../services/debounced-search";
 import { getSearchService } from "../services/search-service";
+import { getOfflineStore } from "../stores/offlineStore";
+import { searchOfflineTracks } from "../services/offline-search";
 
 function SearchResult({
   item,
@@ -57,9 +59,14 @@ export default function SearchView({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [usingOfflineResults, setUsingOfflineResults] = useState(false);
   const debouncer = useRef<DebouncedSearch | null>(null);
   const pageController = useRef<AbortController | null>(null);
   const pageRequestId = useRef(0);
+  const queryRef = useRef(queryInput);
+  const typeRef = useRef(type);
+  queryRef.current = queryInput;
+  typeRef.current = type;
 
   useEffect(() => {
     const controller = new DebouncedSearch(
@@ -72,8 +79,22 @@ export default function SearchView({
       (page) => {
         setItems(page.items);
         setNextCursor(page.nextCursor);
+        setUsingOfflineResults(false);
       },
       (requestError) => {
+        const currentOfflineState = getOfflineStore().getSnapshot();
+        if (!currentOfflineState.isOnline || requestError instanceof TypeError) {
+          const localPage = searchOfflineTracks(
+            currentOfflineState.tracks,
+            queryRef.current,
+            typeRef.current,
+          );
+          setItems(localPage.items);
+          setNextCursor(null);
+          setError(null);
+          setUsingOfflineResults(true);
+          return;
+        }
         setError(requestError instanceof ApiRequestError
           ? requestError.message
           : "No se pudo realizar la búsqueda.");
@@ -94,6 +115,7 @@ export default function SearchView({
     setItems([]);
     setNextCursor(null);
     setError(null);
+    setUsingOfflineResults(false);
     pageController.current?.abort();
     pageController.current = null;
     pageRequestId.current += 1;
@@ -175,6 +197,9 @@ export default function SearchView({
       )}
       {loading && <p role="status">Buscando…</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {usingOfflineResults && (
+        <p className="notice" role="status">Sin conexión: resultados limitados a pistas descargadas.</p>
+      )}
       {!loading && query.length >= 2 && items.length === 0 && !error && (
         <p className="empty-state">No se encontraron resultados.</p>
       )}

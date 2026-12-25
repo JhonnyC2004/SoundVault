@@ -2,9 +2,18 @@ import { z } from "zod";
 
 import type { AudioEngine, AudioEngineState } from "../audio/audio-engine";
 import { getAudioEngine } from "../audio/audio-engine";
+import {
+  PlayerStateRecordSchema,
+  type PlayerStateRecord,
+} from "../schemas/offline";
 import { PublicTrackSchema, type PublicTrack } from "../schemas/track";
+import { getCatalogService } from "./catalog-service";
 import { ApiClient, getApiClient, ApiRequestError } from "./api-client";
-import { AudioSourceResolver } from "./audio-source-resolver";
+import {
+  AudioSourceResolver,
+  type ResolvedAudioSource,
+} from "./audio-source-resolver";
+import { getOfflineStorage, type OfflineStorage } from "./offline-storage";
 import {
   createMediaSessionController,
   type MediaSessionController,
@@ -32,10 +41,18 @@ export interface PlayerState extends AudioEngineState {
   shuffle: boolean;
   repeatMode: RepeatMode;
   muted: boolean;
+  sourceKind: ResolvedAudioSource["kind"] | null;
+  isRestoring: boolean;
+  storageError: string | null;
 }
 
 type PlayerListener = (state: PlayerState) => void;
 type HistoryRecorder = (trackId: string) => Promise<void>;
+type PlayerPersistence = Pick<
+  OfflineStorage,
+  "getPlayerState" | "savePlayerState" | "getTrackSnapshot"
+>;
+type TrackLoader = (trackId: string) => Promise<PublicTrack>;
 
 async function recordPlayback(api: ApiClient, trackId: string): Promise<void> {
   await api.postJson("/me/history", {
@@ -55,6 +72,13 @@ export class PlayerService {
   private lastNonzeroVolume = 1;
   private handledEnded = false;
   private queueOrder: string[] = [];
+  private currentSource: ResolvedAudioSource | null = null;
+  private readyPromise: Promise<void> = Promise.resolve();
+  private persistenceTimer: ReturnType<typeof setTimeout> | undefined;
+  private persistenceChain: Promise<void> = Promise.resolve();
+  private fallbackTask: { requestId: number; promise: Promise<boolean> } | null = null;
+  private restoring = false;
+  private readonly onPageHide = (): void => this.persistState();
   private state: PlayerState;
 
   constructor(
@@ -65,7 +89,12 @@ export class PlayerService {
     ),
     private readonly random: () => number = Math.random,
     mediaSessionPort: MediaSessionPort | null = null,
+    private readonly persistence: PlayerPersistence | null = null,
+    private readonly trackLoader: TrackLoader = (trackId) => (
+      getCatalogService().getTrack(trackId)
+    ),
   ) {
+    this.restoring = persistence !== null;
     this.state = {
       ...engine.getSnapshot(),
       track: null,
@@ -76,6 +105,9 @@ export class PlayerService {
       shuffle: false,
       repeatMode: "off",
       muted: false,
+      sourceKind: null,
+      isRestoring: this.restoring,
+      storageError: null,
     };
     this.mediaSession = mediaSessionPort
       ? this.createMediaSession(mediaSessionPort)
@@ -83,7 +115,14 @@ export class PlayerService {
     this.unsubscribeEngine = engine.subscribe((engineState) => {
       this.update(engineState);
       this.handleEnded(engineState);
+      if (engineState.error) {
+        this.handleEngineError();
+      }
     });
+    if (typeof window !== "undefined" && persistence) {
+      window.addEventListener("pagehide", this.onPageHide);
+    }
+    this.readyPromise = persistence ? this.restoreState() : Promise.resolve();
   }
 
   getSnapshot = (): PlayerState => this.state;
@@ -93,7 +132,14 @@ export class PlayerService {
     return () => this.listeners.delete(listener);
   };
 
+  initialize(): Promise<void> {
+    return this.readyPromise;
+  }
+
   async play(trackInput: PublicTrack): Promise<void> {
+    if (this.persistence) {
+      await this.readyPromise;
+    }
     const track = PublicTrackSchema.parse(trackInput);
     let entry = this.state.queue.find(({ track: queued }) => queued.id === track.id);
     if (!entry) {
@@ -180,6 +226,9 @@ export class PlayerService {
   }
 
   async playEntry(entryId: string): Promise<void> {
+    if (this.persistence) {
+      await this.readyPromise;
+    }
     const entry = this.state.queue.find((item) => item.entryId === entryId);
     if (!entry) {
       throw new Error("The requested queue entry does not exist.");
@@ -198,30 +247,60 @@ export class PlayerService {
       error: null,
       ended: false,
     });
-    if (!sameTrack) {
-      this.engine.load(this.resolver.resolve(entry.track));
-    }
-
     try {
+      if (!sameTrack || !this.currentSource) {
+        this.engine.pause();
+        this.currentSource?.release?.();
+        this.currentSource = null;
+        this.update({ sourceKind: null });
+        const source = this.resolver.isCurrentlyOnline()
+          ? this.resolver.resolveNetwork(entry.track)
+          : await this.resolver.resolve(entry.track);
+        if (requestId !== this.requestId) {
+          source.release?.();
+          return;
+        }
+        this.currentSource = source;
+        this.update({ sourceKind: source.kind });
+        this.engine.load(source.url);
+      }
       await this.engine.play();
     } catch (error: unknown) {
-      if (requestId === this.requestId) {
-        this.update({
-          isLoading: false,
-          isPlaying: false,
-          error: "AUDIO_PLAYBACK_FAILED",
-        });
+      if (requestId !== this.requestId) {
+        return;
       }
+      const recovered = this.currentSource?.kind === "network"
+        ? await this.tryOfflineFallback(requestId, entry.track)
+        : false;
+      if (recovered) {
+        await this.recordPlaybackAfterStart(requestId, entry.track, shouldRecordHistory);
+        return;
+      }
+      this.update({
+        isLoading: false,
+        isPlaying: false,
+        error: this.resolver.isCurrentlyOnline()
+          ? "AUDIO_PLAYBACK_FAILED"
+          : "OFFLINE_TRACK_UNAVAILABLE",
+      });
       throw error;
     }
 
+    await this.recordPlaybackAfterStart(requestId, entry.track, shouldRecordHistory);
+  }
+
+  private async recordPlaybackAfterStart(
+    requestId: number,
+    track: PublicTrack,
+    shouldRecordHistory: boolean,
+  ): Promise<void> {
     if (requestId !== this.requestId || !shouldRecordHistory) {
       return;
     }
     try {
-      await this.historyRecorder(entry.track.id);
+      await this.historyRecorder(track.id);
       if (requestId === this.requestId) {
-        this.historyRecordedTrackId = entry.track.id;
+        this.historyRecordedTrackId = track.id;
         this.update({ historyRevision: this.state.historyRevision + 1 });
       }
     } catch (error: unknown) {
@@ -351,6 +430,13 @@ export class PlayerService {
 
   dispose(): void {
     this.unsubscribeEngine();
+    if (this.persistenceTimer) {
+      clearTimeout(this.persistenceTimer);
+    }
+    if (typeof window !== "undefined" && this.persistence) {
+      window.removeEventListener("pagehide", this.onPageHide);
+    }
+    this.currentSource?.release?.();
     this.listeners.clear();
   }
 
@@ -432,6 +518,237 @@ export class PlayerService {
     for (const listener of this.listeners) {
       listener(this.state);
     }
+    if (!this.restoring && this.persistence) {
+      const persistentChange = [
+        "queue",
+        "currentEntryId",
+        "volume",
+        "shuffle",
+        "repeatMode",
+      ].some((key) => key in patch);
+      this.schedulePersistence(persistentChange);
+    }
+  }
+
+  private async restoreState(): Promise<void> {
+    try {
+      const saved = await this.persistence?.getPlayerState();
+      if (!saved) {
+        return;
+      }
+      const restoredEntryIds = new Set<string>();
+      let missingTracks = 0;
+      const uniqueEntries: PlayerStateRecord["queueEntries"] = [];
+      for (const savedEntry of saved.queueEntries) {
+        if (restoredEntryIds.has(savedEntry.entryId)) {
+          missingTracks += 1;
+          continue;
+        }
+        restoredEntryIds.add(savedEntry.entryId);
+        uniqueEntries.push(savedEntry);
+      }
+      const restoredEntries: Array<QueueEntry | null> = Array(uniqueEntries.length).fill(null);
+      let nextEntryIndex = 0;
+      const restoreWorkers = Array.from(
+        { length: Math.min(4, uniqueEntries.length) },
+        async () => {
+          while (nextEntryIndex < uniqueEntries.length) {
+            const index = nextEntryIndex;
+            nextEntryIndex += 1;
+            const savedEntry = uniqueEntries[index];
+            if (!savedEntry) {
+              continue;
+            }
+            let track = await this.loadOfflineSnapshot(savedEntry.trackId);
+            if (!track && this.resolver.isCurrentlyOnline()) {
+              try {
+                track = await this.trackLoader(savedEntry.trackId);
+              } catch {
+                track = null;
+              }
+            }
+            if (!track) {
+              missingTracks += 1;
+              continue;
+            }
+            try {
+              restoredEntries[index] = {
+                entryId: savedEntry.entryId,
+                track: PublicTrackSchema.parse(track),
+              };
+            } catch {
+              missingTracks += 1;
+            }
+          }
+        },
+      );
+      await Promise.all(restoreWorkers);
+      const queue = restoredEntries.filter(
+        (entry): entry is QueueEntry => entry !== null,
+      );
+
+      const currentEntryId = saved.currentEntryId
+        && queue.some(({ entryId }) => entryId === saved.currentEntryId)
+        ? saved.currentEntryId
+        : null;
+      const currentEntry = queue.find(({ entryId }) => entryId === currentEntryId);
+      const restoredPosition = currentEntry
+        ? Math.min(
+          saved.positionMs / 1000,
+          currentEntry.track.durationMs / 1000,
+        )
+        : 0;
+      this.queueOrder = queue.map(({ entryId }) => entryId);
+      this.engine.setVolume(saved.volume);
+      this.lastNonzeroVolume = saved.volume > 0 ? saved.volume : 1;
+      this.update({
+        queue,
+        currentEntryId,
+        track: currentEntry?.track ?? null,
+        currentTime: restoredPosition,
+        shuffle: saved.shuffle,
+        repeatMode: saved.repeatMode,
+        storageError: missingTracks > 0 ? "RESTORE_TRACKS_UNAVAILABLE" : null,
+      });
+
+      if (currentEntry) {
+        try {
+          const source = await this.resolver.resolve(currentEntry.track);
+          this.currentSource = source;
+          this.update({ sourceKind: source.kind });
+          this.engine.load(source.url, restoredPosition);
+        } catch {
+          this.update({
+            storageError: this.resolver.isCurrentlyOnline()
+              ? "RESTORE_SOURCE_FAILED"
+              : "OFFLINE_TRACK_UNAVAILABLE",
+          });
+        }
+      }
+      if (missingTracks > 0 && !this.state.storageError) {
+        this.update({ storageError: "RESTORE_TRACKS_UNAVAILABLE" });
+      }
+    } catch (error: unknown) {
+      this.update({ storageError: "PLAYER_STATE_RESTORE_FAILED" });
+      console.error("Player state restoration failed.", error);
+    } finally {
+      this.restoring = false;
+      this.update({ isRestoring: false });
+    }
+  }
+
+  private schedulePersistence(immediate: boolean): void {
+    if (immediate) {
+      if (this.persistenceTimer) {
+        clearTimeout(this.persistenceTimer);
+        this.persistenceTimer = undefined;
+      }
+      this.persistState();
+      return;
+    }
+    if (!this.persistenceTimer) {
+      this.persistenceTimer = setTimeout(() => {
+        this.persistenceTimer = undefined;
+        this.persistState();
+      }, 1000);
+    }
+  }
+
+  private persistState(): void {
+    if (!this.persistence || this.restoring) {
+      return;
+    }
+    const snapshot = PlayerStateRecordSchema.parse({
+      id: "current",
+      queueEntries: this.state.queue.map(({ entryId, track }) => ({
+        entryId,
+        trackId: track.id,
+      })),
+      ...(this.state.currentEntryId ? { currentEntryId: this.state.currentEntryId } : {}),
+      positionMs: Math.max(0, Math.floor(this.state.currentTime * 1000)),
+      volume: this.state.volume,
+      shuffle: this.state.shuffle,
+      repeatMode: this.state.repeatMode,
+      updatedAt: new Date().toISOString(),
+    });
+    this.persistenceChain = this.persistenceChain.then(async () => {
+      await this.persistence?.savePlayerState(snapshot);
+    }).catch((error: unknown) => {
+      this.state = { ...this.state, storageError: "PLAYER_STATE_SAVE_FAILED" };
+      for (const listener of this.listeners) {
+        listener(this.state);
+      }
+      console.error("Player state persistence failed.", error);
+    });
+  }
+
+  private handleEngineError(): void {
+    const track = this.state.track;
+    const requestId = this.requestId;
+    if (!track || this.currentSource?.kind !== "network") {
+      return;
+    }
+    void this.tryOfflineFallback(requestId, track).catch((error: unknown) => {
+      console.error("Offline playback fallback failed.", error);
+    });
+  }
+
+  private tryOfflineFallback(
+    requestId: number,
+    track: PublicTrack,
+  ): Promise<boolean> {
+    if (this.fallbackTask?.requestId === requestId) {
+      return this.fallbackTask.promise;
+    }
+    const promise = this.loadOfflineFallback(requestId, track);
+    this.fallbackTask = { requestId, promise };
+    const clearTask = (): void => {
+      if (this.fallbackTask?.requestId === requestId) {
+        this.fallbackTask = null;
+      }
+    };
+    void promise.then(clearTask, clearTask);
+    return promise;
+  }
+
+  private async loadOfflineFallback(
+    requestId: number,
+    track: PublicTrack,
+  ): Promise<boolean> {
+    try {
+      const source = await this.resolver.resolveOffline(track);
+      if (requestId !== this.requestId || this.state.track?.id !== track.id) {
+        source.release?.();
+        return false;
+      }
+      const position = this.state.currentTime;
+      this.currentSource?.release?.();
+      this.currentSource = source;
+      this.update({ sourceKind: "offline", error: null });
+      this.engine.load(source.url, position);
+      await this.engine.play();
+      return true;
+    } catch (error: unknown) {
+      this.update({
+        error: this.resolver.isCurrentlyOnline()
+          ? "AUDIO_PLAYBACK_FAILED"
+          : "OFFLINE_TRACK_UNAVAILABLE",
+        isLoading: false,
+        isPlaying: false,
+      });
+      if (error instanceof Error && error.name !== "OfflineStorageError") {
+        throw error;
+      }
+      return false;
+    }
+  }
+
+  private async loadOfflineSnapshot(trackId: string): Promise<PublicTrack | null> {
+    try {
+      return await this.persistence?.getTrackSnapshot(trackId) ?? null;
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -440,7 +757,11 @@ let singleton: PlayerService | undefined;
 export function getPlayerService(): PlayerService {
   singleton ??= new PlayerService(
     getAudioEngine(),
-    new AudioSourceResolver(),
+    new AudioSourceResolver(import.meta.env.VITE_API_BASE_URL, getOfflineStorage()),
+    undefined,
+    Math.random,
+    undefined,
+    getOfflineStorage(),
   );
   return singleton;
 }

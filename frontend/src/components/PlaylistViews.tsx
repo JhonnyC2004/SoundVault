@@ -12,9 +12,24 @@ import { ApiRequestError } from "../services/api-client";
 import { getCatalogService } from "../services/catalog-service";
 import { getPlaylistService } from "../services/playlist-service";
 import { persistPlaylistOrder } from "../services/playlist-order";
+import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
 
 function messageFromError(error: unknown, fallback: string): string {
   return error instanceof ApiRequestError ? error.message : fallback;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+  return `${value.toFixed(1)} ${units[unitIndex]}`;
 }
 
 async function loadAllTracks(
@@ -180,6 +195,7 @@ export function PlaylistDetailView({
   playlistId: string;
   navigate: (path: string) => void;
 }) {
+  const offline = useOfflineStore();
   const [playlist, setPlaylist] = useState<PlaylistSummary | null>(null);
   const [tracks, setTracks] = useState<PlaylistTrack[]>([]);
   const confirmedTracks = useRef<PlaylistTrack[]>([]);
@@ -195,6 +211,7 @@ export function PlaylistDetailView({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
+  const [downloadingPlaylist, setDownloadingPlaylist] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
 
@@ -381,7 +398,40 @@ export function PlaylistDetailView({
     }).finally(() => setSaving(false));
   };
 
+  const downloadPlaylist = (): void => {
+    if (!playlist || tracks.length === 0 || downloadingPlaylist) {
+      return;
+    }
+    const estimatedBytes = tracks.reduce(
+      (total, { track }) => total + track.sizeBytes,
+      0,
+    );
+    const freeSpace = offline.storage.availableBytes === null
+      ? "desconocido"
+      : formatBytes(offline.storage.availableBytes);
+    if (!window.confirm(
+      `Descargar ${tracks.length} pistas (${formatBytes(estimatedBytes)} aprox.). `
+      + `Espacio disponible estimado: ${freeSpace}. ¿Continuar?`,
+    )) {
+      return;
+    }
+    setDownloadingPlaylist(true);
+    setError(null);
+    void getOfflineStore().downloadPlaylist({
+      id: playlist.id,
+      name: playlist.name,
+      visibility: playlist.visibility,
+      updatedAt: playlist.updatedAt,
+    }, tracks.map(({ track }) => track)).catch((downloadError: unknown) => {
+      setError(messageFromError(downloadError, "No se pudo completar la descarga offline."));
+    }).finally(() => setDownloadingPlaylist(false));
+  };
+
   const available = availableTracks.filter((track) => !existingTrackIds.has(track.id));
+  const offlinePlaylist = playlist
+    ? offline.playlists.find(({ playlistId }) => playlistId === playlist.id)
+    : undefined;
+  const playlistProgress = playlist ? offline.playlistProgress[playlist.id] : undefined;
 
   return (
     <section aria-labelledby="playlist-heading">
@@ -395,6 +445,24 @@ export function PlaylistDetailView({
           <p className="section-description">
             {playlist.description || "Sin descripción"} · {tracks.length} pistas · Rol: {playlist.role}
           </p>
+          {tracks.length > 0 && (
+            <div className="form-actions">
+              <button
+                className="button button-secondary"
+                disabled={downloadingPlaylist}
+                onClick={downloadPlaylist}
+              >
+                {downloadingPlaylist
+                  ? `Descargando ${playlistProgress?.completed ?? 0}/${playlistProgress?.total ?? tracks.length}`
+                  : offlinePlaylist?.downloadState === "completed"
+                    ? "Actualizar descarga offline"
+                    : "Descargar playlist offline"}
+              </button>
+              {offlinePlaylist?.downloadState === "completed" && (
+                <span className="playlist-download-status">Disponible offline</span>
+              )}
+            </div>
+          )}
 
           {canEdit && (
             <form className="playlist-create-form playlist-edit-form" onSubmit={updatePlaylist}>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PublicTrackSchema } from "../schemas/track";
+import { PublicTrackSchema, type PublicTrack } from "../schemas/track";
 import { ApiClient, getApiClient } from "./api-client";
 
 const TrackPageSchema = z.object({
@@ -18,6 +18,22 @@ export class CatalogService {
       signal,
     );
     return page.items;
+  }
+
+  getTrack(trackId: string, signal?: AbortSignal): Promise<PublicTrack> {
+    return this.api.getJson(
+      `/tracks/${encodeURIComponent(trackId)}`,
+      PublicTrackSchema,
+      signal,
+    );
+  }
+
+  async verifyConnection(signal?: AbortSignal): Promise<void> {
+    await this.api.getJson(
+      "/tracks?limit=1",
+      TrackPageSchema,
+      signal,
+    );
   }
 }
 

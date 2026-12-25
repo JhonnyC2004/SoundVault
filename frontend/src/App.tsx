@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import FavoritesView from "./components/FavoritesView";
+import DownloadsView from "./components/DownloadsView";
 import { LibraryView, PlaylistDetailView } from "./components/PlaylistViews";
 import RecentHistory from "./components/RecentHistory";
 import RouteLink from "./components/RouteLink";
@@ -10,6 +11,7 @@ import type { PublicTrack } from "./schemas/track";
 import { getCatalogService } from "./services/catalog-service";
 import { installPlayerShortcuts } from "./services/keyboard-shortcuts";
 import { playerStore, usePlayerStore } from "./stores/playerStore";
+import { getOfflineStore, useOfflineStore } from "./stores/offlineStore";
 
 const navigation = [
   { href: "/", label: "Inicio" },
@@ -50,6 +52,7 @@ function TrackCatalog({
   const [tracks, setTracks] = useState<PublicTrack[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [usingOfflineCatalog, setUsingOfflineCatalog] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -58,11 +61,21 @@ function TrackCatalog({
     void getCatalogService().listTracks().then((items) => {
       if (active) {
         setTracks(items);
+        setUsingOfflineCatalog(false);
         setLoading(false);
       }
     }).catch((loadError: unknown) => {
       if (active) {
-        setError("No se pudo cargar el catálogo. Comprueba la conexión e inténtalo de nuevo.");
+        const downloaded = getOfflineStore().getSnapshot().tracks
+          .filter(({ downloadState }) => downloadState === "completed")
+          .map(({ track }) => track);
+        if (downloaded.length > 0) {
+          setTracks(downloaded);
+          setUsingOfflineCatalog(true);
+          setError(null);
+        } else {
+          setError("No se pudo cargar el catálogo. Comprueba la conexión e inténtalo de nuevo.");
+        }
         setLoading(false);
         console.error("Catalog request failed.", loadError);
       }
@@ -88,6 +101,9 @@ function TrackCatalog({
       </p>
       {loading && <p role="status">Cargando catálogo…</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {usingOfflineCatalog && (
+        <p className="notice" role="status">Sin conexión: se muestran solo las pistas verificadas que descargaste.</p>
+      )}
       {!loading && !error && tracks.length === 0 && (
         <p className="empty-state">No hay pistas disponibles en este momento.</p>
       )}
@@ -133,6 +149,9 @@ function MainRoute({
   }
   if (pathname === "/favorites") {
     return <FavoritesView navigate={navigate} />;
+  }
+  if (pathname === "/downloads") {
+    return <DownloadsView />;
   }
 
   const routeLabels: Record<string, string> = {
@@ -259,6 +278,7 @@ function BottomPlayer({ onTogglePanel }: { onTogglePanel: () => void }) {
         <div className="now-playing-info" aria-live="polite">
           <strong>{player.track?.title ?? "Selecciona una pista"}</strong>
           <span>{player.track?.artist.name ?? "SoundVault"}</span>
+          {player.sourceKind === "offline" && <span className="offline-badge">Disponible sin conexión</span>}
         </div>
       </div>
       <div className="player-controls">
@@ -299,7 +319,18 @@ function BottomPlayer({ onTogglePanel }: { onTogglePanel: () => void }) {
           />
           <span>{formatTime(duration)}</span>
         </div>
-        {player.error && <span className="player-error" role="alert">No se pudo reproducir la pista. Puedes volver a intentarlo.</span>}
+        {player.error && (
+          <span className="player-error" role="alert">
+            {player.error === "OFFLINE_TRACK_UNAVAILABLE"
+              ? "Esta pista no está descargada y no hay conexión. Mantuvimos tu cola."
+              : "No se pudo reproducir la pista. Puedes volver a intentarlo."}
+          </span>
+        )}
+        {!player.error && player.storageError && (
+          <span className="player-error" role="status">
+            No se pudo restaurar todo el estado offline. Revisa las descargas.
+          </span>
+        )}
       </div>
       <div className="player-extras">
         <button className="icon-button queue-toggle" aria-label="Mostrar cola y letras" onClick={onTogglePanel}>☷</button>
@@ -328,6 +359,7 @@ function BottomPlayer({ onTogglePanel }: { onTogglePanel: () => void }) {
 export default function App() {
   const [pathname, navigate] = usePathname();
   const [panelOpen, setPanelOpen] = useState(false);
+  const offline = useOfflineStore();
 
   useEffect(() => installPlayerShortcuts(window, {
     togglePlayback: () => playerStore.togglePlayback(),
@@ -359,6 +391,11 @@ export default function App() {
         </div>
       </nav>
       <main className={panelOpen ? "main-content with-panel" : "main-content"}>
+        {!offline.isOnline && (
+          <p className="network-banner" role="status">
+            Sin conexión. Las pistas descargadas y verificadas siguen disponibles.
+          </p>
+        )}
         <MainRoute pathname={pathname} navigate={navigate} />
       </main>
       {panelOpen && <QueuePanel onClose={() => setPanelOpen(false)} />}

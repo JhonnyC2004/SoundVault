@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { AudioEngine, type AudioElementLike } from "../audio/audio-engine";
+import type { PlayerStateRecord } from "../schemas/offline";
 import type { PublicTrack } from "../schemas/track";
 import { AudioSourceResolver } from "./audio-source-resolver";
 import { PlayerService } from "./player-service";
@@ -239,5 +240,162 @@ describe("PlayerService", () => {
     ]);
     expect(player.getSnapshot().currentEntryId).toBe(thirdEntry.entryId);
     expect(player.getSnapshot().track?.id).toBe(thirdTrack.id);
+  });
+
+  it("restores queue, current position and playback preferences without auto-playing", async () => {
+    const audio = new FakeAudio();
+    const savedState: PlayerStateRecord = {
+      id: "current",
+      queueEntries: [
+        {
+          entryId: "00000000-0000-4000-8000-000000000011",
+          trackId: firstTrack.id,
+        },
+        {
+          entryId: "00000000-0000-4000-8000-000000000012",
+          trackId: secondTrack.id,
+        },
+      ],
+      currentEntryId: "00000000-0000-4000-8000-000000000012",
+      positionMs: 25_000,
+      volume: 0.4,
+      shuffle: true,
+      repeatMode: "all",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    const persistence = {
+      getPlayerState: vi.fn(async () => savedState),
+      savePlayerState: vi.fn(async () => undefined),
+      getTrackSnapshot: vi.fn(async (trackId: string) => (
+        trackId === firstTrack.id ? firstTrack
+          : trackId === secondTrack.id ? secondTrack
+            : null
+      )),
+    };
+    const player = new PlayerService(
+      new AudioEngine(() => audio),
+      new AudioSourceResolver("https://api.example/api"),
+      async () => undefined,
+      Math.random,
+      null,
+      persistence,
+    );
+
+    await player.initialize();
+
+    expect(player.getSnapshot()).toMatchObject({
+      queue: [
+        { entryId: savedState.queueEntries[0]?.entryId, track: firstTrack },
+        { entryId: savedState.queueEntries[1]?.entryId, track: secondTrack },
+      ],
+      currentEntryId: savedState.currentEntryId,
+      track: secondTrack,
+      currentTime: 25,
+      volume: 0.4,
+      shuffle: true,
+      repeatMode: "all",
+      isRestoring: false,
+      isPlaying: false,
+    });
+    expect(audio.currentTime).toBe(25);
+    expect(audio.paused).toBe(true);
+  });
+
+  it("falls back to verified cached audio when an online stream fails", async () => {
+    class NetworkFailingAudio extends FakeAudio {
+      override async play(): Promise<void> {
+        if (this.src.startsWith("https://")) {
+          throw new TypeError("network unavailable");
+        }
+        await super.play();
+      }
+    }
+
+    const audio = new NetworkFailingAudio();
+    const resolver = new AudioSourceResolver(
+      "https://api.example/api",
+      {
+        getVerifiedAudio: async () => new Blob(["verified audio"], { type: "audio/wav" }),
+        getTrackSnapshot: async () => firstTrack,
+      },
+      () => true,
+      () => "blob:verified-offline-audio",
+    );
+    const player = new PlayerService(
+      new AudioEngine(() => audio),
+      resolver,
+      async () => undefined,
+    );
+
+    await player.play(firstTrack);
+
+    expect(player.getSnapshot()).toMatchObject({
+      track: firstTrack,
+      sourceKind: "offline",
+      isPlaying: true,
+      error: null,
+    });
+    expect(audio.src).toBe("blob:verified-offline-audio");
+    expect(audio.loadCount).toBe(2);
+  });
+
+  it("restores verified queue entries and reports unavailable entries without breaking offline startup", async () => {
+    const audio = new FakeAudio();
+    const state: PlayerStateRecord = {
+      id: "current",
+      queueEntries: [
+        {
+          entryId: "00000000-0000-4000-8000-000000000021",
+          trackId: firstTrack.id,
+        },
+        {
+          entryId: "00000000-0000-4000-8000-000000000022",
+          trackId: secondTrack.id,
+        },
+      ],
+      currentEntryId: "00000000-0000-4000-8000-000000000021",
+      positionMs: 15_000,
+      volume: 0.8,
+      shuffle: false,
+      repeatMode: "off",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    const resolver = new AudioSourceResolver(
+      "https://api.example/api",
+      {
+        getVerifiedAudio: async () => new Blob(["verified audio"], { type: "audio/wav" }),
+        getTrackSnapshot: async (trackId) => trackId === firstTrack.id ? firstTrack : null,
+      },
+      () => false,
+      () => "blob:restored-offline-audio",
+    );
+    const trackLoader = vi.fn(async () => {
+      throw new TypeError("network unavailable");
+    });
+    const player = new PlayerService(
+      new AudioEngine(() => audio),
+      resolver,
+      async () => undefined,
+      Math.random,
+      null,
+      {
+        getPlayerState: async () => state,
+        savePlayerState: async () => undefined,
+        getTrackSnapshot: async (trackId) => trackId === firstTrack.id ? firstTrack : null,
+      },
+      trackLoader,
+    );
+
+    await player.initialize();
+
+    expect(player.getSnapshot()).toMatchObject({
+      queue: [{ entryId: state.queueEntries[0]?.entryId, track: firstTrack }],
+      currentEntryId: state.currentEntryId,
+      sourceKind: "offline",
+      storageError: "RESTORE_TRACKS_UNAVAILABLE",
+      isPlaying: false,
+    });
+    expect(trackLoader).not.toHaveBeenCalled();
+    expect(audio.currentTime).toBe(15);
   });
 });
