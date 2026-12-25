@@ -17,6 +17,7 @@ import { HistoryRepository } from "./repositories/history-repository.js";
 import { PlaylistRepository } from "./repositories/playlist-repository.js";
 import { FavoriteRepository } from "./repositories/favorite-repository.js";
 import { LyricsRepository } from "./repositories/lyrics-repository.js";
+import { RecommendationsRepository } from "./repositories/recommendations-repository.js";
 import { TrackRepository } from "./repositories/track-repository.js";
 import { AuthService } from "./services/auth-service.js";
 import { AudioStreamService } from "./services/audio-stream-service.js";
@@ -27,6 +28,7 @@ import { HistoryService } from "./services/history-service.js";
 import { PlaylistService } from "./services/playlist-service.js";
 import { FavoriteService } from "./services/favorite-service.js";
 import { LyricsService } from "./services/lyrics-service.js";
+import { RecommendationsService } from "./services/recommendations-service.js";
 import { SessionTokenService } from "./services/session-token-service.js";
 import { TrackService } from "./services/track-service.js";
 import { LocalAudioStorage } from "./storage/local-audio-storage.js";
@@ -37,6 +39,7 @@ import { createTrackRoutes } from "./routes/track-routes.js";
 import { createHistoryRoutes } from "./routes/history-routes.js";
 import { createPlaylistRoutes } from "./routes/playlist-routes.js";
 import { createFavoriteRoutes } from "./routes/favorite-routes.js";
+import { createRecommendationsRoutes } from "./routes/recommendations-routes.js";
 
 type BackendEnvironment = z.infer<typeof BackendEnvSchema>;
 
@@ -70,6 +73,7 @@ export function createApp(configuration: BackendEnvironment = env): Express {
     trackRepository,
   );
   const lyricsService = new LyricsService(new LyricsRepository());
+  const recommendationsService = new RecommendationsService(new RecommendationsRepository());
   const streamService = new AudioStreamService(trackRepository, audioStorage);
   const uploadService = new AudioUploadService(trackRepository, audioStorage, configuration);
 
@@ -93,8 +97,10 @@ export function createApp(configuration: BackendEnvironment = env): Express {
       uploadService,
       configuration,
       lyricsService,
+      recommendationsService,
     ),
   );
+  apiRouter.use("/discover", createRecommendationsRoutes(recommendationsService, authService));
   apiRouter.use(createCatalogRoutes(catalogService, authService));
   apiRouter.use(
     "/search",
