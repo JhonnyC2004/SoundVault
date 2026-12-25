@@ -16,14 +16,14 @@ flowchart LR
     F4 --> F5
 ```
 
-| Fase | Objetivo principal | Estado base en SoundVault | Entregable verificable |
+| Fase | Objetivo principal | Estado actual | Entregable verificable |
 | :--- | :--- | :--- | :--- |
-| **Fase 0** | Cerrar base offline y búsqueda externa | `T-17`–`T-21` en árbol de trabajo | Descargas offline reales con checksum y tests en verde |
-| **Fase 1** | Identidad visual oscura, glassmorphism y navegación fluida | Layout base `T-10` ya existe | Design system propio + shell móvil/escritorio pulido |
-| **Fase 2** | Now Playing inmersivo, paleta dinámica, EQ y resiliencia | `AudioEngine` singleton (`T-11`/`T-12`) ya existe | Reproductor pantalla completa + EQ Web Audio + `player_state` |
-| **Fase 3** | Letras sincronizadas LRC/TTML a 60 fps + editor + compartir | Panel lateral de letras previsto en UX | Letras con blur progresivo, offset, traducción y tarjeta exportable |
-| **Fase 4** | Mixes, vistas ricas de artista/álbum e importador de metadata | Catálogo, historial y playlists (`T-13`–`T-16`) existen | Home personalizada + artistas Hero + matching de playlists |
-| **Fase 5** | Segundo plano nativo (Capacitor/Tauri), S3/R2 y CI/CD | PWA + storage local en disco | App instalable móvil/escritorio + pipeline automático |
+| **Fase 0** | Cerrar base offline y búsqueda externa | **Hecho** (`3121a5c`, `436ecfe`, `7e9fe8a`) | Descargas offline reales con checksum y búsqueda externa oficial |
+| **Fase 1** | Identidad visual oscura, glassmorphism y navegación fluida | **Hecho** (`88794e3`) | Design system propio + shell móvil/escritorio pulido |
+| **Fase 2** | Now Playing inmersivo, paleta dinámica, EQ y resiliencia | **Hecho** (`88794e3`, `08085b6`) | Reproductor pantalla completa + EQ Web Audio + retry/resume + fade-out |
+| **Fase 3** | Letras sincronizadas LRC/TTML a 60 fps + editor + compartir | **Hecho** (`48e6233`, `190b8ba`, `cd45536`) | Letras con blur progresivo, offset, editor y tarjeta PNG compartible |
+| **Fase 4** | Mixes, vistas ricas de artista/álbum, importador y audio local | **Hecho** (`b8ef8f2`, `a1042b0`, `864ae44`) | Home personalizada + artistas/álbumes Hero + importador CSV/JSON + audio local |
+| **Fase 5** | Segundo plano nativo (Capacitor/Tauri), S3/R2 y CI/CD | **Base lista** (CI, `storage-factory`, `/api/meta/version`, guía nativa) | Pipeline GitHub Actions + adapter S3/R2 + guía Capacitor/Tauri v2 |
 
 ---
 
