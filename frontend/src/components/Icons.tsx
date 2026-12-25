@@ -394,3 +394,11 @@ export function IconFolder(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function IconCheck(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </SvgIcon>
+  );
+}

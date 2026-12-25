@@ -23,6 +23,12 @@ import { getExternalSearchService } from "../services/external-search-service";
 import { getSearchService } from "../services/search-service";
 import { getOfflineStore } from "../stores/offlineStore";
 import { searchOfflineTracks } from "../services/offline-search";
+import {
+  addSearchHistory,
+  clearSearchHistory,
+  loadSearchHistory,
+  removeSearchHistoryItem,
+} from "../utils/search-history";
 
 const SearchSourceSchema = z.union([
   z.literal("catalog"),
@@ -117,6 +123,7 @@ export default function SearchView({
   const [error, setError] = useState<string | null>(null);
   const [externalError, setExternalError] = useState<string | null>(null);
   const [usingOfflineResults, setUsingOfflineResults] = useState(false);
+  const [recentQueries, setRecentQueries] = useState<string[]>(() => loadSearchHistory());
   const debouncer = useRef<DebouncedSearch | null>(null);
   const pageController = useRef<AbortController | null>(null);
   const externalController = useRef<AbortController | null>(null);
@@ -139,6 +146,10 @@ export default function SearchView({
         setItems(page.items);
         setNextCursor(page.nextCursor);
         setUsingOfflineResults(false);
+        const committed = queryRef.current.trim();
+        if (committed.length >= 2) {
+          setRecentQueries(addSearchHistory(committed));
+        }
       },
       (requestError) => {
         const currentOfflineState = getOfflineStore().getSnapshot();
@@ -337,7 +348,47 @@ export default function SearchView({
         )}
       </div>
       {query.length < 2 && (
-        <p className="section-description">Escribe al menos dos caracteres para buscar.</p>
+        <>
+          <p className="section-description">Escribe al menos dos caracteres para buscar.</p>
+          {recentQueries.length > 0 && (
+            <div className="recent-searches" aria-label="Búsquedas recientes">
+              <div className="recent-searches-header">
+                <span>Búsquedas recientes</span>
+                <button
+                  type="button"
+                  className="lyrics-chip-btn"
+                  onClick={() => {
+                    clearSearchHistory();
+                    setRecentQueries([]);
+                  }}
+                >
+                  Limpiar
+                </button>
+              </div>
+              <div className="recent-search-chips">
+                {recentQueries.map((term) => (
+                  <div className="recent-chip" key={term}>
+                    <button
+                      type="button"
+                      className="recent-chip-query"
+                      onClick={() => setQueryInput(term)}
+                    >
+                      {term}
+                    </button>
+                    <button
+                      type="button"
+                      className="recent-chip-remove"
+                      aria-label={`Quitar ${term} del historial`}
+                      onClick={() => setRecentQueries(removeSearchHistoryItem(term))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
       {loading && <p role="status">Buscando…</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}

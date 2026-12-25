@@ -12,6 +12,7 @@ import {
   IconDisc,
   IconDownload,
   IconExpand,
+  IconFolder,
   IconGrid,
   IconHeart,
   IconHome,
@@ -29,14 +30,17 @@ import {
   IconShuffle,
   IconSliders,
   IconTimer,
+  IconUpload,
   IconVolume,
   IconVolumeMute,
   IconWifiOff,
   IconX,
   SoundVaultLogo,
 } from "./components/Icons";
+import LocalAudioView from "./components/LocalAudioView";
 import NowPlayingSheet from "./components/NowPlayingSheet";
 import LyricsView from "./components/LyricsView";
+import PlaylistImportView from "./components/PlaylistImportView";
 import { LibraryView, PlaylistDetailView } from "./components/PlaylistViews";
 import RecentHistory from "./components/RecentHistory";
 import RouteLink from "./components/RouteLink";
@@ -292,7 +296,31 @@ function MainRoute({
     return <SearchView navigate={navigate} />;
   }
   if (pathname === "/library") {
-    return <LibraryView navigate={navigate} />;
+    return (
+      <>
+        <div className="library-shortcuts">
+          <RouteLink href="/import" navigate={navigate}>
+            <span className="button button-secondary shortcut-pill">
+              <IconUpload size={16} />
+              <span>Importar playlist</span>
+            </span>
+          </RouteLink>
+          <RouteLink href="/local" navigate={navigate}>
+            <span className="button button-secondary shortcut-pill">
+              <IconFolder size={16} />
+              <span>Música local</span>
+            </span>
+          </RouteLink>
+        </div>
+        <LibraryView navigate={navigate} />
+      </>
+    );
+  }
+  if (pathname === "/import") {
+    return <PlaylistImportView navigate={navigate} />;
+  }
+  if (pathname === "/local") {
+    return <LocalAudioView navigate={navigate} />;
   }
   if (pathname === "/favorites") {
     return <FavoritesView navigate={navigate} />;

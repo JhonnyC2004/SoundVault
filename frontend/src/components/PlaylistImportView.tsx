@@ -1,0 +1,196 @@
+import { useState, type ChangeEvent } from "react";
+
+import { ApiRequestError } from "../services/api-client";
+import { getCatalogService } from "../services/catalog-service";
+import {
+  matchImportedTracks,
+  parsePlaylistImportText,
+  type TrackMatchResult,
+} from "../services/playlist-importer";
+import { getPlaylistService } from "../services/playlist-service";
+import { useAuthStore } from "../stores/authStore";
+import { IconCheck, IconUpload } from "./Icons";
+import RouteLink from "./RouteLink";
+
+export default function PlaylistImportView({
+  navigate,
+}: {
+  navigate: (path: string) => void;
+}) {
+  const auth = useAuthStore();
+  const [rawText, setRawText] = useState("");
+  const [playlistName, setPlaylistName] = useState("Lista importada");
+  const [results, setResults] = useState<TrackMatchResult[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  const handleFile = (event: ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    void file.text().then((content) => {
+      setRawText(content);
+      setPlaylistName(file.name.replace(/\.[^.]+$/, "").trim() || "Lista importada");
+      setError(null);
+      setResults(null);
+    }).catch(() => {
+      setError("No se pudo leer el archivo seleccionado.");
+    });
+  };
+
+  const analyze = (): void => {
+    const imported = parsePlaylistImportText(rawText);
+    if (imported.length === 0) {
+      setError("No se detectaron pistas. Usa CSV, JSON o líneas 'Artista - Título'.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    void getCatalogService().listTracks().then((catalog) => {
+      const matched = matchImportedTracks(imported, catalog);
+      setResults(matched);
+    }).catch(() => {
+      setError("No se pudo consultar el catálogo autorizado de SoundVault.");
+    }).finally(() => setBusy(false));
+  };
+
+  const matchedTracks = (results ?? [])
+    .map((item) => item.matchedTrack)
+    .filter((track): track is NonNullable<typeof track> => track !== null);
+  const uniqueMatchedIds = [...new Set(matchedTracks.map((track) => track.id))];
+
+  const createFromMatches = (): void => {
+    if (uniqueMatchedIds.length === 0) {
+      return;
+    }
+    setCreating(true);
+    setError(null);
+    setStatus(null);
+    void getPlaylistService().create({
+      name: playlistName.trim() || "Lista importada",
+      description: "Creada a partir de metadatos coincidentes del catálogo autorizado.",
+      visibility: "PRIVATE",
+    }).then(async (playlist) => {
+      await getPlaylistService().addTracks(playlist.id, uniqueMatchedIds);
+      navigate(`/playlists/${playlist.id}`);
+    }).catch((requestError: unknown) => {
+      setError(
+        requestError instanceof ApiRequestError
+          ? requestError.message
+          : "No se pudo crear la playlist.",
+      );
+    }).finally(() => setCreating(false));
+  };
+
+  return (
+    <section aria-labelledby="import-heading">
+      <p className="eyebrow">Solo metadatos · Catálogo autorizado</p>
+      <h1 id="import-heading">Importar playlist</h1>
+      <p className="section-description">
+        Sube un archivo CSV/JSON exportado de Spotify o Apple Music (o pega líneas{" "}
+        <code>Artista - Título</code>). SoundVault busca coincidencias exclusivamente en su catálogo autorizado.
+      </p>
+
+      <div className="playlist-create-form">
+        <label>
+          Nombre de la nueva playlist
+          <input
+            type="text"
+            value={playlistName}
+            maxLength={120}
+            onChange={(event) => setPlaylistName(event.currentTarget.value)}
+          />
+        </label>
+
+        <label className="import-file-btn">
+          <IconUpload size={17} />
+          <span>Cargar archivo CSV, JSON o TXT</span>
+          <input
+            type="file"
+            accept=".csv,.json,.txt,text/csv,application/json,text/plain"
+            className="visually-hidden"
+            onChange={handleFile}
+          />
+        </label>
+
+        <label>
+          Lista de pistas (metadatos)
+          <textarea
+            rows={7}
+            placeholder={"Sol Nocturno - Luz de Madrugada\nTrack Name,Artist Name(s)\nAurora,Echoes"}
+            value={rawText}
+            onChange={(event) => setRawText(event.currentTarget.value)}
+          />
+        </label>
+
+        {error && <p className="notice-error" role="alert">{error}</p>}
+        {status && <p className="share-feedback" role="status">{status}</p>}
+
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={busy || !rawText.trim()}
+            onClick={analyze}
+          >
+            {busy ? "Comparando…" : "Buscar coincidencias"}
+          </button>
+          <RouteLink href="/library" navigate={navigate}>
+            <span className="button button-secondary">Volver a Biblioteca</span>
+          </RouteLink>
+        </div>
+      </div>
+
+      {results && (
+        <div className="hero-section">
+          <div className="collection-heading">
+            <h2>
+              Coincidencias: {uniqueMatchedIds.length} de {results.length}
+            </h2>
+            {auth.status === "authenticated" && uniqueMatchedIds.length > 0 && (
+              <button
+                className="button button-primary"
+                disabled={creating}
+                onClick={createFromMatches}
+              >
+                <IconCheck size={16} />
+                <span>{creating ? "Creando…" : "Crear playlist con coincidencias"}</span>
+              </button>
+            )}
+          </div>
+          {auth.status !== "authenticated" && uniqueMatchedIds.length > 0 && (
+            <p className="notice" role="status">
+              Inicia sesión para guardar esta selección como playlist en tu cuenta.
+            </p>
+          )}
+          <ul className="import-result-list">
+            {results.map((item, index) => (
+              <li
+                key={`${item.input.title}-${index}`}
+                className={item.matchedTrack ? "import-result-row is-matched" : "import-result-row"}
+              >
+                <div>
+                  <strong>{item.input.title}</strong>
+                  <span>{item.input.artist || "Artista no indicado"}</span>
+                </div>
+                {item.matchedTrack ? (
+                  <span className="playlist-badge import-badge-ok">
+                    Encontrado ({Math.round(item.confidence * 100)}%) · {item.matchedTrack.title}
+                  </span>
+                ) : (
+                  <span className="playlist-badge">
+                    Sin coincidencia en el catálogo
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
