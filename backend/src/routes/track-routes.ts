@@ -19,11 +19,15 @@ import type { RecommendationsService } from "../services/recommendations-service
 import type { TrackService } from "../services/track-service.js";
 import { createMultipartUploadParser } from "../validators/upload-multipart.js";
 import { TrackParamsSchema } from "../validators/catalog-schemas.js";
-import { UpsertLyricsBodySchema } from "../validators/lyrics-schemas.js";
+import {
+  TranslateLyricsQuerySchema,
+  UpsertLyricsBodySchema,
+} from "../validators/lyrics-schemas.js";
 import { TracksQuerySchema } from "../validators/tracks-schemas.js";
 import {
   validateParams,
   validateParamsAndBody,
+  validateParamsAndQuery,
   validateQuery,
 } from "../validators/validated-handler.js";
 
@@ -56,6 +60,11 @@ export function createTrackRoutes(
     validateParams(TrackParamsSchema, streamController),
   );
   if (lyricsController) {
+    router.get(
+      "/:trackId/lyrics/translate",
+      createOptionalAuthentication(authService),
+      validateParamsAndQuery(TrackParamsSchema, TranslateLyricsQuerySchema, lyricsController.translate),
+    );
     router.get(
       "/:trackId/lyrics",
       createOptionalAuthentication(authService),

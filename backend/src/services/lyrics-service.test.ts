@@ -141,4 +141,22 @@ describe("LyricsService", () => {
     await service.deleteForTrack(PUBLIC_TRACK.id, "owner-1");
     expect(repo.deletedCount).toBe(1);
   });
+
+  it("translates lyric lines cleanly and caches the result", async () => {
+    const repo = makeRepository([PUBLIC_TRACK], makeRecord());
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify([[["Hello world\n", "Hola mundo\n"], ["Second line", "Segunda linea"]]]),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const service = new LyricsService(repo, { fetcher, enableExternalLookup: false });
+
+    const first = await service.translateForTrack(PUBLIC_TRACK.id, undefined, "en", ["Hola mundo", "Segunda linea"]);
+    const second = await service.translateForTrack(PUBLIC_TRACK.id, undefined, "en", ["Hola mundo", "Segunda linea"]);
+
+    expect(first.lines).toEqual(["Hello world", "Second line"]);
+    expect(second).toEqual(first);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1,7 +1,10 @@
 import {
   TrackLyricsSchema,
+  TranslatedLyricsResponseSchema,
   UpsertLyricsInputSchema,
   type TrackLyrics,
+  type TranslateLanguage,
+  type TranslatedLyricsResponse,
   type UpsertLyricsInput,
 } from "../schemas/lyrics";
 import { ApiClient, ApiRequestError, getApiClient } from "./api-client";
@@ -84,6 +87,18 @@ export class LyricsService {
   async deleteForTrack(trackId: string): Promise<void> {
     await this.api.deleteVoid(`/tracks/${encodeURIComponent(trackId)}/lyrics`);
     this.cache.set(trackId, null);
+  }
+
+  translateForTrack(
+    trackId: string,
+    lang: TranslateLanguage,
+    signal?: AbortSignal,
+  ): Promise<TranslatedLyricsResponse> {
+    return this.api.getJson(
+      `/tracks/${encodeURIComponent(trackId)}/lyrics/translate?lang=${encodeURIComponent(lang)}`,
+      TranslatedLyricsResponseSchema,
+      signal,
+    );
   }
 
   invalidate(trackId: string): void {

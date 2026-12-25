@@ -7,11 +7,20 @@ import type {
 } from "../repositories/lyrics-repository.js";
 import type {
   LyricsResponse,
+  TranslateLanguage,
   UpsertLyricsBody,
 } from "../validators/lyrics-schemas.js";
 
 const LRCLIB_ENDPOINT = "https://lrclib.net/api/get";
 const LRCLIB_TIMEOUT_MS = 4500;
+const TRANSLATE_ENDPOINT = "https://translate.googleapis.com/translate_a/single";
+const TRANSLATE_TIMEOUT_MS = 6000;
+
+export interface TranslatedLyricsResponse {
+  trackId: string;
+  targetLang: TranslateLanguage;
+  lines: string[];
+}
 
 const LrcLibResponseSchema = z.object({
   syncedLyrics: z.string().nullable().optional(),
@@ -55,6 +64,7 @@ export interface LyricsServiceOptions {
 export class LyricsService {
   private readonly fetcher: typeof fetch;
   private readonly enableExternalLookup: boolean;
+  private readonly translationCache = new Map<string, TranslatedLyricsResponse>();
 
   constructor(
     private readonly repository: LyricsRepositoryPort,
@@ -115,6 +125,72 @@ export class LyricsService {
   ): Promise<void> {
     const track = await this.requireOwnedTrack(trackId, userId);
     await this.repository.deleteByTrackId(track.id);
+    for (const key of this.translationCache.keys()) {
+      if (key.startsWith(`${track.id}:`)) {
+        this.translationCache.delete(key);
+      }
+    }
+  }
+
+  async translateForTrack(
+    trackId: string,
+    userId: string | undefined,
+    targetLang: TranslateLanguage,
+    sourceLines: string[],
+  ): Promise<TranslatedLyricsResponse> {
+    const track = await this.requireVisibleTrack(trackId, userId);
+    const cachedLyrics = await this.repository.findByTrackId(track.id);
+    const cacheKey = `${track.id}:${cachedLyrics?.updatedAt.toISOString() ?? "none"}:${targetLang}:${sourceLines.length}`;
+    const hit = this.translationCache.get(cacheKey);
+    if (hit) {
+      return hit;
+    }
+
+    if (sourceLines.length === 0) {
+      return { trackId: track.id, targetLang, lines: [] };
+    }
+
+    const joined = sourceLines.map((line) => line.replace(/\n/g, " ")).join("\n");
+    const url = new URL(TRANSLATE_ENDPOINT);
+    url.searchParams.set("client", "gtx");
+    url.searchParams.set("sl", "auto");
+    url.searchParams.set("tl", targetLang);
+    url.searchParams.set("dt", "t");
+    url.searchParams.set("q", joined);
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
+    try {
+      const response = await this.fetcher(url, { signal: controller.signal });
+      if (!response.ok) {
+        throw new HttpError(502, "TRANSLATE_UNAVAILABLE", "El servicio de traducción no respondió.");
+      }
+      const raw: unknown = await response.json();
+      const translatedText = Array.isArray(raw) && Array.isArray(raw[0])
+        ? raw[0]
+          .map((segment) => (Array.isArray(segment) && typeof segment[0] === "string" ? segment[0] : ""))
+          .join("")
+        : "";
+      if (!translatedText.trim()) {
+        throw new HttpError(502, "TRANSLATE_UNAVAILABLE", "Respuesta de traducción vacía.");
+      }
+      const splitLines = translatedText.split(/\r?\n/);
+      const aligned = sourceLines.map((_, index) => (splitLines[index] ?? "").trim());
+      const result: TranslatedLyricsResponse = {
+        trackId: track.id,
+        targetLang,
+        lines: aligned,
+      };
+      this.translationCache.set(cacheKey, result);
+      return result;
+    } catch (error: unknown) {
+      if (error instanceof HttpError) {
+        throw error;
+      }
+      throw new HttpError(502, "TRANSLATE_UNAVAILABLE", "No se pudieron traducir las letras.");
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   private async requireVisibleTrack(

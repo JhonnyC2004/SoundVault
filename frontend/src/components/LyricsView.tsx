@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { TrackLyrics } from "../schemas/lyrics";
+import type { TrackLyrics, TranslateLanguage } from "../schemas/lyrics";
 import type { PublicTrack } from "../schemas/track";
 import {
   computeWordProgress,
@@ -40,6 +40,9 @@ function LyricsViewContent({
   const [autoScrollPaused, setAutoScrollPaused] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [translateLang, setTranslateLang] = useState<TranslateLanguage | "">("");
+  const [translatedLines, setTranslatedLines] = useState<string[] | null>(null);
+  const [translating, setTranslating] = useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef(new Map<number, HTMLButtonElement | HTMLDivElement>());
@@ -171,6 +174,22 @@ function LyricsViewContent({
     setAutoScrollPaused(false);
   };
 
+  const handleTranslate = (lang: TranslateLanguage | ""): void => {
+    setTranslateLang(lang);
+    if (!lang) {
+      setTranslatedLines(null);
+      return;
+    }
+    setTranslating(true);
+    setError(null);
+    void getLyricsService().translateForTrack(track.id, lang).then((res) => {
+      setTranslatedLines(res.lines);
+    }).catch(() => {
+      setError("No se pudo traducir la letra en este momento.");
+      setTranslatedLines(null);
+    }).finally(() => setTranslating(false));
+  };
+
   if (loading) {
     return (
       <div className="lyrics-empty" role="status">
@@ -215,6 +234,24 @@ function LyricsViewContent({
             >
               Sincronizar
             </button>
+          )}
+          {parsed && parsed.lines.length > 0 && (
+            <select
+              className="lyrics-lang-select"
+              aria-label="Traducir letras"
+              disabled={translating}
+              value={translateLang}
+              onChange={(event) => handleTranslate(event.currentTarget.value as TranslateLanguage | "")}
+            >
+              <option value="">{translating ? "Traduciendo…" : "Original"}</option>
+              <option value="es">Español</option>
+              <option value="en">English</option>
+              <option value="pt">Português</option>
+              <option value="fr">Français</option>
+              <option value="it">Italiano</option>
+              <option value="de">Deutsch</option>
+              <option value="ja">日本語</option>
+            </select>
           )}
           {parsed && parsed.lines.length > 0 && (
             <button
@@ -337,6 +374,15 @@ function LyricsViewContent({
                 ) : (
                   line.text
                 )}
+                {translatedLines && (() => {
+                  const textIndex = parsed.lines
+                    .slice(0, index)
+                    .filter((item) => !item.isInstrumental).length;
+                  const translation = translatedLines[textIndex];
+                  return translation ? (
+                    <span className="lyric-translation">{translation}</span>
+                  ) : null;
+                })()}
               </button>
             );
           })}

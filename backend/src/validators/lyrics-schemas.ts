@@ -26,3 +26,12 @@ export const LyricsResponseSchema = z.object({
 }).strict();
 
 export type LyricsResponse = z.infer<typeof LyricsResponseSchema>;
+
+export const TranslateLanguageSchema = z.enum(["es", "en", "pt", "fr", "it", "de", "ja"]);
+
+export const TranslateLyricsQuerySchema = z.object({
+  lang: TranslateLanguageSchema.default("es"),
+}).strict();
+
+export type TranslateLanguage = z.infer<typeof TranslateLanguageSchema>;
+export type TranslateLyricsQuery = z.infer<typeof TranslateLyricsQuerySchema>;

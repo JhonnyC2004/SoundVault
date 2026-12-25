@@ -26,3 +26,14 @@ export const UpsertLyricsInputSchema = z.object({
 }).strict();
 
 export type UpsertLyricsInput = z.infer<typeof UpsertLyricsInputSchema>;
+
+export const TranslateLanguageSchema = z.enum(["es", "en", "pt", "fr", "it", "de", "ja"]);
+
+export const TranslatedLyricsResponseSchema = z.object({
+  trackId: z.string().uuid(),
+  targetLang: TranslateLanguageSchema,
+  lines: z.array(z.string()),
+}).strict();
+
+export type TranslateLanguage = z.infer<typeof TranslateLanguageSchema>;
+export type TranslatedLyricsResponse = z.infer<typeof TranslatedLyricsResponseSchema>;
