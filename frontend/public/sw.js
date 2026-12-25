@@ -1,10 +1,21 @@
-const CACHE_NAME = "soundvault-app-shell-v1";
+const CACHE_NAME = "soundvault-app-shell-v2";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
   "/icons/soundvault.svg",
 ];
+
+function isDevModulePath(pathname) {
+  return (
+    pathname.startsWith("/@vite/")
+    || pathname.startsWith("/@fs/")
+    || pathname.startsWith("/@id/")
+    || pathname.startsWith("/@react-refresh")
+    || pathname.startsWith("/src/")
+    || pathname.startsWith("/node_modules/")
+  );
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -18,7 +29,11 @@ self.addEventListener("install", (event) => {
       const assetPaths = Array.from(
         shellDocument.matchAll(/(?:src|href)=["']([^"']+\.(?:js|css)(?:\?[^"']*)?)["']/g),
         (match) => match[1],
-      ).filter((path) => path.startsWith("/") && !path.startsWith("/api/"));
+      ).filter((path) => (
+        path.startsWith("/")
+        && !path.startsWith("/api/")
+        && !isDevModulePath(path)
+      ));
       await Promise.all(assetPaths.map((path) => cache.add(path)));
     }),
   );
@@ -44,6 +59,7 @@ self.addEventListener("fetch", (event) => {
     || url.origin !== self.location.origin
     || request.headers.has("range")
     || url.pathname.startsWith("/api/")
+    || isDevModulePath(url.pathname)
     || request.destination === "audio"
     || request.destination === "video"
     || request.headers.get("accept")?.includes("audio/")

@@ -43,6 +43,15 @@ const SearchSourceSchema = z.union([
 
 type SearchSource = z.infer<typeof SearchSourceSchema>;
 
+function decodeHtmlEntities(value: string): string {
+  if (typeof document === "undefined") {
+    return value;
+  }
+  const textarea = document.createElement("textarea");
+  textarea.innerHTML = value;
+  return textarea.value;
+}
+
 function providerName(source: ExternalSearchProvider): string {
   return source === "youtube" ? "YouTube" : "Spotify";
 }
@@ -66,23 +75,25 @@ function ExternalSearchResult({
   onPlayEmbed: (embed: ParsedExternalEmbed) => void;
 }) {
   const sourceName = providerName(item.source);
+  const title = decodeHtmlEntities(item.title);
+  const creator = decodeHtmlEntities(item.creator);
   const parsedEmbed = parseExternalEmbedUrl(item.url);
   return (
     <li className="search-result external-search-result">
       <div className="external-result-copy">
-        <strong>{item.title}</strong>
-        <span>{item.creator} · {sourceName}</span>
+        <strong>{title}</strong>
+        <span>{creator} · {sourceName}</span>
       </div>
       <div className="external-result-actions">
         {parsedEmbed && (
           <button
             type="button"
             className="button button-primary external-play-embed-btn"
-            aria-label={`Reproducir ${item.title} en reproductor oficial de ${sourceName}`}
+            aria-label={`Reproducir ${title} en reproductor oficial de ${sourceName}`}
             onClick={() => onPlayEmbed({
               ...parsedEmbed,
-              title: item.title,
-              creator: item.creator,
+              title,
+              creator,
             })}
           >
             <IconPlay size={15} />
@@ -94,7 +105,7 @@ function ExternalSearchResult({
           href={item.url}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`Abrir ${item.title} en ${sourceName}`}
+          aria-label={`Abrir ${title} en ${sourceName}`}
         >
           Abrir en {sourceName}
         </a>

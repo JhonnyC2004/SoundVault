@@ -28,7 +28,21 @@ void Promise.all([
 });
 
 if ("serviceWorker" in navigator) {
-  void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
-    console.error("Service worker registration failed.", error);
-  });
+  if (import.meta.env.PROD) {
+    void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
+      console.error("Service worker registration failed.", error);
+    });
+  } else {
+    // Prevent stale cached Vite dev chunks / duplicate React instances in development.
+    void navigator.serviceWorker.getRegistrations().then((registrations) => (
+      Promise.all(registrations.map((registration) => registration.unregister()))
+    )).catch(() => undefined);
+    if (typeof caches !== "undefined") {
+      void caches.keys().then((keys) => Promise.all(
+        keys
+          .filter((key) => key.startsWith("soundvault-app-shell-"))
+          .map((key) => caches.delete(key)),
+      )).catch(() => undefined);
+    }
+  }
 }
