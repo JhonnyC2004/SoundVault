@@ -41,6 +41,7 @@ import { createTrackRoutes } from "./routes/track-routes.js";
 import { createHistoryRoutes } from "./routes/history-routes.js";
 import { createPlaylistRoutes } from "./routes/playlist-routes.js";
 import { createFavoriteRoutes } from "./routes/favorite-routes.js";
+import { createFeedbackRoutes } from "./routes/feedback-routes.js";
 import { createMetaRoutes } from "./routes/meta-routes.js";
 import { createRecommendationsRoutes } from "./routes/recommendations-routes.js";
 
@@ -92,6 +93,7 @@ export function createApp(configuration: BackendEnvironment = env): Express {
   const apiRouter = express.Router();
   apiRouter.use(csrfProtection);
   apiRouter.use(createMetaRoutes(configuration));
+  apiRouter.use("/feedback", createFeedbackRoutes(configuration));
   apiRouter.use("/auth", createAuthRoutes(authService, configuration));
   apiRouter.use(
     "/tracks",

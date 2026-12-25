@@ -1,0 +1,156 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { z } from "zod";
+
+import { ApiRequestError, getApiClient } from "../services/api-client";
+import { IconCheck, IconX } from "./Icons";
+
+const FeedbackResponseSchema = z.object({
+  ticketId: z.string().uuid(),
+  status: z.literal("received"),
+}).strict();
+
+export default function FeedbackModal({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [category, setCategory] = useState<"suggestion" | "bug" | "general">("suggestion");
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [ticketId, setTicketId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) {
+    return null;
+  }
+
+  const handleSubmit = (event: FormEvent): void => {
+    event.preventDefault();
+    if (message.trim().length < 5) {
+      setError("Cuéntanos un poco más (mínimo 5 caracteres).");
+      return;
+    }
+    setSending(true);
+    setError(null);
+    void getApiClient().postJson(
+      "/feedback",
+      {
+        category,
+        message: message.trim(),
+        ...(email.trim() ? { email: email.trim() } : {}),
+        appVersion: "0.1.0",
+      },
+      FeedbackResponseSchema,
+    ).then((res) => {
+      setTicketId(res.ticketId);
+      setMessage("");
+    }).catch((requestError: unknown) => {
+      setError(
+        requestError instanceof ApiRequestError
+          ? requestError.message
+          : "No se pudo enviar tu mensaje ahora mismo.",
+      );
+    }).finally(() => setSending(false));
+  };
+
+  return (
+    <div
+      className="eq-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Soporte y sugerencias"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className="eq-sheet feedback-sheet">
+        <header className="eq-header">
+          <div>
+            <h2>Feedback y Soporte</h2>
+            <span className="eq-subtitle">Ayúdanos a mejorar SoundVault</span>
+          </div>
+          <button type="button" className="icon-button" aria-label="Cerrar feedback" onClick={onClose}>
+            <IconX size={20} />
+          </button>
+        </header>
+
+        {ticketId ? (
+          <div className="lyrics-empty">
+            <IconCheck size={32} className="active-control" />
+            <h3>¡Gracias por escribirnos!</h3>
+            <p>Tu mensaje quedó registrado (ID: {ticketId.slice(0, 8)}).</p>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => {
+                setTicketId(null);
+                onClose();
+              }}
+            >
+              Cerrar
+            </button>
+          </div>
+        ) : (
+          <form className="feedback-form" onSubmit={handleSubmit}>
+            <label className="filter-field">
+              Tipo de mensaje
+              <select
+                value={category}
+                onChange={(event) => setCategory(event.currentTarget.value as "suggestion" | "bug" | "general")}
+              >
+                <option value="suggestion">Sugerencia</option>
+                <option value="bug">Reportar un error</option>
+                <option value="general">Comentario general</option>
+              </select>
+            </label>
+            <label className="filter-field">
+              Correo (opcional)
+              <input
+                type="email"
+                placeholder="tu@correo.com"
+                value={email}
+                onChange={(event) => setEmail(event.currentTarget.value)}
+              />
+            </label>
+            <label className="lyrics-editor-textarea-label">
+              Mensaje
+              <textarea
+                rows={5}
+                placeholder="¿Qué te gustaría mejorar o qué problema encontraste?"
+                value={message}
+                onChange={(event) => setMessage(event.currentTarget.value)}
+              />
+            </label>
+            {error && <p className="notice-error" role="alert">{error}</p>}
+            <div className="form-actions">
+              <button type="submit" className="button button-primary" disabled={sending}>
+                {sending ? "Enviando…" : "Enviar"}
+              </button>
+              <button type="button" className="button button-secondary" onClick={onClose}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import AlbumView from "./components/AlbumView";
 import ArtistView from "./components/ArtistView";
 import DiscoverSection from "./components/DiscoverSection";
 import EqualizerSheet from "./components/EqualizerSheet";
+import FeedbackModal from "./components/FeedbackModal";
 import FavoritesView from "./components/FavoritesView";
 import DownloadsView from "./components/DownloadsView";
 import {
@@ -655,6 +656,7 @@ export default function App() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [expandedOpen, setExpandedOpen] = useState(false);
   const [equalizerOpen, setEqualizerOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const fadeStartVolumeRef = useRef<number | null>(null);
@@ -755,6 +757,13 @@ export default function App() {
             );
           })}
         </div>
+        <button
+          type="button"
+          className="sidebar-feedback-btn"
+          onClick={() => setFeedbackOpen(true)}
+        >
+          Feedback y soporte
+        </button>
       </nav>
       <main className={panelOpen ? "main-content with-panel" : "main-content"}>
         {!offline.isOnline && (
@@ -787,6 +796,10 @@ export default function App() {
       <EqualizerSheet
         open={equalizerOpen}
         onClose={() => setEqualizerOpen(false)}
+      />
+      <FeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
       />
     </div>
   );
