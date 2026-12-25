@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
+import ExternalEmbedPlayer from "./ExternalEmbedPlayer";
+import { IconPlay } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
+import {
+  parseExternalEmbedUrl,
+  type ParsedExternalEmbed,
+} from "../utils/embed-urls";
 import {
   SearchTypeSchema,
   searchTrackToPublicTrack,
@@ -52,23 +58,47 @@ function providerStatusLabel(status: ExternalSearchStatus): string {
   }
 }
 
-function ExternalSearchResult({ item }: { item: ExternalSearchItem }) {
+function ExternalSearchResult({
+  item,
+  onPlayEmbed,
+}: {
+  item: ExternalSearchItem;
+  onPlayEmbed: (embed: ParsedExternalEmbed) => void;
+}) {
   const sourceName = providerName(item.source);
+  const parsedEmbed = parseExternalEmbedUrl(item.url);
   return (
     <li className="search-result external-search-result">
       <div className="external-result-copy">
         <strong>{item.title}</strong>
         <span>{item.creator} · {sourceName}</span>
       </div>
-      <a
-        className="button button-secondary external-result-link"
-        href={item.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`Abrir ${item.title} en ${sourceName}`}
-      >
-        Abrir en {sourceName}
-      </a>
+      <div className="external-result-actions">
+        {parsedEmbed && (
+          <button
+            type="button"
+            className="button button-primary external-play-embed-btn"
+            aria-label={`Reproducir ${item.title} en reproductor oficial de ${sourceName}`}
+            onClick={() => onPlayEmbed({
+              ...parsedEmbed,
+              title: item.title,
+              creator: item.creator,
+            })}
+          >
+            <IconPlay size={15} />
+            <span>Reproducir aquí</span>
+          </button>
+        )}
+        <a
+          className="button button-secondary external-result-link"
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Abrir ${item.title} en ${sourceName}`}
+        >
+          Abrir en {sourceName}
+        </a>
+      </div>
     </li>
   );
 }
@@ -124,6 +154,9 @@ export default function SearchView({
   const [externalError, setExternalError] = useState<string | null>(null);
   const [usingOfflineResults, setUsingOfflineResults] = useState(false);
   const [recentQueries, setRecentQueries] = useState<string[]>(() => loadSearchHistory());
+  const [activeEmbed, setActiveEmbed] = useState<ParsedExternalEmbed | null>(null);
+  const [embedUrlInput, setEmbedUrlInput] = useState("");
+  const [embedUrlError, setEmbedUrlError] = useState<string | null>(null);
   const debouncer = useRef<DebouncedSearch | null>(null);
   const pageController = useRef<AbortController | null>(null);
   const externalController = useRef<AbortController | null>(null);
@@ -300,6 +333,38 @@ export default function SearchView({
     <section aria-labelledby="search-heading">
       <p className="eyebrow">Encuentra tu próxima pista</p>
       <h1 id="search-heading">Buscar</h1>
+      <ExternalEmbedPlayer embed={activeEmbed} onClose={() => setActiveEmbed(null)} />
+      <form
+        className="quick-embed-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const parsed = parseExternalEmbedUrl(embedUrlInput);
+          if (!parsed) {
+            setEmbedUrlError("Pega un enlace válido de YouTube, YouTube Music o Spotify (track/álbum/playlist).");
+            return;
+          }
+          setEmbedUrlError(null);
+          setActiveEmbed(parsed);
+        }}
+      >
+        <input
+          type="url"
+          aria-label="Pegar enlace de YouTube o Spotify"
+          placeholder="Pega un enlace de YouTube o Spotify para escuchar aquí (sin API key)"
+          value={embedUrlInput}
+          onChange={(event) => {
+            setEmbedUrlInput(event.currentTarget.value);
+            if (embedUrlError) {
+              setEmbedUrlError(null);
+            }
+          }}
+        />
+        <button type="submit" className="button button-secondary">
+          <IconPlay size={15} />
+          <span>Escuchar</span>
+        </button>
+      </form>
+      {embedUrlError && <p className="notice notice-error" role="alert">{embedUrlError}</p>}
       <div className="search-controls">
         <label className="search-field">
           <span className="visually-hidden">
@@ -394,8 +459,8 @@ export default function SearchView({
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {source !== "catalog" && (
         <p className="external-search-note">
-          Los resultados externos son referencias. La reproducción y las descargas offline
-          requieren una pista autorizada en el catálogo SoundVault.
+          Puedes reproducir resultados oficiales de YouTube o Spotify aquí mismo en streaming.
+          Las descargas offline y el ecualizador son exclusivos de pistas autorizadas del catálogo o archivos locales.
         </p>
       )}
       {externalLoading && <p role="status">Consultando fuentes externas…</p>}
@@ -457,7 +522,11 @@ export default function SearchView({
       {source !== "catalog" && externalItems.length > 0 && (
         <ul className="search-results" aria-label="Resultados de fuentes externas">
           {externalItems.map((item) => (
-            <ExternalSearchResult key={`${item.source}-${item.id}`} item={item} />
+            <ExternalSearchResult
+              key={`${item.source}-${item.id}`}
+              item={item}
+              onPlayEmbed={setActiveEmbed}
+            />
           ))}
         </ul>
       )}
