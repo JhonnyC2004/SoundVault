@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
+import AlbumView from "./components/AlbumView";
+import ArtistView from "./components/ArtistView";
+import DiscoverSection from "./components/DiscoverSection";
 import EqualizerSheet from "./components/EqualizerSheet";
 import FavoritesView from "./components/FavoritesView";
 import DownloadsView from "./components/DownloadsView";
@@ -47,6 +50,7 @@ import { playerStore, usePlayerStore } from "./stores/playerStore";
 import { useEqualizerStore } from "./stores/equalizerStore";
 import { getOfflineStore, useOfflineStore } from "./stores/offlineStore";
 import { deriveAmbientPalette } from "./utils/artwork-palette";
+import { groupOfflineTracksByAlbum } from "./utils/offline-albums";
 
 const navigation = [
   { href: "/", label: "Inicio", Icon: IconHome },
@@ -164,7 +168,44 @@ function TrackCatalog({
       )}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {usingOfflineCatalog && (
-        <p className="notice" role="status">Sin conexión: se muestran solo las pistas verificadas que descargaste.</p>
+        <>
+          <p className="notice" role="status">Sin conexión: se muestran solo las pistas verificadas que descargaste.</p>
+          {(() => {
+            const grouped = groupOfflineTracksByAlbum(tracks);
+            if (grouped.albums.length === 0) {
+              return null;
+            }
+            return (
+              <div className="hero-section">
+                <h2>Álbumes descargados</h2>
+                <ul className="catalog-grid" aria-label="Álbumes disponibles offline">
+                  {grouped.albums.map((album) => {
+                    const palette = deriveAmbientPalette(album.title);
+                    return (
+                      <li key={album.id} className="catalog-card">
+                        <RouteLink href={`/albums/${album.id}`} navigate={onNavigate}>
+                          <div
+                            className="catalog-card-cover"
+                            style={{
+                              background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.coverEnd})`,
+                            }}
+                          >
+                            <IconDisc size={44} className="catalog-card-disc" />
+                          </div>
+                          <strong className="catalog-card-title">{album.title}</strong>
+                          <span className="catalog-card-sub">{album.artistName} · {album.tracks.length} pistas</span>
+                        </RouteLink>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })()}
+        </>
+      )}
+      {!loading && !error && !usingOfflineCatalog && (
+        <DiscoverSection navigate={onNavigate} />
       )}
       {!loading && !error && tracks.length === 0 && (
         <p className="empty-state">No hay pistas disponibles en este momento.</p>
@@ -271,6 +312,12 @@ function MainRoute({
   const albumMatch = pathname.match(/^\/albums\/([^/]+)$/);
   if (playlistMatch?.[1]) {
     return <PlaylistDetailView playlistId={playlistMatch[1]} navigate={navigate} />;
+  }
+  if (artistMatch?.[1]) {
+    return <ArtistView artistId={artistMatch[1]} navigate={navigate} />;
+  }
+  if (albumMatch?.[1]) {
+    return <AlbumView albumId={albumMatch[1]} navigate={navigate} />;
   }
   const title = routeLabels[pathname]
     ?? (playlistMatch ? "Playlist" : artistMatch ? "Artista" : albumMatch ? "Álbum" : "Página no encontrada");

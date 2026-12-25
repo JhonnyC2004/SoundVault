@@ -1670,6 +1670,179 @@ input[type="range"] {
   width: 100%;
 }
 
+/* ---------- Discover & Daily Mix ---------- */
+
+.discover-section {
+  display: grid;
+  gap: 24px;
+  margin: 0 0 38px;
+}
+
+.discover-hero-row,
+.discover-block-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.discover-main-title {
+  margin: 2px 0 0;
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 760;
+}
+
+.discover-radio-btn,
+.discover-play-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.discover-block {
+  display: grid;
+  gap: 12px;
+}
+
+.discover-block-heading h2 {
+  margin: 2px 0 0;
+  font-size: 19px;
+}
+
+.discover-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(156px, 180px);
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+}
+
+.discover-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius-md);
+  background: var(--sv-surface);
+  transition: transform var(--sv-transition), border-color var(--sv-transition), background-color var(--sv-transition);
+}
+
+.discover-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--sv-border-strong);
+  background: var(--sv-surface-raised);
+}
+
+.discover-card-cover {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: var(--sv-radius-sm);
+  box-shadow: 0 10px 22px rgb(0 0 0 / 36%);
+}
+
+.discover-artist-link:hover {
+  color: var(--sv-text);
+  text-decoration: underline;
+}
+
+/* ---------- Artist & Album Hero Views ---------- */
+
+.hero-banner {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 220px;
+  padding: 32px;
+  margin-bottom: 28px;
+  border: 1px solid var(--sv-border-strong);
+  border-radius: var(--sv-radius-lg);
+  background:
+    radial-gradient(circle at 82% 24%, color-mix(in srgb, var(--hero-accent) 32%, transparent), transparent 55%),
+    linear-gradient(155deg, var(--hero-start), var(--hero-end) 65%, #070a10);
+  box-shadow: 0 22px 54px rgb(0 0 0 / 42%);
+}
+
+.hero-album {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.hero-album-cover {
+  display: grid;
+  width: 152px;
+  height: 152px;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: var(--sv-radius-md);
+  color: rgb(255 255 255 / 62%);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 45%);
+}
+
+.hero-copy {
+  min-width: 0;
+}
+
+.hero-copy h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(32px, 5vw, 48px);
+}
+
+.hero-meta {
+  margin: 0;
+  color: rgb(255 255 255 / 78%);
+  font-size: 14px;
+}
+
+.hero-meta a:hover {
+  text-decoration: underline;
+}
+
+.hero-play-btn {
+  display: grid;
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sv-accent);
+  color: #041108;
+  cursor: pointer;
+  box-shadow: 0 12px 28px var(--sv-accent-glow);
+  transition: transform var(--sv-transition), background-color var(--sv-transition);
+}
+
+.hero-play-btn:hover {
+  transform: scale(1.06);
+  background: var(--sv-accent-bright);
+}
+
+.hero-section {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 32px;
+}
+
+.hero-section h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.hero-skeleton {
+  height: 220px;
+  border-radius: var(--sv-radius-lg);
+  background: linear-gradient(90deg, rgb(255 255 255 / 3%) 25%, rgb(255 255 255 / 8%) 50%, rgb(255 255 255 / 3%) 75%);
+  background-size: 200% 100%;
+  animation: sv-shimmer 1.4s ease-in-out infinite;
+}
+
 /* ---------- Existing Views (Search, Playlists, Downloads, Offline) ---------- */
 
 .search-field {

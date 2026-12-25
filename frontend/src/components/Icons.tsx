@@ -364,3 +364,33 @@ export function IconShare(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function IconRadio(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+      <path d="M7.8 16.2a6 6 0 0 1 0-8.4" />
+      <path d="M16.2 7.8a6 6 0 0 1 0 8.4" />
+      <path d="M4.9 19.1a10 10 0 0 1 0-14.2" />
+      <path d="M19.1 4.9a10 10 0 0 1 0 14.2" />
+    </SvgIcon>
+  );
+}
+
+export function IconUpload(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M12 16V4" />
+      <path d="m7.5 8.5 4.5-4.5 4.5 4.5" />
+      <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </SvgIcon>
+  );
+}
+
+export function IconFolder(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-10Z" />
+    </SvgIcon>
+  );
+}
