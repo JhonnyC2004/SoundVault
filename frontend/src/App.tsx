@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
+import { getAudiusPlayer } from "./audio/audius-player";
 import AlbumView from "./components/AlbumView";
 import ArtistView from "./components/ArtistView";
 import DiscoverSection from "./components/DiscoverSection";
@@ -469,10 +470,29 @@ function BottomPlayer({
   sleepRemainingSeconds: number | null;
 }) {
   const player = usePlayerStore();
-  const duration = player.duration || (player.track?.durationMs ?? 0) / 1000;
-  const seed = player.track?.album?.title ?? player.track?.artist.name ?? player.track?.title ?? "soundvault";
+  const audiusPlayer = getAudiusPlayer();
+  const audius = useSyncExternalStore(
+    audiusPlayer.subscribe,
+    audiusPlayer.getSnapshot,
+    audiusPlayer.getSnapshot,
+  );
+  const isAudius = audius.track !== null;
+  const title = isAudius ? audius.track!.title : (player.track?.title ?? "Selecciona una pista");
+  const artist = isAudius ? audius.track!.artist : (player.track?.artist.name ?? "SoundVault");
+  const coverUrl = isAudius ? audius.track!.artworkUrl : (player.track?.coverUrl ?? null);
+  const isPlaying = isAudius ? audius.isPlaying : player.isPlaying;
+  const currentTime = isAudius ? audius.currentTime : player.currentTime;
+  const duration = isAudius
+    ? (audius.duration || audius.track!.durationSeconds)
+    : (player.duration || (player.track?.durationMs ?? 0) / 1000);
+  const volume = isAudius ? audius.volume : player.volume;
+  const muted = isAudius ? audius.muted : player.muted;
+  const error = isAudius ? audius.error : player.error;
+  const seed = isAudius
+    ? (audius.track!.artist || audius.track!.title)
+    : (player.track?.album?.title ?? player.track?.artist.name ?? player.track?.title ?? "soundvault");
   const palette = deriveAmbientPalette(seed);
-  const progressPercent = duration > 0 ? Math.min(100, (player.currentTime / duration) * 100) : 0;
+  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
     <footer
@@ -489,75 +509,96 @@ function BottomPlayer({
         onClick={onOpenExpanded}
       >
         <div
-          className={player.isPlaying ? "cover-placeholder is-playing" : "cover-placeholder"}
+          className={isPlaying && !coverUrl ? "cover-placeholder is-playing" : "cover-placeholder"}
           aria-hidden="true"
           style={{
             background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.coverEnd})`,
           }}
         >
-          <IconDisc size={24} />
+          {coverUrl ? (
+            <img src={coverUrl} alt="" />
+          ) : (
+            <IconDisc size={24} />
+          )}
         </div>
         <div className="now-playing-info" aria-live="polite">
-          <strong>{player.track?.title ?? "Selecciona una pista"}</strong>
-          <span>{player.track?.artist.name ?? "SoundVault"}</span>
-          {player.sourceKind === "offline" && <span className="offline-badge">Disponible sin conexión</span>}
+          <strong>{title}</strong>
+          <span>{artist}</span>
+          {!isAudius && player.sourceKind === "offline" && <span className="offline-badge">Disponible sin conexión</span>}
         </div>
       </button>
       <div className="player-controls">
         <div className="control-buttons">
           <button
-            className={player.shuffle ? "icon-button active-control" : "icon-button"}
+            className={!isAudius && player.shuffle ? "icon-button active-control" : "icon-button"}
             aria-label="Alternar reproducción aleatoria"
-            aria-pressed={player.shuffle}
+            aria-pressed={!isAudius && player.shuffle}
+            disabled={isAudius}
             onClick={() => playerStore.setShuffle(!player.shuffle)}
           >
             <IconShuffle size={18} />
           </button>
-          <button className="icon-button" aria-label="Pista anterior" onClick={() => playerStore.previousTrack()}>
+          <button
+            className="icon-button"
+            aria-label="Pista anterior"
+            onClick={() => (isAudius ? audiusPlayer.previousTrack() : playerStore.previousTrack())}
+          >
             <IconPrev size={20} />
           </button>
           <button
             className="play-button"
-            aria-label={player.isPlaying ? "Pausar" : "Reproducir"}
-            onClick={() => playerStore.togglePlayback()}
+            aria-label={isPlaying ? "Pausar" : "Reproducir"}
+            onClick={() => (isAudius ? audiusPlayer.togglePlayback() : playerStore.togglePlayback())}
           >
-            {player.isPlaying ? <IconPause size={20} /> : <IconPlay size={20} />}
+            {isPlaying ? <IconPause size={20} /> : <IconPlay size={20} />}
           </button>
-          <button className="icon-button" aria-label="Pista siguiente" onClick={() => playerStore.nextTrack()}>
+          <button
+            className="icon-button"
+            aria-label="Pista siguiente"
+            onClick={() => (isAudius ? audiusPlayer.nextTrack() : playerStore.nextTrack())}
+          >
             <IconNext size={20} />
           </button>
           <button
-            className={player.repeatMode !== "off" ? "icon-button active-control" : "icon-button"}
+            className={!isAudius && player.repeatMode !== "off" ? "icon-button active-control" : "icon-button"}
             aria-label={`Repetir: ${player.repeatMode}`}
+            disabled={isAudius}
             onClick={() => playerStore.cycleRepeatMode()}
           >
             {player.repeatMode === "one" ? <IconRepeatOne size={18} /> : <IconRepeat size={18} />}
           </button>
         </div>
         <div className="progress-controls">
-          <span>{formatTime(player.currentTime)}</span>
+          <span>{formatTime(currentTime)}</span>
           <input
             type="range"
             aria-label="Progreso de reproducción"
             min="0"
             max={Math.max(duration, 0.1)}
             step="0.1"
-            value={Math.min(player.currentTime, duration)}
+            value={Math.min(currentTime, duration)}
             style={{
               background: `linear-gradient(to right, var(--sv-accent) ${progressPercent}%, rgb(255 255 255 / 16%) ${progressPercent}%)`,
             }}
-            onChange={(event) => playerStore.seek(Number(event.currentTarget.value))}
+            onChange={(event) => {
+              const nextTime = Number(event.currentTarget.value);
+              if (isAudius) {
+                audiusPlayer.seek(nextTime);
+              } else {
+                playerStore.seek(nextTime);
+              }
+            }}
           />
           <span>{formatTime(duration)}</span>
         </div>
-        {player.error && (
+        {error && (
           <span className="player-error" role="alert">
-            {player.error === "OFFLINE_TRACK_UNAVAILABLE"
+            {error === "OFFLINE_TRACK_UNAVAILABLE"
               ? "Esta pista no está descargada y no hay conexión. Mantuvimos tu cola."
               : "No se pudo reproducir la pista. Puedes volver a intentarlo."}
           </span>
         )}
-        {!player.error && player.storageError && (
+        {!error && !isAudius && player.storageError && (
           <span className="player-error" role="status">
             No se pudo restaurar todo el estado offline. Revisa las descargas.
           </span>
@@ -585,10 +626,10 @@ function BottomPlayer({
         </button>
         <button
           className="icon-button"
-          aria-label={player.muted ? "Activar sonido" : "Silenciar"}
-          onClick={() => playerStore.toggleMute()}
+          aria-label={muted ? "Activar sonido" : "Silenciar"}
+          onClick={() => (isAudius ? audiusPlayer.toggleMute() : playerStore.toggleMute())}
         >
-          {player.muted || player.volume === 0 ? <IconVolumeMute size={18} /> : <IconVolume size={18} />}
+          {muted || volume === 0 ? <IconVolumeMute size={18} /> : <IconVolume size={18} />}
         </button>
         <input
           className="volume-control"
@@ -597,8 +638,15 @@ function BottomPlayer({
           min="0"
           max="1"
           step="0.05"
-          value={player.muted ? 0 : player.volume}
-          onChange={(event) => playerStore.setVolume(Number(event.currentTarget.value))}
+          value={muted ? 0 : volume}
+          onChange={(event) => {
+            const nextVol = Number(event.currentTarget.value);
+            if (isAudius) {
+              audiusPlayer.setVolume(nextVol);
+            } else {
+              playerStore.setVolume(nextVol);
+            }
+          }}
         />
       </div>
     </footer>
@@ -639,17 +687,22 @@ export default function App() {
       setNowMs(current);
       if (remainingMs <= 0) {
         playerStore.pause();
+        getAudiusPlayer().pause();
         if (fadeStartVolumeRef.current !== null) {
           playerStore.setVolume(fadeStartVolumeRef.current);
+          getAudiusPlayer().setVolume(fadeStartVolumeRef.current);
           fadeStartVolumeRef.current = null;
         }
         setSleepEndAt(null);
       } else if (remainingMs <= FADE_WINDOW_MS) {
         if (fadeStartVolumeRef.current === null) {
-          fadeStartVolumeRef.current = playerStore.getSnapshot().volume;
+          const audiusSnap = getAudiusPlayer().getSnapshot();
+          fadeStartVolumeRef.current = audiusSnap.track ? audiusSnap.volume : playerStore.getSnapshot().volume;
         }
         const ratio = Math.max(0, remainingMs / FADE_WINDOW_MS);
-        playerStore.setVolume(Number((fadeStartVolumeRef.current * ratio).toFixed(3)));
+        const nextVol = Number((fadeStartVolumeRef.current * ratio).toFixed(3));
+        playerStore.setVolume(nextVol);
+        getAudiusPlayer().setVolume(nextVol);
       }
     }, 500);
     return () => window.clearInterval(timer);

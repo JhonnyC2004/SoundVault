@@ -5,10 +5,14 @@ import { playerStore } from "../stores/playerStore";
 
 export interface AudiusPlayerState {
   track: AudiusTrackItem | null;
+  queue: AudiusTrackItem[];
+  currentIndex: number;
   isPlaying: boolean;
   isLoading: boolean;
   currentTime: number;
   duration: number;
+  volume: number;
+  muted: boolean;
   error: string | null;
 }
 
@@ -16,47 +20,59 @@ type Listener = (state: AudiusPlayerState) => void;
 
 /**
  * Native client-side player singleton for open Audius tracks.
- * Reuses SoundVault's Web Audio 5-band Equalizer and keeps HTMLAudioElement
- * strictly outside React components.
+ * Drives SoundVault's main BottomPlayer and NowPlayingSheet directly
+ * while reusing the 5-band Web Audio Equalizer.
  */
 export class AudiusPlayerService {
   private audio: HTMLAudioElement | null = null;
   private readonly listeners = new Set<Listener>();
+  private lastNonzeroVolume = 1;
+  private unsubscribedCatalog = false;
   private state: AudiusPlayerState = {
     track: null,
+    queue: [],
+    currentIndex: -1,
     isPlaying: false,
     isLoading: false,
     currentTime: 0,
     duration: 0,
+    volume: 1,
+    muted: false,
     error: null,
   };
 
   getSnapshot = (): AudiusPlayerState => this.state;
 
   subscribe = (listener: Listener): (() => void) => {
+    this.ensureCatalogSync();
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
 
+  playFromQueue(tracks: readonly AudiusTrackItem[], index: number): void {
+    const target = tracks[index];
+    if (!target) {
+      return;
+    }
+    this.ensureCatalogSync();
+    this.update({ queue: [...tracks], currentIndex: index });
+    this.playTrack(target);
+  }
+
   playTrack(track: AudiusTrackItem): void {
+    this.ensureCatalogSync();
     playerStore.pause();
     const audio = this.ensureAudio();
     if (this.state.track?.id === track.id) {
-      if (this.state.isPlaying) {
-        audio.pause();
-      } else {
-        const eq = getEqualizerService();
-        eq.attachMediaElement(audio);
-        eq.resumeIfNeeded();
-        void audio.play().catch(() => {
-          this.update({ error: "No se pudo reanudar la pista." });
-        });
-      }
+      this.togglePlayback();
       return;
     }
 
+    const indexInQueue = this.state.queue.findIndex((item) => item.id === track.id);
     this.update({
       track,
+      queue: indexInQueue >= 0 ? this.state.queue : [track],
+      currentIndex: indexInQueue >= 0 ? indexInQueue : 0,
       isLoading: true,
       isPlaying: false,
       currentTime: 0,
@@ -64,22 +80,92 @@ export class AudiusPlayerService {
       error: null,
     });
     audio.crossOrigin = "anonymous";
+    audio.volume = this.state.muted ? 0 : this.state.volume;
     audio.src = getAudiusService().streamUrl(track.id);
     audio.load();
     const eq = getEqualizerService();
     eq.attachMediaElement(audio);
     eq.resumeIfNeeded();
     void audio.play().catch(() => {
-      this.update({ isLoading: false, error: "No se pudo reproducir el stream desde Audius." });
+      this.update({ isLoading: false, error: "AUDIO_PLAYBACK_FAILED" });
     });
+  }
+
+  togglePlayback(): void {
+    if (!this.state.track) {
+      return;
+    }
+    const audio = this.ensureAudio();
+    if (this.state.isPlaying) {
+      audio.pause();
+    } else {
+      playerStore.pause();
+      const eq = getEqualizerService();
+      eq.attachMediaElement(audio);
+      eq.resumeIfNeeded();
+      void audio.play().catch(() => {
+        this.update({ error: "AUDIO_PLAYBACK_FAILED" });
+      });
+    }
+  }
+
+  pause(): void {
+    if (this.audio) {
+      this.audio.pause();
+    }
+  }
+
+  nextTrack(): void {
+    if (this.state.queue.length === 0) {
+      return;
+    }
+    const nextIndex = (this.state.currentIndex + 1) % this.state.queue.length;
+    const next = this.state.queue[nextIndex];
+    if (next) {
+      this.update({ currentIndex: nextIndex });
+      this.playTrack(next);
+    }
+  }
+
+  previousTrack(): void {
+    if (this.state.queue.length === 0) {
+      return;
+    }
+    if (this.state.currentTime > 4) {
+      this.seek(0);
+      return;
+    }
+    const prevIndex = (this.state.currentIndex - 1 + this.state.queue.length) % this.state.queue.length;
+    const prev = this.state.queue[prevIndex];
+    if (prev) {
+      this.update({ currentIndex: prevIndex });
+      this.playTrack(prev);
+    }
   }
 
   seek(seconds: number): void {
     if (!this.audio || !Number.isFinite(seconds) || seconds < 0) {
       return;
     }
-    this.audio.currentTime = seconds;
-    this.update({ currentTime: seconds });
+    const max = this.state.duration > 0 ? this.state.duration : seconds;
+    const clamped = Math.min(seconds, max);
+    this.audio.currentTime = clamped;
+    this.update({ currentTime: clamped });
+  }
+
+  setVolume(volume: number): void {
+    const safe = Math.max(0, Math.min(1, volume));
+    if (safe > 0) {
+      this.lastNonzeroVolume = safe;
+    }
+    if (this.audio) {
+      this.audio.volume = safe;
+    }
+    this.update({ volume: safe, muted: safe === 0 });
+  }
+
+  toggleMute(): void {
+    this.setVolume(this.state.muted ? this.lastNonzeroVolume : 0);
   }
 
   stop(): void {
@@ -89,11 +175,24 @@ export class AudiusPlayerService {
     }
     this.update({
       track: null,
+      currentIndex: -1,
       isPlaying: false,
       isLoading: false,
       currentTime: 0,
       duration: 0,
       error: null,
+    });
+  }
+
+  private ensureCatalogSync(): void {
+    if (this.unsubscribedCatalog) {
+      return;
+    }
+    this.unsubscribedCatalog = true;
+    playerStore.subscribe(() => {
+      if (playerStore.getSnapshot().isPlaying && this.state.track !== null) {
+        this.stop();
+      }
     });
   }
 
@@ -123,13 +222,17 @@ export class AudiusPlayerService {
       this.update({ isPlaying: false, isLoading: false });
     });
     audio.addEventListener("ended", () => {
-      this.update({ isPlaying: false, isLoading: false });
+      if (this.state.queue.length > 1) {
+        this.nextTrack();
+      } else {
+        this.update({ isPlaying: false, isLoading: false });
+      }
     });
     audio.addEventListener("error", () => {
       this.update({
         isPlaying: false,
         isLoading: false,
-        error: "Error al cargar el audio desde Audius.",
+        error: "AUDIO_PLAYBACK_FAILED",
       });
     });
     this.audio = audio;

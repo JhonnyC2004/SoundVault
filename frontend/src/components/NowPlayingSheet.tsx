@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
+import { getAudiusPlayer } from "../audio/audius-player";
+import { getAudiusService } from "../services/audius-service";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
+import { useSyncExternalStore } from "react";
 import {
   IconChevronDown,
   IconChevronUp,
   IconDisc,
+  IconDownload,
   IconLyrics,
   IconNext,
   IconPause,
@@ -59,6 +63,12 @@ export default function NowPlayingSheet({
   equalizerEnabled,
 }: NowPlayingSheetProps) {
   const player = usePlayerStore();
+  const audiusPlayer = getAudiusPlayer();
+  const audius = useSyncExternalStore(
+    audiusPlayer.subscribe,
+    audiusPlayer.getSnapshot,
+    audiusPlayer.getSnapshot,
+  );
   const [tab, setTab] = useState<SheetTab>("artwork");
   const [sleepMenuOpen, setSleepMenuOpen] = useState(false);
   const touchStartY = useRef<number | null>(null);
@@ -66,8 +76,7 @@ export default function NowPlayingSheet({
 
   useEffect(() => {
     if (!open) {
-      setSleepMenuOpen(false);
-      return;
+      return undefined;
     }
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Escape") {
@@ -82,9 +91,29 @@ export default function NowPlayingSheet({
     return null;
   }
 
-  const duration = player.duration || (player.track?.durationMs ?? 0) / 1000;
-  const progressPercent = duration > 0 ? Math.min(100, (player.currentTime / duration) * 100) : 0;
-  const seed = player.track?.album?.title ?? player.track?.artist.name ?? player.track?.title ?? "soundvault";
+  const isAudius = audius.track !== null;
+  const title = isAudius ? audius.track!.title : (player.track?.title ?? "Selecciona una pista");
+  const subtitle = isAudius
+    ? audius.track!.artist
+    : player.track
+      ? `${player.track.artist.name}${player.track.album ? ` · ${player.track.album.title}` : ""}`
+      : "SoundVault";
+  const contextTitle = isAudius
+    ? (audius.track!.genre ?? "Audius")
+    : (player.track?.album?.title ?? "SoundVault");
+  const coverUrl = isAudius ? audius.track!.artworkUrl : (player.track?.coverUrl ?? null);
+  const isPlaying = isAudius ? audius.isPlaying : player.isPlaying;
+  const currentTime = isAudius ? audius.currentTime : player.currentTime;
+  const duration = isAudius
+    ? (audius.duration || audius.track!.durationSeconds)
+    : (player.duration || (player.track?.durationMs ?? 0) / 1000);
+  const volume = isAudius ? audius.volume : player.volume;
+  const muted = isAudius ? audius.muted : player.muted;
+  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+
+  const seed = isAudius
+    ? (audius.track!.artist || audius.track!.title)
+    : (player.track?.album?.title ?? player.track?.artist.name ?? player.track?.title ?? "soundvault");
   const palette = deriveAmbientPalette(seed);
   const sheetStyle = {
     "--np-primary": palette.primary,
@@ -93,6 +122,54 @@ export default function NowPlayingSheet({
     "--np-cover-start": palette.coverStart,
     "--np-cover-end": palette.coverEnd,
   } as CSSProperties;
+
+  const handleTogglePlay = (): void => {
+    if (isAudius) {
+      audiusPlayer.togglePlayback();
+    } else {
+      playerStore.togglePlayback();
+    }
+  };
+
+  const handlePrev = (): void => {
+    if (isAudius) {
+      audiusPlayer.previousTrack();
+    } else {
+      playerStore.previousTrack();
+    }
+  };
+
+  const handleNext = (): void => {
+    if (isAudius) {
+      audiusPlayer.nextTrack();
+    } else {
+      playerStore.nextTrack();
+    }
+  };
+
+  const handleSeek = (value: number): void => {
+    if (isAudius) {
+      audiusPlayer.seek(value);
+    } else {
+      playerStore.seek(value);
+    }
+  };
+
+  const handleVolume = (value: number): void => {
+    if (isAudius) {
+      audiusPlayer.setVolume(value);
+    } else {
+      playerStore.setVolume(value);
+    }
+  };
+
+  const handleMute = (): void => {
+    if (isAudius) {
+      audiusPlayer.toggleMute();
+    } else {
+      playerStore.toggleMute();
+    }
+  };
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>): void => {
     touchStartY.current = event.touches[0]?.clientY ?? null;
@@ -121,9 +198,9 @@ export default function NowPlayingSheet({
       && Math.abs(endX - startX) > Math.abs(endY - startY) * 1.4
     ) {
       if (endX < startX) {
-        playerStore.nextTrack();
+        handleNext();
       } else {
-        playerStore.previousTrack();
+        handlePrev();
       }
     }
   };
@@ -158,7 +235,7 @@ export default function NowPlayingSheet({
           </button>
           <div className="sheet-context">
             <span className="sheet-context-label">Reproduciendo</span>
-            <strong>{player.track?.album?.title ?? "SoundVault"}</strong>
+            <strong>{contextTitle}</strong>
           </div>
           <div className="sheet-header-actions">
             <button
@@ -207,12 +284,20 @@ export default function NowPlayingSheet({
         <div className="sheet-body">
           {tab === "artwork" && (
             <div className="sheet-artwork-stage">
-              <div className={player.isPlaying ? "sheet-artwork-card is-playing" : "sheet-artwork-card"}>
+              <div className={isPlaying ? "sheet-artwork-card is-playing" : "sheet-artwork-card"}>
                 <div className="sheet-artwork-glow" aria-hidden="true" />
-                <div className="sheet-artwork-vinyl" aria-hidden="true">
-                  <IconDisc size={86} />
-                </div>
-                {player.sourceKind === "offline" && (
+                {coverUrl ? (
+                  <img
+                    className="sheet-artwork-image"
+                    src={coverUrl}
+                    alt={`Portada de ${title}`}
+                  />
+                ) : (
+                  <div className="sheet-artwork-vinyl" aria-hidden="true">
+                    <IconDisc size={86} />
+                  </div>
+                )}
+                {!isAudius && player.sourceKind === "offline" && (
                   <span className="sheet-offline-pill">Offline verificado</span>
                 )}
               </div>
@@ -221,86 +306,131 @@ export default function NowPlayingSheet({
 
           {tab === "lyrics" && (
             <div className="sheet-lyrics-stage" aria-live="polite">
-              <LyricsView track={player.track} />
+              <LyricsView track={isAudius ? null : player.track} />
             </div>
           )}
 
           {tab === "queue" && (
             <div className="sheet-queue-stage">
-              <h2>A continuación ({player.queue.length})</h2>
-              {player.queue.length === 0 ? (
-                <p className="sheet-empty">La cola está vacía.</p>
-              ) : (
-                <ol className="queue-list sheet-queue-list">
-                  {player.queue.map((entry, index) => (
-                    <li
-                      className={entry.entryId === player.currentEntryId ? "queue-entry current" : "queue-entry"}
-                      key={entry.entryId}
-                    >
-                      <button
-                        className="queue-track"
-                        aria-current={entry.entryId === player.currentEntryId ? "true" : undefined}
-                        onClick={() => {
-                          void playerStore.playEntry(entry.entryId).catch((error: unknown) => {
-                            console.error("Queue playback failed.", error);
-                          });
-                        }}
+              {isAudius ? (
+                <>
+                  <h2>A continuación ({audius.queue.length})</h2>
+                  <ol className="queue-list sheet-queue-list">
+                    {audius.queue.map((item, index) => (
+                      <li
+                        className={index === audius.currentIndex ? "queue-entry current" : "queue-entry"}
+                        key={item.id}
                       >
-                        <strong>{entry.track.title}</strong>
-                        <span>{entry.track.artist.name}</span>
-                      </button>
-                      <div className="queue-actions">
                         <button
-                          className="icon-button"
-                          aria-label={`Mover ${entry.track.title} arriba`}
-                          disabled={index === 0}
-                          onClick={() => playerStore.moveQueueEntry(entry.entryId, index - 1)}
+                          className="queue-track"
+                          aria-current={index === audius.currentIndex ? "true" : undefined}
+                          onClick={() => audiusPlayer.playFromQueue(audius.queue, index)}
                         >
-                          <IconChevronUp size={16} />
+                          <strong>{item.title}</strong>
+                          <span>{item.artist}</span>
                         </button>
-                        <button
-                          className="icon-button"
-                          aria-label={`Mover ${entry.track.title} abajo`}
-                          disabled={index === player.queue.length - 1}
-                          onClick={() => playerStore.moveQueueEntry(entry.entryId, index + 1)}
+                        {item.isDownloadable && (
+                          <a
+                            className="icon-button"
+                            href={getAudiusService().downloadUrl(item.id)}
+                            download
+                            aria-label={`Descargar MP3 de ${item.title}`}
+                          >
+                            <IconDownload size={16} />
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : (
+                <>
+                  <h2>A continuación ({player.queue.length})</h2>
+                  {player.queue.length === 0 ? (
+                    <p className="sheet-empty">La cola está vacía.</p>
+                  ) : (
+                    <ol className="queue-list sheet-queue-list">
+                      {player.queue.map((entry, index) => (
+                        <li
+                          className={entry.entryId === player.currentEntryId ? "queue-entry current" : "queue-entry"}
+                          key={entry.entryId}
                         >
-                          <IconChevronDown size={16} />
-                        </button>
-                        <button
-                          className="icon-button"
-                          aria-label={`Quitar ${entry.track.title} de la cola`}
-                          onClick={() => {
-                            void playerStore.removeFromQueue(entry.entryId).catch((error: unknown) => {
-                              console.error("Queue update failed.", error);
-                            });
-                          }}
-                        >
-                          <IconX size={16} />
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                          <button
+                            className="queue-track"
+                            aria-current={entry.entryId === player.currentEntryId ? "true" : undefined}
+                            onClick={() => {
+                              void playerStore.playEntry(entry.entryId).catch((error: unknown) => {
+                                console.error("Queue playback failed.", error);
+                              });
+                            }}
+                          >
+                            <strong>{entry.track.title}</strong>
+                            <span>{entry.track.artist.name}</span>
+                          </button>
+                          <div className="queue-actions">
+                            <button
+                              className="icon-button"
+                              aria-label={`Mover ${entry.track.title} arriba`}
+                              disabled={index === 0}
+                              onClick={() => playerStore.moveQueueEntry(entry.entryId, index - 1)}
+                            >
+                              <IconChevronUp size={16} />
+                            </button>
+                            <button
+                              className="icon-button"
+                              aria-label={`Mover ${entry.track.title} abajo`}
+                              disabled={index === player.queue.length - 1}
+                              onClick={() => playerStore.moveQueueEntry(entry.entryId, index + 1)}
+                            >
+                              <IconChevronDown size={16} />
+                            </button>
+                            <button
+                              className="icon-button"
+                              aria-label={`Quitar ${entry.track.title} de la cola`}
+                              onClick={() => {
+                                void playerStore.removeFromQueue(entry.entryId).catch((error: unknown) => {
+                                  console.error("Queue update failed.", error);
+                                });
+                              }}
+                            >
+                              <IconX size={16} />
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </>
               )}
             </div>
           )}
         </div>
 
         <footer className="sheet-footer">
-          <div className="sheet-track-meta">
-            <h1 className="sheet-track-title">
-              {player.track?.title ?? "Selecciona una pista"}
-            </h1>
-            {player.track ? (
-              <button
-                className="sheet-artist-link"
-                onClick={() => navigateFromSheet(`/artists/${player.track!.artist.id}`)}
+          <div className="sheet-track-meta-row">
+            <div className="sheet-track-meta">
+              <h1 className="sheet-track-title">{title}</h1>
+              {!isAudius && player.track ? (
+                <button
+                  className="sheet-artist-link"
+                  onClick={() => navigateFromSheet(`/artists/${player.track!.artist.id}`)}
+                >
+                  {subtitle}
+                </button>
+              ) : (
+                <span className="sheet-artist-link">{subtitle}</span>
+              )}
+            </div>
+            {isAudius && audius.track!.isDownloadable && (
+              <a
+                className="button button-secondary audius-dl-btn"
+                href={getAudiusService().downloadUrl(audius.track!.id)}
+                download
+                aria-label={`Descargar MP3 de ${title}`}
               >
-                {player.track.artist.name}
-                {player.track.album ? ` · ${player.track.album.title}` : ""}
-              </button>
-            ) : (
-              <span className="sheet-artist-link">SoundVault</span>
+                <IconDownload size={16} />
+                <span>MP3</span>
+              </a>
             )}
           </div>
 
@@ -311,23 +441,24 @@ export default function NowPlayingSheet({
               min="0"
               max={Math.max(duration, 0.1)}
               step="0.1"
-              value={Math.min(player.currentTime, duration)}
+              value={Math.min(currentTime, duration)}
               style={{
                 background: `linear-gradient(to right, var(--sv-text) ${progressPercent}%, rgb(255 255 255 / 22%) ${progressPercent}%)`,
               }}
-              onChange={(event) => playerStore.seek(Number(event.currentTarget.value))}
+              onChange={(event) => handleSeek(Number(event.currentTarget.value))}
             />
             <div className="sheet-progress-times">
-              <span>{formatTime(player.currentTime)}</span>
+              <span>{formatTime(currentTime)}</span>
               <span>{formatTime(duration)}</span>
             </div>
           </div>
 
           <div className="sheet-transport">
             <button
-              className={player.shuffle ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
+              className={!isAudius && player.shuffle ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
               aria-label="Alternar reproducción aleatoria"
-              aria-pressed={player.shuffle}
+              aria-pressed={!isAudius && player.shuffle}
+              disabled={isAudius}
               onClick={() => playerStore.setShuffle(!player.shuffle)}
             >
               <IconShuffle size={20} />
@@ -335,27 +466,28 @@ export default function NowPlayingSheet({
             <button
               className="icon-button sheet-icon-btn"
               aria-label="Pista anterior"
-              onClick={() => playerStore.previousTrack()}
+              onClick={handlePrev}
             >
               <IconPrev size={28} />
             </button>
             <button
               className="sheet-play-btn"
-              aria-label={player.isPlaying ? "Pausar" : "Reproducir"}
-              onClick={() => playerStore.togglePlayback()}
+              aria-label={isPlaying ? "Pausar" : "Reproducir"}
+              onClick={handleTogglePlay}
             >
-              {player.isPlaying ? <IconPause size={30} /> : <IconPlay size={30} />}
+              {isPlaying ? <IconPause size={30} /> : <IconPlay size={30} />}
             </button>
             <button
               className="icon-button sheet-icon-btn"
               aria-label="Pista siguiente"
-              onClick={() => playerStore.nextTrack()}
+              onClick={handleNext}
             >
               <IconNext size={28} />
             </button>
             <button
-              className={player.repeatMode !== "off" ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
+              className={!isAudius && player.repeatMode !== "off" ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
               aria-label={`Repetir: ${player.repeatMode}`}
+              disabled={isAudius}
               onClick={() => playerStore.cycleRepeatMode()}
             >
               {player.repeatMode === "one" ? <IconRepeatOne size={20} /> : <IconRepeat size={20} />}
@@ -365,10 +497,10 @@ export default function NowPlayingSheet({
           <div className="sheet-volume">
             <button
               className="icon-button sheet-icon-btn"
-              aria-label={player.muted ? "Activar sonido" : "Silenciar"}
-              onClick={() => playerStore.toggleMute()}
+              aria-label={muted ? "Activar sonido" : "Silenciar"}
+              onClick={handleMute}
             >
-              {player.muted || player.volume === 0 ? <IconVolumeMute size={18} /> : <IconVolume size={18} />}
+              {muted || volume === 0 ? <IconVolumeMute size={18} /> : <IconVolume size={18} />}
             </button>
             <input
               type="range"
@@ -376,8 +508,8 @@ export default function NowPlayingSheet({
               min="0"
               max="1"
               step="0.05"
-              value={player.muted ? 0 : player.volume}
-              onChange={(event) => playerStore.setVolume(Number(event.currentTarget.value))}
+              value={muted ? 0 : volume}
+              onChange={(event) => handleVolume(Number(event.currentTarget.value))}
             />
           </div>
 

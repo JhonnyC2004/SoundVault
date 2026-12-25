@@ -22,13 +22,7 @@ import {
   loadSearchHistory,
   removeSearchHistoryItem,
 } from "../utils/search-history";
-import {
-  IconDisc,
-  IconDownload,
-  IconPause,
-  IconPlay,
-  IconX,
-} from "./Icons";
+import { IconDownload, IconPause, IconPlay } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 
@@ -68,89 +62,6 @@ function SearchResult({
         <span>{subtitle}</span>
       </RouteLink>
     </li>
-  );
-}
-
-function AudiusPlayerBanner() {
-  const player = getAudiusPlayer();
-  const state = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
-  if (!state.track) {
-    return null;
-  }
-  const palette = deriveAmbientPalette(state.track.artist || state.track.title);
-  const progressPct = state.duration > 0 ? Math.min(100, (state.currentTime / state.duration) * 100) : 0;
-
-  return (
-    <section
-      className="audius-now-playing"
-      aria-label="Reproductor Audius"
-      style={{
-        background: `linear-gradient(135deg, ${palette.coverStart}, ${palette.primary}, #070a10)`,
-      }}
-    >
-      <div className="audius-np-cover">
-        {state.track.artworkUrl ? (
-          <img src={state.track.artworkUrl} alt={`Portada de ${state.track.title}`} />
-        ) : (
-          <IconDisc size={34} />
-        )}
-      </div>
-      <div className="audius-np-body">
-        <div className="audius-np-head">
-          <div className="audius-np-meta">
-            <span className="eyebrow">Audius · Audio nativo + EQ</span>
-            <strong>{state.track.title}</strong>
-            <span>{state.track.artist}</span>
-          </div>
-          <div className="audius-np-actions">
-            <button
-              type="button"
-              className="play-button"
-              aria-label={state.isPlaying ? "Pausar" : "Reproducir"}
-              onClick={() => player.playTrack(state.track!)}
-            >
-              {state.isPlaying ? <IconPause size={18} /> : <IconPlay size={18} />}
-            </button>
-            {state.track.isDownloadable && (
-              <a
-                className="button button-secondary audius-dl-btn"
-                href={getAudiusService().downloadUrl(state.track.id)}
-                download
-                aria-label={`Descargar ${state.track.title}`}
-              >
-                <IconDownload size={16} />
-                <span>MP3</span>
-              </a>
-            )}
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Cerrar reproductor Audius"
-              onClick={() => player.stop()}
-            >
-              <IconX size={18} />
-            </button>
-          </div>
-        </div>
-        <div className="progress-controls">
-          <span>{formatDuration(state.currentTime)}</span>
-          <input
-            type="range"
-            aria-label="Progreso de reproducción Audius"
-            min={0}
-            max={Math.max(state.duration, 0.1)}
-            step={0.1}
-            value={Math.min(state.currentTime, state.duration)}
-            style={{
-              background: `linear-gradient(to right, var(--sv-accent) ${progressPct}%, rgb(255 255 255 / 20%) ${progressPct}%)`,
-            }}
-            onChange={(event) => player.seek(Number(event.currentTarget.value))}
-          />
-          <span>{formatDuration(state.duration)}</span>
-        </div>
-        {state.error && <p className="notice-error" role="alert">{state.error}</p>}
-      </div>
-    </section>
   );
 }
 
@@ -345,7 +256,7 @@ export default function SearchView({
 
   return (
     <section aria-labelledby="search-heading">
-      <p className="eyebrow">Música gratis sin embeds · Streaming nativo</p>
+      <p className="eyebrow">Música gratis · Streaming y descarga</p>
       <h1 id="search-heading">Buscar</h1>
 
       <div className="search-source-tabs" role="tablist" aria-label="Fuente de búsqueda">
@@ -367,8 +278,6 @@ export default function SearchView({
         </button>
       </div>
 
-      <AudiusPlayerBanner />
-
       <div className="search-controls">
         <label className="search-field">
           <span className="visually-hidden">
@@ -378,7 +287,7 @@ export default function SearchView({
             type="search"
             value={queryInput}
             placeholder={source === "audius"
-              ? "Escribe una canción, artista o género (ej. lofi, electronic, house)"
+              ? "Canción, artista o género (ej. lofi, electronic, house)"
               : "Pistas, artistas, álbumes o playlists"}
             onChange={(event) => setQueryInput(event.currentTarget.value)}
           />
@@ -471,7 +380,7 @@ export default function SearchView({
           )}
           {!audiusLoading && audiusItems.length > 0 && (
             <ul className="track-list" aria-label="Resultados de Audius">
-              {audiusItems.map((track) => {
+              {audiusItems.map((track, index) => {
                 const isCurrent = audiusState.track?.id === track.id;
                 const isPlayingCurrent = isCurrent && audiusState.isPlaying;
                 const palette = deriveAmbientPalette(track.artist || track.title);
@@ -487,7 +396,7 @@ export default function SearchView({
                       style={{
                         background: `linear-gradient(135deg, ${palette.coverStart}, ${palette.coverEnd})`,
                       }}
-                      onClick={() => audiusPlayer.playTrack(track)}
+                      onClick={() => audiusPlayer.playFromQueue(audiusItems, index)}
                     >
                       {track.artworkUrl ? (
                         <img src={track.artworkUrl} alt="" loading="lazy" />
@@ -510,7 +419,7 @@ export default function SearchView({
                       <button
                         type="button"
                         className="button button-secondary audius-play-chip"
-                        onClick={() => audiusPlayer.playTrack(track)}
+                        onClick={() => audiusPlayer.playFromQueue(audiusItems, index)}
                       >
                         {isPlayingCurrent ? <IconPause size={14} /> : <IconPlay size={14} />}
                         <span>{isPlayingCurrent ? "Pausa" : "Escuchar"}</span>
