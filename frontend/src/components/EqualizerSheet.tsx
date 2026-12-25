@@ -8,6 +8,12 @@ import {
   EQ_MIN_GAIN_DB,
   EQ_MIN_PREAMP_DB,
 } from "../audio/equalizer";
+import {
+  loadCrossfadeSettings,
+  saveCrossfadeSettings,
+  type CrossfadeSettings,
+} from "../audio/crossfade";
+import { useState } from "react";
 import { equalizerStore, useEqualizerStore } from "../stores/equalizerStore";
 import { IconRotateCcw, IconSliders, IconX } from "./Icons";
 
@@ -24,6 +30,12 @@ export default function EqualizerSheet({
   onClose: () => void;
 }) {
   const eq = useEqualizerStore();
+  const [crossfade, setCrossfade] = useState<CrossfadeSettings>(() => loadCrossfadeSettings());
+
+  const updateCrossfade = (next: CrossfadeSettings): void => {
+    setCrossfade(next);
+    saveCrossfadeSettings(next);
+  };
 
   useEffect(() => {
     if (!open) {
@@ -147,6 +159,37 @@ export default function EqualizerSheet({
             value={eq.preampDb}
             onChange={(event) => equalizerStore.setPreamp(Number(event.currentTarget.value))}
           />
+        </div>
+
+        <div className="eq-crossfade">
+          <div className="eq-enable-row">
+            <span className="eq-enable-label">
+              Crossfade ({crossfade.enabled ? `${crossfade.durationSeconds}s` : "desactivado"})
+            </span>
+            <button
+              role="switch"
+              aria-checked={crossfade.enabled}
+              aria-label="Activar crossfade"
+              className={crossfade.enabled ? "eq-switch is-on" : "eq-switch"}
+              onClick={() => updateCrossfade({ ...crossfade, enabled: !crossfade.enabled })}
+            >
+              <span className="eq-switch-thumb" />
+            </button>
+          </div>
+          {crossfade.enabled && (
+            <input
+              type="range"
+              aria-label="Duración de crossfade en segundos"
+              min={1}
+              max={12}
+              step={1}
+              value={crossfade.durationSeconds}
+              onChange={(event) => updateCrossfade({
+                ...crossfade,
+                durationSeconds: Number(event.currentTarget.value),
+              })}
+            />
+          )}
         </div>
       </div>
     </div>

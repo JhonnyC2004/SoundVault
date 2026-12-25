@@ -1,3 +1,8 @@
+import {
+  computeFadeInGain,
+  computeFadeOutGain,
+  loadCrossfadeSettings,
+} from "./crossfade";
 import { getEqualizerService } from "../audio/equalizer";
 import type { AudiusTrackItem } from "../schemas/audius";
 import { getAudiusService } from "../services/audius-service";
@@ -210,7 +215,22 @@ export class AudiusPlayerService {
       });
     });
     audio.addEventListener("timeupdate", () => {
-      this.update({ currentTime: audio.currentTime });
+      const time = audio.currentTime;
+      const total = Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : (this.state.track?.durationSeconds ?? 0);
+      const cf = loadCrossfadeSettings();
+      if (cf.enabled && !this.state.muted && total > cf.durationSeconds * 2) {
+        const remaining = total - time;
+        if (time < cf.durationSeconds) {
+          audio.volume = this.state.volume * computeFadeInGain(time / cf.durationSeconds);
+        } else if (remaining <= cf.durationSeconds && remaining >= 0) {
+          audio.volume = this.state.volume * computeFadeOutGain(1 - (remaining / cf.durationSeconds));
+        } else {
+          audio.volume = this.state.volume;
+        }
+      }
+      this.update({ currentTime: time });
     });
     audio.addEventListener("playing", () => {
       this.update({ isPlaying: true, isLoading: false, error: null });
