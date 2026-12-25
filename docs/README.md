@@ -18,6 +18,7 @@ Las especificaciones de SoundVault se mantienen separadas por ámbito. Consulta 
 - [Backlog por fases](./tecnico/05-backlog-fases.md)
 - [Plan de evolución (UI inmersiva y funcionalidades)](./tecnico/06-plan-evolucion.md)
 - [Empaquetado nativo y S3/R2](./tecnico/07-empaquetado-nativo.md)
+- [Resumen maestro para rediseño visual (handoff IA)](./tecnico/08-resumen-rediseno-visual.md)
 - [Reglas de arquitectura y desarrollo](./tecnico/reglas-arquitectura.md)
 
 Las instrucciones específicas para asistentes de código están en [`../.github/copilot-instructions.md`](../.github/copilot-instructions.md); no sustituyen estos contratos.
