@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { getAudiusPlayer } from "../audio/audius-player";
+import { getAudiusPlayer, type AudiusPlayerState } from "../audio/audius-player";
 import { getAudiusService } from "../services/audius-service";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
-import { useSyncExternalStore } from "react";
 import {
   IconChevronDown,
   IconChevronUp,
@@ -51,6 +50,7 @@ export interface NowPlayingSheetProps {
   onSetSleepTimer: (minutes: number) => void;
   onOpenEqualizer: () => void;
   equalizerEnabled: boolean;
+  audiusState: AudiusPlayerState;
 }
 
 export default function NowPlayingSheet({
@@ -61,14 +61,10 @@ export default function NowPlayingSheet({
   onSetSleepTimer,
   onOpenEqualizer,
   equalizerEnabled,
+  audiusState: audius,
 }: NowPlayingSheetProps) {
   const player = usePlayerStore();
   const audiusPlayer = getAudiusPlayer();
-  const audius = useSyncExternalStore(
-    audiusPlayer.subscribe,
-    audiusPlayer.getSnapshot,
-    audiusPlayer.getSnapshot,
-  );
   const [tab, setTab] = useState<SheetTab>("artwork");
   const [sleepMenuOpen, setSleepMenuOpen] = useState(false);
   const touchStartY = useRef<number | null>(null);

@@ -247,9 +247,10 @@ export class AudiusPlayerService {
   }
 }
 
-let singleton: AudiusPlayerService | undefined;
+const GLOBAL_KEY = "__soundvaultAudiusPlayer";
 
 export function getAudiusPlayer(): AudiusPlayerService {
-  singleton ??= new AudiusPlayerService();
-  return singleton;
+  const host = globalThis as typeof globalThis & { [GLOBAL_KEY]?: AudiusPlayerService };
+  host[GLOBAL_KEY] ??= new AudiusPlayerService();
+  return host[GLOBAL_KEY];
 }

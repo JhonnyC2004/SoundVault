@@ -462,20 +462,17 @@ function BottomPlayer({
   onOpenEqualizer,
   equalizerEnabled,
   sleepRemainingSeconds,
+  audius,
 }: {
   onTogglePanel: () => void;
   onOpenExpanded: () => void;
   onOpenEqualizer: () => void;
   equalizerEnabled: boolean;
   sleepRemainingSeconds: number | null;
+  audius: ReturnType<ReturnType<typeof getAudiusPlayer>["getSnapshot"]>;
 }) {
   const player = usePlayerStore();
   const audiusPlayer = getAudiusPlayer();
-  const audius = useSyncExternalStore(
-    audiusPlayer.subscribe,
-    audiusPlayer.getSnapshot,
-    audiusPlayer.getSnapshot,
-  );
   const isAudius = audius.track !== null;
   const title = isAudius ? audius.track!.title : (player.track?.title ?? "Selecciona una pista");
   const artist = isAudius ? audius.track!.artist : (player.track?.artist.name ?? "SoundVault");
@@ -663,6 +660,12 @@ export default function App() {
   const fadeStartVolumeRef = useRef<number | null>(null);
   const equalizer = useEqualizerStore();
   const offline = useOfflineStore();
+  const audiusPlayer = getAudiusPlayer();
+  const audiusState = useSyncExternalStore(
+    audiusPlayer.subscribe,
+    audiusPlayer.getSnapshot,
+    audiusPlayer.getSnapshot,
+  );
 
   useEffect(() => {
     void getAuthService().initialize();
@@ -769,6 +772,7 @@ export default function App() {
         onOpenEqualizer={() => setEqualizerOpen(true)}
         equalizerEnabled={equalizer.enabled}
         sleepRemainingSeconds={sleepRemainingSeconds}
+        audius={audiusState}
       />
       <NowPlayingSheet
         open={expandedOpen}
@@ -778,6 +782,7 @@ export default function App() {
         onSetSleepTimer={handleSetSleepTimer}
         onOpenEqualizer={() => setEqualizerOpen(true)}
         equalizerEnabled={equalizer.enabled}
+        audiusState={audiusState}
       />
       <EqualizerSheet
         open={equalizerOpen}
