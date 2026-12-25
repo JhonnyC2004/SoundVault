@@ -11,6 +11,7 @@ export const BackendEnvSchema = z.object({
   SESSION_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
   CORS_ORIGIN: z.string().url(),
   AUDIO_STORAGE_DIR: z.string().min(1).default("./.data/audio"),
+  AUDIO_STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(900_000),
   RATE_LIMIT_CSRF_MAX: z.coerce.number().int().min(1).default(30),
   RATE_LIMIT_REGISTER_MAX: z.coerce.number().int().min(1).default(5),

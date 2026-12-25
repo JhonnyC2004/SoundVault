@@ -31,7 +31,7 @@ import { LyricsService } from "./services/lyrics-service.js";
 import { RecommendationsService } from "./services/recommendations-service.js";
 import { SessionTokenService } from "./services/session-token-service.js";
 import { TrackService } from "./services/track-service.js";
-import { LocalAudioStorage } from "./storage/local-audio-storage.js";
+import { createAudioStorage } from "./storage/storage-factory.js";
 import { createCatalogRoutes } from "./routes/catalog-routes.js";
 import { createExternalSearchRoutes } from "./routes/external-search-routes.js";
 import { createAuthRoutes } from "./routes/auth-routes.js";
@@ -39,6 +39,7 @@ import { createTrackRoutes } from "./routes/track-routes.js";
 import { createHistoryRoutes } from "./routes/history-routes.js";
 import { createPlaylistRoutes } from "./routes/playlist-routes.js";
 import { createFavoriteRoutes } from "./routes/favorite-routes.js";
+import { createMetaRoutes } from "./routes/meta-routes.js";
 import { createRecommendationsRoutes } from "./routes/recommendations-routes.js";
 
 type BackendEnvironment = z.infer<typeof BackendEnvSchema>;
@@ -55,7 +56,7 @@ export function createApp(configuration: BackendEnvironment = env): Express {
     }),
   );
   const trackRepository = new TrackRepository();
-  const audioStorage = new LocalAudioStorage(configuration.AUDIO_STORAGE_DIR);
+  const audioStorage = createAudioStorage(configuration);
   const trackService = new TrackService(trackRepository);
   const catalogService = new CatalogService(new CatalogRepository(), trackService);
   const externalSearchService = new ExternalSearchService({
@@ -87,6 +88,7 @@ export function createApp(configuration: BackendEnvironment = env): Express {
 
   const apiRouter = express.Router();
   apiRouter.use(csrfProtection);
+  apiRouter.use(createMetaRoutes(configuration));
   apiRouter.use("/auth", createAuthRoutes(authService, configuration));
   apiRouter.use(
     "/tracks",
