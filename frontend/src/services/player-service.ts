@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { AudioEngine, AudioEngineState } from "../audio/audio-engine";
 import { getAudioEngine } from "../audio/audio-engine";
 import {
@@ -8,12 +6,14 @@ import {
 } from "../schemas/offline";
 import { PublicTrackSchema, type PublicTrack } from "../schemas/track";
 import { getCatalogService } from "./catalog-service";
-import { ApiClient, getApiClient, ApiRequestError } from "./api-client";
+import { ApiRequestError } from "./api-client";
+import { getAuthService } from "./auth-service";
 import {
   AudioSourceResolver,
   type ResolvedAudioSource,
 } from "./audio-source-resolver";
 import { getOfflineStorage, type OfflineStorage } from "./offline-storage";
+import { getHistoryService } from "./history-service";
 import {
   createMediaSessionController,
   type MediaSessionController,
@@ -21,11 +21,6 @@ import {
   type RepeatMode,
 } from "./media-session";
 import { shuffleWithoutImmediateRepeat } from "./shuffle";
-
-const HistoryResponseSchema = z.object({
-  id: z.string().uuid(),
-  playedAt: z.string().datetime(),
-}).strict();
 
 export interface QueueEntry {
   entryId: string;
@@ -47,20 +42,12 @@ export interface PlayerState extends AudioEngineState {
 }
 
 type PlayerListener = (state: PlayerState) => void;
-type HistoryRecorder = (trackId: string) => Promise<void>;
+type HistoryRecorder = (trackId: string) => Promise<void | boolean>;
 type PlayerPersistence = Pick<
   OfflineStorage,
   "getPlayerState" | "savePlayerState" | "getTrackSnapshot"
 >;
 type TrackLoader = (trackId: string) => Promise<PublicTrack>;
-
-async function recordPlayback(api: ApiClient, trackId: string): Promise<void> {
-  await api.postJson("/me/history", {
-    id: crypto.randomUUID(),
-    trackId,
-    progressMs: 0,
-  }, HistoryResponseSchema);
-}
 
 export class PlayerService {
   private readonly listeners = new Set<PlayerListener>();
@@ -85,7 +72,7 @@ export class PlayerService {
     private readonly engine: AudioEngine,
     private readonly resolver: AudioSourceResolver,
     private readonly historyRecorder: HistoryRecorder = (trackId) => (
-      recordPlayback(getApiClient(), trackId)
+      getHistoryService().record(trackId)
     ),
     private readonly random: () => number = Math.random,
     mediaSessionPort: MediaSessionPort | null = null,
@@ -298,12 +285,19 @@ export class PlayerService {
       return;
     }
     try {
-      await this.historyRecorder(track.id);
+      const recorded = await this.historyRecorder(track.id);
+      if (recorded === false) {
+        return;
+      }
       if (requestId === this.requestId) {
         this.historyRecordedTrackId = track.id;
         this.update({ historyRevision: this.state.historyRevision + 1 });
       }
     } catch (error: unknown) {
+      if (error instanceof ApiRequestError && error.status === 401) {
+        getAuthService().markUnauthenticated();
+        return;
+      }
       if (requestId === this.requestId) {
         this.update({
           historyError: error instanceof ApiRequestError

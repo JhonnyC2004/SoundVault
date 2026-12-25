@@ -4,7 +4,9 @@ import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 import type { HistoryItem } from "../schemas/history";
 import { ApiRequestError } from "../services/api-client";
+import { getAuthService } from "../services/auth-service";
 import { getHistoryService } from "../services/history-service";
+import { useAuthStore } from "../stores/authStore";
 import { usePlayerStore } from "../stores/playerStore";
 
 export default function RecentHistory({
@@ -12,14 +14,23 @@ export default function RecentHistory({
 }: {
   navigate: (path: string) => void;
 }) {
+  const auth = useAuthStore();
   const player = usePlayerStore();
   const [items, setItems] = useState<HistoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [requiresLogin, setRequiresLogin] = useState(false);
+  const [loading, setLoading] = useState(auth.status === "checking");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (auth.status !== "authenticated") {
+      setItems([]);
+      setLoading(auth.status === "checking");
+      setError(null);
+      return;
+    }
+
     const controller = new AbortController();
+    setLoading(true);
+    setError(null);
     void getHistoryService().list(50, undefined, controller.signal).then((page) => {
       setItems(page.items);
       setLoading(false);
@@ -28,7 +39,7 @@ export default function RecentHistory({
         return;
       }
       if (requestError instanceof ApiRequestError && requestError.status === 401) {
-        setRequiresLogin(true);
+        getAuthService().markUnauthenticated();
       } else {
         setError(requestError instanceof ApiRequestError
           ? requestError.message
@@ -37,7 +48,7 @@ export default function RecentHistory({
       setLoading(false);
     });
     return () => controller.abort();
-  }, [player.historyRevision]);
+  }, [auth.status, player.historyRevision]);
 
   return (
     <section className="recent-section" aria-labelledby="recent-heading">
@@ -47,18 +58,30 @@ export default function RecentHistory({
           <h2 id="recent-heading">Reproducido recientemente</h2>
         </div>
       </div>
-      {loading && <p role="status">Cargando historial…</p>}
-      {requiresLogin && (
+      {auth.status === "checking" && <p role="status">Comprobando sesión…</p>}
+      {auth.status === "authenticated" && loading && <p role="status">Cargando historial…</p>}
+      {auth.status === "anonymous" && (
         <p className="section-description">
           <RouteLink href="/login" navigate={navigate}>Inicia sesión</RouteLink>
           {" "}para consultar tus últimas reproducciones.
         </p>
       )}
+      {auth.status === "unavailable" && (
+        <div className="notice notice-error" role="alert">
+          <span>No se pudo verificar tu sesión. Comprueba la conexión e inténtalo de nuevo.</span>
+          <button
+            className="button button-secondary"
+            onClick={() => void getAuthService().refresh()}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {!loading && !requiresLogin && !error && items.length === 0 && (
+      {auth.status === "authenticated" && !loading && !error && items.length === 0 && (
         <p className="empty-state">Todavía no has reproducido ninguna pista.</p>
       )}
-      {!loading && items.length > 0 && (
+      {auth.status === "authenticated" && !loading && items.length > 0 && (
         <ul className="track-list" aria-label="Pistas reproducidas recientemente">
           {items.map((item) => <TrackRow key={item.id} track={item.track} />)}
         </ul>
