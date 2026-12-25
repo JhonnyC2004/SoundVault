@@ -1,7 +1,36 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 import FavoritesView from "./components/FavoritesView";
 import DownloadsView from "./components/DownloadsView";
+import {
+  IconChevronDown,
+  IconChevronUp,
+  IconDisc,
+  IconDownload,
+  IconExpand,
+  IconGrid,
+  IconHeart,
+  IconHome,
+  IconLibrary,
+  IconList,
+  IconNext,
+  IconPause,
+  IconPlay,
+  IconPlus,
+  IconPrev,
+  IconQueue,
+  IconRepeat,
+  IconRepeatOne,
+  IconSearch,
+  IconShuffle,
+  IconTimer,
+  IconVolume,
+  IconVolumeMute,
+  IconWifiOff,
+  IconX,
+  SoundVaultLogo,
+} from "./components/Icons";
+import NowPlayingSheet from "./components/NowPlayingSheet";
 import { LibraryView, PlaylistDetailView } from "./components/PlaylistViews";
 import RecentHistory from "./components/RecentHistory";
 import RouteLink from "./components/RouteLink";
@@ -10,15 +39,17 @@ import TrackRow from "./components/TrackRow";
 import type { PublicTrack } from "./schemas/track";
 import { getCatalogService } from "./services/catalog-service";
 import { installPlayerShortcuts } from "./services/keyboard-shortcuts";
+import { getAuthService } from "./services/auth-service";
 import { playerStore, usePlayerStore } from "./stores/playerStore";
 import { getOfflineStore, useOfflineStore } from "./stores/offlineStore";
+import { deriveAmbientPalette } from "./utils/artwork-palette";
 
 const navigation = [
-  { href: "/", label: "Inicio" },
-  { href: "/search", label: "Buscar" },
-  { href: "/library", label: "Biblioteca" },
-  { href: "/favorites", label: "Favoritos" },
-  { href: "/downloads", label: "Descargas" },
+  { href: "/", label: "Inicio", Icon: IconHome },
+  { href: "/search", label: "Buscar", Icon: IconSearch },
+  { href: "/library", label: "Biblioteca", Icon: IconLibrary },
+  { href: "/favorites", label: "Favoritos", Icon: IconHeart },
+  { href: "/downloads", label: "Descargas", Icon: IconDownload },
 ];
 
 function usePathname(): [string, (path: string) => void] {
@@ -53,11 +84,11 @@ function TrackCatalog({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [usingOfflineCatalog, setUsingOfflineCatalog] = useState(false);
+  const [layout, setLayout] = useState<"list" | "grid">("list");
+  const player = usePlayerStore();
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(null);
     void getCatalogService().listTracks().then((items) => {
       if (active) {
         setTracks(items);
@@ -92,14 +123,41 @@ function TrackCatalog({
           <p className="eyebrow">Tu música, a tu manera</p>
           <h1 id="catalog-heading">Catálogo</h1>
         </div>
-        <button className="button button-secondary" onClick={() => onNavigate("/search")}>
-          Explorar
-        </button>
+        <div className="heading-actions">
+          <div className="layout-toggle" role="group" aria-label="Vista del catálogo">
+            <button
+              className={layout === "list" ? "layout-toggle-btn active" : "layout-toggle-btn"}
+              aria-label="Vista de lista"
+              aria-pressed={layout === "list"}
+              onClick={() => setLayout("list")}
+            >
+              <IconList size={17} />
+            </button>
+            <button
+              className={layout === "grid" ? "layout-toggle-btn active" : "layout-toggle-btn"}
+              aria-label="Vista de cuadrícula"
+              aria-pressed={layout === "grid"}
+              onClick={() => setLayout("grid")}
+            >
+              <IconGrid size={17} />
+            </button>
+          </div>
+          <button className="button button-secondary" onClick={() => onNavigate("/search")}>
+            Explorar
+          </button>
+        </div>
       </div>
       <p className="section-description">
         Música autorizada para escuchar desde tu biblioteca.
       </p>
-      {loading && <p role="status">Cargando catálogo…</p>}
+      {loading && (
+        <div className="skeleton-list" role="status" aria-label="Cargando catálogo">
+          <div className="skeleton-row" />
+          <div className="skeleton-row" />
+          <div className="skeleton-row" />
+          <div className="skeleton-row" />
+        </div>
+      )}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {usingOfflineCatalog && (
         <p className="notice" role="status">Sin conexión: se muestran solo las pistas verificadas que descargaste.</p>
@@ -107,7 +165,7 @@ function TrackCatalog({
       {!loading && !error && tracks.length === 0 && (
         <p className="empty-state">No hay pistas disponibles en este momento.</p>
       )}
-      {!loading && !error && tracks.length > 0 && (
+      {!loading && !error && tracks.length > 0 && layout === "list" && (
         <ul className="track-list" aria-label="Pistas del catálogo">
           {tracks.map((track) => (
             <TrackRow
@@ -119,11 +177,55 @@ function TrackCatalog({
                   aria-label={`Añadir ${track.title} a la cola`}
                   onClick={() => playerStore.addToQueue(track)}
                 >
-                  +
+                  <IconPlus size={18} />
                 </button>
               )}
             />
           ))}
+        </ul>
+      )}
+      {!loading && !error && tracks.length > 0 && layout === "grid" && (
+        <ul className="catalog-grid" aria-label="Pistas del catálogo en cuadrícula">
+          {tracks.map((track) => {
+            const palette = deriveAmbientPalette(track.album?.title ?? track.artist.name ?? track.title);
+            const isCurrent = player.track?.id === track.id;
+            const isPlayingCurrent = isCurrent && player.isPlaying;
+            return (
+              <li
+                key={track.id}
+                className={isCurrent ? "catalog-card is-current" : "catalog-card"}
+              >
+                <div
+                  className="catalog-card-cover"
+                  style={{
+                    background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.coverEnd})`,
+                  }}
+                >
+                  <IconDisc size={44} className="catalog-card-disc" />
+                  <button
+                    className="catalog-card-play"
+                    aria-label={isPlayingCurrent ? `Pausar ${track.title}` : `Reproducir ${track.title}`}
+                    onClick={() => {
+                      if (isCurrent) {
+                        playerStore.togglePlayback();
+                        return;
+                      }
+                      void playerStore.play(track).catch((playError: unknown) => {
+                        console.error("Track playback failed.", playError);
+                      });
+                    }}
+                  >
+                    {isPlayingCurrent ? <IconPause size={20} /> : <IconPlay size={20} />}
+                  </button>
+                </div>
+                <strong className="catalog-card-title">{track.title}</strong>
+                <span className="catalog-card-sub">
+                  {track.artist.name}
+                  {track.album ? ` · ${track.album.title}` : ""}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
       <RecentHistory navigate={onNavigate} />
@@ -206,7 +308,9 @@ function QueuePanel({ onClose }: { onClose: () => void }) {
             Letras
           </button>
         </div>
-        <button className="icon-button" aria-label="Cerrar panel" onClick={onClose}>×</button>
+        <button className="icon-button" aria-label="Cerrar panel" onClick={onClose}>
+          <IconX size={18} />
+        </button>
       </div>
       {tab === "queue" ? (
         <div className="queue-content">
@@ -236,13 +340,17 @@ function QueuePanel({ onClose }: { onClose: () => void }) {
                     aria-label={`Mover ${entry.track.title} arriba`}
                     disabled={index === 0}
                     onClick={() => playerStore.moveQueueEntry(entry.entryId, index - 1)}
-                  >↑</button>
+                  >
+                    <IconChevronUp size={16} />
+                  </button>
                   <button
                     className="icon-button"
                     aria-label={`Mover ${entry.track.title} abajo`}
                     disabled={index === player.queue.length - 1}
                     onClick={() => playerStore.moveQueueEntry(entry.entryId, index + 1)}
-                  >↓</button>
+                  >
+                    <IconChevronDown size={16} />
+                  </button>
                   <button
                     className="icon-button"
                     aria-label={`Quitar ${entry.track.title} de la cola`}
@@ -251,7 +359,9 @@ function QueuePanel({ onClose }: { onClose: () => void }) {
                         console.error("Queue update failed.", error);
                       });
                     }}
-                  >×</button>
+                  >
+                    <IconX size={16} />
+                  </button>
                 </div>
               </li>
             ))}
@@ -267,20 +377,50 @@ function QueuePanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-function BottomPlayer({ onTogglePanel }: { onTogglePanel: () => void }) {
+function BottomPlayer({
+  onTogglePanel,
+  onOpenExpanded,
+  sleepRemainingSeconds,
+}: {
+  onTogglePanel: () => void;
+  onOpenExpanded: () => void;
+  sleepRemainingSeconds: number | null;
+}) {
   const player = usePlayerStore();
   const duration = player.duration || (player.track?.durationMs ?? 0) / 1000;
+  const seed = player.track?.album?.title ?? player.track?.artist.name ?? player.track?.title ?? "soundvault";
+  const palette = deriveAmbientPalette(seed);
+  const progressPercent = duration > 0 ? Math.min(100, (player.currentTime / duration) * 100) : 0;
 
   return (
-    <footer className="bottom-player" aria-label="Reproductor">
-      <div className="now-playing">
-        <div className="cover-placeholder" aria-hidden="true">♫</div>
+    <footer
+      className="bottom-player"
+      aria-label="Reproductor"
+      style={{
+        "--player-accent": palette.accent,
+      } as CSSProperties}
+    >
+      <button
+        type="button"
+        className="now-playing now-playing-trigger"
+        aria-label="Expandir reproductor a pantalla completa"
+        onClick={onOpenExpanded}
+      >
+        <div
+          className={player.isPlaying ? "cover-placeholder is-playing" : "cover-placeholder"}
+          aria-hidden="true"
+          style={{
+            background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.coverEnd})`,
+          }}
+        >
+          <IconDisc size={24} />
+        </div>
         <div className="now-playing-info" aria-live="polite">
           <strong>{player.track?.title ?? "Selecciona una pista"}</strong>
           <span>{player.track?.artist.name ?? "SoundVault"}</span>
           {player.sourceKind === "offline" && <span className="offline-badge">Disponible sin conexión</span>}
         </div>
-      </div>
+      </button>
       <div className="player-controls">
         <div className="control-buttons">
           <button
@@ -288,22 +428,28 @@ function BottomPlayer({ onTogglePanel }: { onTogglePanel: () => void }) {
             aria-label="Alternar reproducción aleatoria"
             aria-pressed={player.shuffle}
             onClick={() => playerStore.setShuffle(!player.shuffle)}
-          >⤨</button>
-          <button className="icon-button" aria-label="Pista anterior" onClick={() => playerStore.previousTrack()}>|◀</button>
+          >
+            <IconShuffle size={18} />
+          </button>
+          <button className="icon-button" aria-label="Pista anterior" onClick={() => playerStore.previousTrack()}>
+            <IconPrev size={20} />
+          </button>
           <button
             className="play-button"
             aria-label={player.isPlaying ? "Pausar" : "Reproducir"}
             onClick={() => playerStore.togglePlayback()}
           >
-            {player.isPlaying ? "Ⅱ" : "▶"}
+            {player.isPlaying ? <IconPause size={20} /> : <IconPlay size={20} />}
           </button>
-          <button className="icon-button" aria-label="Pista siguiente" onClick={() => playerStore.nextTrack()}>▶|</button>
+          <button className="icon-button" aria-label="Pista siguiente" onClick={() => playerStore.nextTrack()}>
+            <IconNext size={20} />
+          </button>
           <button
             className={player.repeatMode !== "off" ? "icon-button active-control" : "icon-button"}
             aria-label={`Repetir: ${player.repeatMode}`}
             onClick={() => playerStore.cycleRepeatMode()}
           >
-            {player.repeatMode === "one" ? "↻¹" : "↻"}
+            {player.repeatMode === "one" ? <IconRepeatOne size={18} /> : <IconRepeat size={18} />}
           </button>
         </div>
         <div className="progress-controls">
@@ -315,6 +461,9 @@ function BottomPlayer({ onTogglePanel }: { onTogglePanel: () => void }) {
             max={Math.max(duration, 0.1)}
             step="0.1"
             value={Math.min(player.currentTime, duration)}
+            style={{
+              background: `linear-gradient(to right, var(--sv-accent) ${progressPercent}%, rgb(255 255 255 / 16%) ${progressPercent}%)`,
+            }}
             onChange={(event) => playerStore.seek(Number(event.currentTarget.value))}
           />
           <span>{formatTime(duration)}</span>
@@ -333,13 +482,24 @@ function BottomPlayer({ onTogglePanel }: { onTogglePanel: () => void }) {
         )}
       </div>
       <div className="player-extras">
-        <button className="icon-button queue-toggle" aria-label="Mostrar cola y letras" onClick={onTogglePanel}>☷</button>
+        {sleepRemainingSeconds !== null && (
+          <span className="sleep-pill" aria-live="polite" title="Temporizador de apagado activo">
+            <IconTimer size={14} />
+            {Math.ceil(sleepRemainingSeconds / 60)}m
+          </span>
+        )}
+        <button className="icon-button" aria-label="Expandir reproductor" onClick={onOpenExpanded}>
+          <IconExpand size={17} />
+        </button>
+        <button className="icon-button queue-toggle" aria-label="Mostrar cola y letras" onClick={onTogglePanel}>
+          <IconQueue size={19} />
+        </button>
         <button
           className="icon-button"
           aria-label={player.muted ? "Activar sonido" : "Silenciar"}
           onClick={() => playerStore.toggleMute()}
         >
-          {player.muted ? "×" : "◖"}
+          {player.muted || player.volume === 0 ? <IconVolumeMute size={18} /> : <IconVolume size={18} />}
         </button>
         <input
           className="volume-control"
@@ -348,7 +508,7 @@ function BottomPlayer({ onTogglePanel }: { onTogglePanel: () => void }) {
           min="0"
           max="1"
           step="0.05"
-          value={player.volume}
+          value={player.muted ? 0 : player.volume}
           onChange={(event) => playerStore.setVolume(Number(event.currentTarget.value))}
         />
       </div>
@@ -359,7 +519,14 @@ function BottomPlayer({ onTogglePanel }: { onTogglePanel: () => void }) {
 export default function App() {
   const [pathname, navigate] = usePathname();
   const [panelOpen, setPanelOpen] = useState(false);
+  const [expandedOpen, setExpandedOpen] = useState(false);
+  const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const offline = useOfflineStore();
+
+  useEffect(() => {
+    void getAuthService().initialize();
+  }, []);
 
   useEffect(() => installPlayerShortcuts(window, {
     togglePlayback: () => playerStore.togglePlayback(),
@@ -369,37 +536,84 @@ export default function App() {
     cycleRepeatMode: () => playerStore.cycleRepeatMode(),
   }), []);
 
+  useEffect(() => {
+    if (sleepEndAt === null) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= sleepEndAt) {
+        playerStore.pause();
+        setSleepEndAt(null);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [sleepEndAt]);
+
+  const sleepRemainingSeconds = sleepEndAt === null
+    ? null
+    : Math.max(0, (sleepEndAt - nowMs) / 1000);
+
+  const handleSetSleepTimer = (minutes: number): void => {
+    if (minutes <= 0) {
+      setSleepEndAt(null);
+      return;
+    }
+    const current = Date.now();
+    setNowMs(current);
+    setSleepEndAt(current + minutes * 60_000);
+  };
+
   return (
     <div className={panelOpen ? "app-shell panel-visible" : "app-shell"}>
       <nav className="sidebar" aria-label="Navegación principal">
         <RouteLink href="/" navigate={navigate}>
-          <span className="brand-mark" aria-hidden="true">S</span>
+          <span className="brand-mark" aria-hidden="true">
+            <SoundVaultLogo size={34} />
+          </span>
           <span className="brand-name">SoundVault</span>
         </RouteLink>
         <div className="nav-links">
-          {navigation.map((item) => (
-            <RouteLink
-              href={item.href}
-              navigate={navigate}
-              key={item.href}
-            >
-              <span aria-current={pathname === item.href ? "page" : undefined}>
-                {item.label}
-              </span>
-            </RouteLink>
-          ))}
+          {navigation.map(({ href, label, Icon }) => {
+            const isActive = pathname === href;
+            return (
+              <RouteLink
+                href={href}
+                navigate={navigate}
+                key={href}
+              >
+                <span className={isActive ? "nav-item is-active" : "nav-item"} aria-current={isActive ? "page" : undefined}>
+                  <Icon size={20} />
+                  <span className="nav-label">{label}</span>
+                </span>
+              </RouteLink>
+            );
+          })}
         </div>
       </nav>
       <main className={panelOpen ? "main-content with-panel" : "main-content"}>
         {!offline.isOnline && (
           <p className="network-banner" role="status">
-            Sin conexión. Las pistas descargadas y verificadas siguen disponibles.
+            <IconWifiOff size={16} />
+            <span>Sin conexión. Las pistas descargadas y verificadas siguen disponibles.</span>
           </p>
         )}
         <MainRoute pathname={pathname} navigate={navigate} />
       </main>
       {panelOpen && <QueuePanel onClose={() => setPanelOpen(false)} />}
-      <BottomPlayer onTogglePanel={() => setPanelOpen((open) => !open)} />
+      <BottomPlayer
+        onTogglePanel={() => setPanelOpen((open) => !open)}
+        onOpenExpanded={() => setExpandedOpen(true)}
+        sleepRemainingSeconds={sleepRemainingSeconds}
+      />
+      <NowPlayingSheet
+        open={expandedOpen}
+        onClose={() => setExpandedOpen(false)}
+        onNavigate={navigate}
+        sleepRemainingSeconds={sleepRemainingSeconds}
+        onSetSleepTimer={handleSetSleepTimer}
+      />
     </div>
   );
 }

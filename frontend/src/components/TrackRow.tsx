@@ -6,8 +6,12 @@ import {
 
 import type { PublicTrack } from "../schemas/track";
 import { ApiRequestError } from "../services/api-client";
+import { getAuthService } from "../services/auth-service";
 import { getFavoriteService } from "../services/favorite-service";
-import { playerStore } from "../stores/playerStore";
+import { useAuthStore } from "../stores/authStore";
+import { playerStore, usePlayerStore } from "../stores/playerStore";
+import { deriveAmbientPalette } from "../utils/artwork-palette";
+import { IconHeart, IconHeartFilled, IconPause, IconPlay } from "./Icons";
 import OfflineDownloadButton from "./OfflineDownloadButton";
 
 function formatDuration(durationMs: number): string {
@@ -16,6 +20,7 @@ function formatDuration(durationMs: number): string {
 }
 
 function FavoriteAction({ track }: { track: PublicTrack }) {
+  const auth = useAuthStore();
   const [isFavorite, setIsFavorite] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,22 +34,30 @@ function FavoriteAction({ track }: { track: PublicTrack }) {
     void request.then(() => {
       setIsFavorite(!isFavorite);
     }).catch((requestError: unknown) => {
-      setError(requestError instanceof ApiRequestError
-        ? requestError.message
-        : "No se pudo actualizar el favorito.");
+      if (requestError instanceof ApiRequestError && requestError.status === 401) {
+        getAuthService().markUnauthenticated();
+      } else {
+        setError(requestError instanceof ApiRequestError
+          ? requestError.message
+          : "No se pudo actualizar el favorito.");
+      }
     }).finally(() => setSaving(false));
   };
+
+  if (auth.status !== "authenticated") {
+    return null;
+  }
 
   return (
     <>
       <button
-        className="icon-button"
+        className={isFavorite ? "icon-button active-control" : "icon-button"}
         aria-label={isFavorite ? `Quitar ${track.title} de favoritos` : `Añadir ${track.title} a favoritos`}
         aria-pressed={isFavorite}
         disabled={saving}
         onClick={save}
       >
-        {isFavorite ? "♥" : "♡"}
+        {isFavorite ? <IconHeartFilled size={18} /> : <IconHeart size={18} />}
       </button>
       {error && <span className="track-action-error" role="alert">{error}</span>}
     </>
@@ -62,20 +75,32 @@ export default function TrackRow({
   showFavorite?: boolean;
   rowProps?: Omit<LiHTMLAttributes<HTMLLIElement>, "children" | "className">;
 }) {
-  const play = (): void => {
+  const player = usePlayerStore();
+  const isCurrent = player.track?.id === track.id;
+  const isPlayingCurrent = isCurrent && player.isPlaying;
+  const palette = deriveAmbientPalette(track.album?.title ?? track.artist.name ?? track.title);
+
+  const playOrToggle = (): void => {
+    if (isCurrent) {
+      playerStore.togglePlayback();
+      return;
+    }
     void playerStore.play(track).catch((error: unknown) => {
       console.error("Track playback failed.", error);
     });
   };
 
   return (
-    <li className="track-row" {...rowProps}>
+    <li className={isCurrent ? "track-row is-current" : "track-row"} {...rowProps}>
       <button
         className="track-play"
-        aria-label={`Reproducir ${track.title}`}
-        onClick={play}
+        aria-label={isPlayingCurrent ? `Pausar ${track.title}` : `Reproducir ${track.title}`}
+        style={{
+          background: `linear-gradient(135deg, ${palette.coverStart}, ${palette.coverEnd})`,
+        }}
+        onClick={playOrToggle}
       >
-        ▶
+        {isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
       </button>
       <div className="track-info">
         <strong>{track.title}</strong>

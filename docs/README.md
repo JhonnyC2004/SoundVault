@@ -16,6 +16,7 @@ Las especificaciones de SoundVault se mantienen separadas por ámbito. Consulta 
 - [Contrato API](./tecnico/03-contrato-api.md)
 - [Seguridad y almacenamiento](./tecnico/04-seguridad-y-almacenamiento.md)
 - [Backlog por fases](./tecnico/05-backlog-fases.md)
+- [Plan de evolución (UI inmersiva y funcionalidades)](./tecnico/06-plan-evolucion.md)
 - [Reglas de arquitectura y desarrollo](./tecnico/reglas-arquitectura.md)
 
 Las instrucciones específicas para asistentes de código están en [`../.github/copilot-instructions.md`](../.github/copilot-instructions.md); no sustituyen estos contratos.

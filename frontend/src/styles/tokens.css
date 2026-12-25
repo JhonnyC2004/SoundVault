@@ -1,0 +1,51 @@
+:root {
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  /* SoundVault Obsidian Glass Design Tokens */
+  --sv-bg: #05070b;
+  --sv-bg-elevated: #0b1019;
+  --sv-surface: rgb(16 22 34 / 72%);
+  --sv-surface-solid: #101622;
+  --sv-surface-raised: rgb(27 36 51 / 84%);
+  --sv-surface-hover: rgb(38 50 70 / 88%);
+  --sv-border: rgb(255 255 255 / 9%);
+  --sv-border-strong: rgb(255 255 255 / 16%);
+
+  --sv-text: #f4f7fb;
+  --sv-text-muted: #9aa6b8;
+  --sv-text-subtle: #6f7d91;
+
+  --sv-accent: #1db954;
+  --sv-accent-bright: #34e874;
+  --sv-accent-glow: rgb(29 185 84 / 28%);
+  --sv-accent-soft: rgb(29 185 84 / 14%);
+  --sv-danger: #ff6b75;
+  --sv-focus: #7ccbff;
+
+  --sv-glass-blur: blur(24px) saturate(160%);
+  --sv-radius-sm: 10px;
+  --sv-radius-md: 14px;
+  --sv-radius-lg: 22px;
+  --sv-shadow-float: 0 18px 48px rgb(0 0 0 / 50%);
+  --sv-shadow-bar: 0 -10px 40px rgb(0 0 0 / 45%);
+  --sv-transition: 200ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Layout metrics */
+  --sv-sidebar-width: 244px;
+  --sv-panel-width: 340px;
+  --sv-player-height: 92px;
+  --sv-mobile-nav-height: 66px;
+
+  /* Backwards-compatible aliases */
+  --color-bg: var(--sv-bg);
+  --color-surface: var(--sv-surface-solid);
+  --color-surface-raised: var(--sv-surface-raised);
+  --color-text: var(--sv-text);
+  --color-text-muted: var(--sv-text-muted);
+  --color-accent: var(--sv-accent);
+  --color-danger: var(--sv-danger);
+  --color-focus: var(--sv-focus);
+}
