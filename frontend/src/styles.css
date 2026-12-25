@@ -1996,116 +1996,160 @@ input[type="range"] {
   font-size: 13px;
 }
 
-/* ---------- Official YouTube / Spotify Embed Player ---------- */
+/* ---------- Audius Native Search, Player & Download ---------- */
 
-.quick-embed-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  max-width: 720px;
-  margin: 20px 0 6px;
+.search-source-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 8px;
+  padding: 4px;
+  border: 1px solid var(--sv-border);
+  border-radius: 999px;
+  background: var(--sv-surface);
 }
 
-.quick-embed-form input {
-  min-height: 44px;
-  padding: 0 14px;
+.source-tab {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sv-text-muted);
+  font-size: 13.5px;
+  font-weight: 640;
+  cursor: pointer;
+  transition: background-color var(--sv-transition), color var(--sv-transition);
+}
+
+.source-tab:hover {
+  color: var(--sv-text);
+}
+
+.source-tab.active {
+  background: var(--sv-accent);
+  color: #041108;
+  box-shadow: 0 6px 16px var(--sv-accent-glow);
+}
+
+.downloadable-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
   border: 1px solid var(--sv-border-strong);
   border-radius: var(--sv-radius-sm);
   background: var(--sv-surface);
   color: var(--sv-text);
   font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.quick-embed-form button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.downloadable-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--sv-accent);
 }
 
-.embed-player {
+.audius-now-playing {
   display: grid;
-  gap: 12px;
-  max-width: 760px;
-  margin: 20px 0 10px;
-  padding: 18px;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  margin: 18px 0 6px;
+  padding: 16px;
   border: 1px solid var(--sv-border-strong);
   border-radius: var(--sv-radius-lg);
-  background: var(--sv-surface);
-  backdrop-filter: var(--sv-glass-blur);
   box-shadow: var(--sv-shadow-float);
 }
 
-.embed-player-header {
+.audius-np-cover {
+  display: grid;
+  width: 92px;
+  height: 92px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--sv-radius-md);
+  background: rgb(0 0 0 / 30%);
+  color: rgb(255 255 255 / 60%);
+}
+
+.audius-np-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.audius-np-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.audius-np-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
 }
 
-.embed-player-meta {
+.audius-np-meta {
   display: grid;
   min-width: 0;
   gap: 2px;
 }
 
-.embed-player-meta strong {
+.audius-np-meta strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15.5px;
+  font-size: 16px;
 }
 
-.embed-player-meta span:last-child {
-  color: var(--sv-text-muted);
+.audius-np-meta > span:last-child {
+  color: rgb(255 255 255 / 76%);
   font-size: 13px;
 }
 
-.embed-player-actions {
+.audius-np-actions {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
 }
 
-.embed-frame-wrap {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: var(--sv-radius-md);
-  background: #000;
-}
-
-.embed-frame-wrap.is-spotify {
-  aspect-ratio: auto;
-  height: 152px;
-  background: transparent;
-}
-
-.embed-frame-wrap iframe {
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-
-.embed-disclaimer {
-  margin: 0;
-  color: var(--sv-text-muted);
-  font-size: 12px;
-}
-
-.external-result-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.external-play-embed-btn {
+.audius-play-chip,
+.audius-dl-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.audius-results-block {
+  margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+  .audius-now-playing {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .audius-np-cover {
+    width: 64px;
+    height: 64px;
+  }
+
+  .audius-np-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .local-hero-player {

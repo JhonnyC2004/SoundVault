@@ -1,14 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { z } from "zod";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import ExternalEmbedPlayer from "./ExternalEmbedPlayer";
-import { IconPlay } from "./Icons";
-import RouteLink from "./RouteLink";
-import TrackRow from "./TrackRow";
-import {
-  parseExternalEmbedUrl,
-  type ParsedExternalEmbed,
-} from "../utils/embed-urls";
+import { getAudiusPlayer } from "../audio/audius-player";
+import type { AudiusTrackItem } from "../schemas/audius";
 import {
   SearchTypeSchema,
   searchTrackToPublicTrack,
@@ -16,102 +9,34 @@ import {
   type SearchPage,
   type SearchType,
 } from "../schemas/search";
-import {
-  ExternalSearchSourceSchema,
-  type ExternalSearchItem,
-  type ExternalSearchPage,
-  type ExternalSearchProvider,
-  type ExternalSearchStatus,
-} from "../schemas/external-search";
 import { ApiRequestError } from "../services/api-client";
+import { getAudiusService } from "../services/audius-service";
 import { DebouncedSearch } from "../services/debounced-search";
-import { getExternalSearchService } from "../services/external-search-service";
+import { searchOfflineTracks } from "../services/offline-search";
 import { getSearchService } from "../services/search-service";
 import { getOfflineStore } from "../stores/offlineStore";
-import { searchOfflineTracks } from "../services/offline-search";
+import { deriveAmbientPalette } from "../utils/artwork-palette";
 import {
   addSearchHistory,
   clearSearchHistory,
   loadSearchHistory,
   removeSearchHistoryItem,
 } from "../utils/search-history";
+import {
+  IconDisc,
+  IconDownload,
+  IconPause,
+  IconPlay,
+  IconX,
+} from "./Icons";
+import RouteLink from "./RouteLink";
+import TrackRow from "./TrackRow";
 
-const SearchSourceSchema = z.union([
-  z.literal("catalog"),
-  ExternalSearchSourceSchema,
-]);
+type SearchSource = "audius" | "catalog";
 
-type SearchSource = z.infer<typeof SearchSourceSchema>;
-
-function decodeHtmlEntities(value: string): string {
-  if (typeof document === "undefined") {
-    return value;
-  }
-  const textarea = document.createElement("textarea");
-  textarea.innerHTML = value;
-  return textarea.value;
-}
-
-function providerName(source: ExternalSearchProvider): string {
-  return source === "youtube" ? "YouTube" : "Spotify";
-}
-
-function providerStatusLabel(status: ExternalSearchStatus): string {
-  switch (status) {
-    case "ready":
-      return "Consultado";
-    case "not_configured":
-      return "No configurado en el servidor";
-    default:
-      return "No disponible";
-  }
-}
-
-function ExternalSearchResult({
-  item,
-  onPlayEmbed,
-}: {
-  item: ExternalSearchItem;
-  onPlayEmbed: (embed: ParsedExternalEmbed) => void;
-}) {
-  const sourceName = providerName(item.source);
-  const title = decodeHtmlEntities(item.title);
-  const creator = decodeHtmlEntities(item.creator);
-  const parsedEmbed = parseExternalEmbedUrl(item.url);
-  return (
-    <li className="search-result external-search-result">
-      <div className="external-result-copy">
-        <strong>{title}</strong>
-        <span>{creator} · {sourceName}</span>
-      </div>
-      <div className="external-result-actions">
-        {parsedEmbed && (
-          <button
-            type="button"
-            className="button button-primary external-play-embed-btn"
-            aria-label={`Reproducir ${title} en reproductor oficial de ${sourceName}`}
-            onClick={() => onPlayEmbed({
-              ...parsedEmbed,
-              title,
-              creator,
-            })}
-          >
-            <IconPlay size={15} />
-            <span>Reproducir aquí</span>
-          </button>
-        )}
-        <a
-          className="button button-secondary external-result-link"
-          href={item.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Abrir ${title} en ${sourceName}`}
-        >
-          Abrir en {sourceName}
-        </a>
-      </div>
-    </li>
-  );
+function formatDuration(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
 }
 
 function SearchResult({
@@ -146,38 +71,128 @@ function SearchResult({
   );
 }
 
+function AudiusPlayerBanner() {
+  const player = getAudiusPlayer();
+  const state = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
+  if (!state.track) {
+    return null;
+  }
+  const palette = deriveAmbientPalette(state.track.artist || state.track.title);
+  const progressPct = state.duration > 0 ? Math.min(100, (state.currentTime / state.duration) * 100) : 0;
+
+  return (
+    <section
+      className="audius-now-playing"
+      aria-label="Reproductor Audius"
+      style={{
+        background: `linear-gradient(135deg, ${palette.coverStart}, ${palette.primary}, #070a10)`,
+      }}
+    >
+      <div className="audius-np-cover">
+        {state.track.artworkUrl ? (
+          <img src={state.track.artworkUrl} alt={`Portada de ${state.track.title}`} />
+        ) : (
+          <IconDisc size={34} />
+        )}
+      </div>
+      <div className="audius-np-body">
+        <div className="audius-np-head">
+          <div className="audius-np-meta">
+            <span className="eyebrow">Audius · Audio nativo + EQ</span>
+            <strong>{state.track.title}</strong>
+            <span>{state.track.artist}</span>
+          </div>
+          <div className="audius-np-actions">
+            <button
+              type="button"
+              className="play-button"
+              aria-label={state.isPlaying ? "Pausar" : "Reproducir"}
+              onClick={() => player.playTrack(state.track!)}
+            >
+              {state.isPlaying ? <IconPause size={18} /> : <IconPlay size={18} />}
+            </button>
+            {state.track.isDownloadable && (
+              <a
+                className="button button-secondary audius-dl-btn"
+                href={getAudiusService().downloadUrl(state.track.id)}
+                download
+                aria-label={`Descargar ${state.track.title}`}
+              >
+                <IconDownload size={16} />
+                <span>MP3</span>
+              </a>
+            )}
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Cerrar reproductor Audius"
+              onClick={() => player.stop()}
+            >
+              <IconX size={18} />
+            </button>
+          </div>
+        </div>
+        <div className="progress-controls">
+          <span>{formatDuration(state.currentTime)}</span>
+          <input
+            type="range"
+            aria-label="Progreso de reproducción Audius"
+            min={0}
+            max={Math.max(state.duration, 0.1)}
+            step={0.1}
+            value={Math.min(state.currentTime, state.duration)}
+            style={{
+              background: `linear-gradient(to right, var(--sv-accent) ${progressPct}%, rgb(255 255 255 / 20%) ${progressPct}%)`,
+            }}
+            onChange={(event) => player.seek(Number(event.currentTarget.value))}
+          />
+          <span>{formatDuration(state.duration)}</span>
+        </div>
+        {state.error && <p className="notice-error" role="alert">{state.error}</p>}
+      </div>
+    </section>
+  );
+}
+
 export default function SearchView({
   navigate,
 }: {
   navigate: (path: string) => void;
 }) {
+  const [source, setSource] = useState<SearchSource>("audius");
   const [queryInput, setQueryInput] = useState("");
   const [type, setType] = useState<SearchType>("all");
-  const [source, setSource] = useState<SearchSource>("catalog");
-  const [items, setItems] = useState<SearchPage["items"]>([]);
-  const [externalPage, setExternalPage] = useState<ExternalSearchPage | null>(null);
+  const [onlyDownloadable, setOnlyDownloadable] = useState(false);
+
+  const [catalogItems, setCatalogItems] = useState<SearchPage["items"]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [externalLoading, setExternalLoading] = useState(false);
-  const [externalRetry, setExternalRetry] = useState(0);
+  const [catalogLoading, setCatalogLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [externalError, setExternalError] = useState<string | null>(null);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [usingOfflineResults, setUsingOfflineResults] = useState(false);
+
+  const [audiusItems, setAudiusItems] = useState<AudiusTrackItem[]>([]);
+  const [audiusLoading, setAudiusLoading] = useState(false);
+  const [audiusError, setAudiusError] = useState<string | null>(null);
+
   const [recentQueries, setRecentQueries] = useState<string[]>(() => loadSearchHistory());
-  const [activeEmbed, setActiveEmbed] = useState<ParsedExternalEmbed | null>(null);
-  const [embedUrlInput, setEmbedUrlInput] = useState("");
-  const [embedUrlError, setEmbedUrlError] = useState<string | null>(null);
+
+  const audiusPlayer = getAudiusPlayer();
+  const audiusState = useSyncExternalStore(
+    audiusPlayer.subscribe,
+    audiusPlayer.getSnapshot,
+    audiusPlayer.getSnapshot,
+  );
+
   const debouncer = useRef<DebouncedSearch | null>(null);
   const pageController = useRef<AbortController | null>(null);
-  const externalController = useRef<AbortController | null>(null);
-  const externalRequestId = useRef(0);
   const pageRequestId = useRef(0);
   const queryRef = useRef(queryInput);
   const typeRef = useRef(type);
   queryRef.current = queryInput;
   typeRef.current = type;
 
+  // Setup catalog debounced search.
   useEffect(() => {
     const controller = new DebouncedSearch(
       (query, selectedType, signal) => getSearchService().search(
@@ -187,7 +202,7 @@ export default function SearchView({
         signal,
       ),
       (page) => {
-        setItems(page.items);
+        setCatalogItems(page.items);
         setNextCursor(page.nextCursor);
         setUsingOfflineResults(false);
         const committed = queryRef.current.trim();
@@ -203,17 +218,17 @@ export default function SearchView({
             queryRef.current,
             typeRef.current,
           );
-          setItems(localPage.items);
+          setCatalogItems(localPage.items);
           setNextCursor(null);
-          setError(null);
+          setCatalogError(null);
           setUsingOfflineResults(true);
           return;
         }
-        setError(requestError instanceof ApiRequestError
+        setCatalogError(requestError instanceof ApiRequestError
           ? requestError.message
           : "No se pudo realizar la búsqueda.");
       },
-      setLoading,
+      setCatalogLoading,
     );
     debouncer.current = controller;
     return () => {
@@ -224,81 +239,76 @@ export default function SearchView({
     };
   }, []);
 
+  // Catalog search effect.
   useEffect(() => {
     const query = queryInput.trim();
-    setItems([]);
+    if (source !== "catalog") {
+      debouncer.current?.cancel();
+      return;
+    }
+    setCatalogItems([]);
     setNextCursor(null);
-    setError(null);
+    setCatalogError(null);
     setUsingOfflineResults(false);
     pageController.current?.abort();
     pageController.current = null;
     pageRequestId.current += 1;
     setLoadingMore(false);
-    if (source !== "catalog") {
-      debouncer.current?.cancel();
-      return;
-    }
     if (query.length < 2) {
       debouncer.current?.cancel();
       return;
     }
     debouncer.current?.search(query, type);
-    return () => {
-      pageController.current?.abort();
-      pageController.current = null;
-    };
   }, [queryInput, source, type]);
 
+  // Audius live search & trending effect.
   useEffect(() => {
-    const query = queryInput.trim();
-    const requestId = ++externalRequestId.current;
-    externalController.current?.abort();
-    externalController.current = null;
-    setExternalPage(null);
-    setExternalError(null);
-    setExternalLoading(false);
-
-    if (source === "catalog" || query.length < 2) {
-      return;
+    if (source !== "audius") {
+      return undefined;
     }
-    if (!getOfflineStore().getSnapshot().isOnline) {
-      setExternalError("La búsqueda externa requiere conexión a internet.");
-      return;
-    }
-
     const controller = new AbortController();
-    externalController.current = controller;
-    setExternalLoading(true);
+    const query = queryInput.trim();
+    setAudiusLoading(true);
+    setAudiusError(null);
+
+    const delay = query.length >= 2 ? 320 : 0;
     const timer = setTimeout(() => {
-      void getExternalSearchService().search(query, source, controller.signal)
-        .then((page) => {
-          if (requestId === externalRequestId.current && !controller.signal.aborted) {
-            setExternalPage(page);
-          }
-        })
-        .catch((requestError: unknown) => {
-          if (requestId === externalRequestId.current && !controller.signal.aborted) {
-            setExternalError(requestError instanceof ApiRequestError
+      const request = query.length >= 2
+        ? getAudiusService().search(query, onlyDownloadable, controller.signal)
+        : getAudiusService().trending(controller.signal);
+
+      void request.then((items) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        const finalItems = onlyDownloadable
+          ? items.filter((item) => item.isDownloadable)
+          : items;
+        setAudiusItems(finalItems);
+        if (query.length >= 2) {
+          setRecentQueries(addSearchHistory(query));
+        }
+      }).catch((requestError: unknown) => {
+        if (!controller.signal.aborted) {
+          setAudiusItems([]);
+          setAudiusError(
+            requestError instanceof ApiRequestError
               ? requestError.message
-              : "No se pudieron consultar las fuentes externas.");
-          }
-        })
-        .finally(() => {
-          if (requestId === externalRequestId.current) {
-            setExternalLoading(false);
-            externalController.current = null;
-          }
-        });
-    }, 300);
+              : "No se pudo conectar con Audius. Verifica tu conexión.",
+          );
+        }
+      }).finally(() => {
+        if (!controller.signal.aborted) {
+          setAudiusLoading(false);
+        }
+      });
+    }, delay);
 
     return () => {
       clearTimeout(timer);
       controller.abort();
-      if (externalController.current === controller) {
-        externalController.current = null;
-      }
     };
-  }, [externalRetry, queryInput, source]);
+  }, [source, queryInput, onlyDownloadable]);
 
   const loadMore = (): void => {
     const query = queryInput.trim();
@@ -310,16 +320,16 @@ export default function SearchView({
     pageController.current = controller;
     const requestId = ++pageRequestId.current;
     setLoadingMore(true);
-    setError(null);
+    setCatalogError(null);
     void getSearchService().search(query, type, nextCursor, controller.signal)
       .then((page) => {
         if (requestId === pageRequestId.current && !controller.signal.aborted) {
-          setItems((current) => [...current, ...page.items]);
+          setCatalogItems((current) => [...current, ...page.items]);
           setNextCursor(page.nextCursor);
         }
       }).catch((requestError: unknown) => {
         if (requestId === pageRequestId.current && !controller.signal.aborted) {
-          setError(requestError instanceof ApiRequestError
+          setCatalogError(requestError instanceof ApiRequestError
             ? requestError.message
             : "No se pudieron cargar más resultados.");
         }
@@ -332,82 +342,57 @@ export default function SearchView({
   };
 
   const query = queryInput.trim();
-  const externalItems = externalPage?.items ?? [];
-  const hasAvailableExternalProvider = externalPage?.providers.some(
-    (provider) => provider.status === "ready",
-  ) ?? false;
-  const hasUnavailableExternalProvider = externalPage?.providers.some(
-    (provider) => provider.status === "unavailable",
-  ) ?? false;
 
   return (
     <section aria-labelledby="search-heading">
-      <p className="eyebrow">Encuentra tu próxima pista</p>
+      <p className="eyebrow">Música gratis sin embeds · Streaming nativo</p>
       <h1 id="search-heading">Buscar</h1>
-      <ExternalEmbedPlayer embed={activeEmbed} onClose={() => setActiveEmbed(null)} />
-      <form
-        className="quick-embed-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const parsed = parseExternalEmbedUrl(embedUrlInput);
-          if (!parsed) {
-            setEmbedUrlError("Pega un enlace válido de YouTube, YouTube Music o Spotify (track/álbum/playlist).");
-            return;
-          }
-          setEmbedUrlError(null);
-          setActiveEmbed(parsed);
-        }}
-      >
-        <input
-          type="url"
-          aria-label="Pegar enlace de YouTube o Spotify"
-          placeholder="Pega un enlace de YouTube o Spotify para escuchar aquí (sin API key)"
-          value={embedUrlInput}
-          onChange={(event) => {
-            setEmbedUrlInput(event.currentTarget.value);
-            if (embedUrlError) {
-              setEmbedUrlError(null);
-            }
-          }}
-        />
-        <button type="submit" className="button button-secondary">
-          <IconPlay size={15} />
-          <span>Escuchar</span>
+
+      <div className="search-source-tabs" role="tablist" aria-label="Fuente de búsqueda">
+        <button
+          role="tab"
+          aria-selected={source === "audius"}
+          className={source === "audius" ? "source-tab active" : "source-tab"}
+          onClick={() => setSource("audius")}
+        >
+          Audius · Gratis y descarga
         </button>
-      </form>
-      {embedUrlError && <p className="notice notice-error" role="alert">{embedUrlError}</p>}
+        <button
+          role="tab"
+          aria-selected={source === "catalog"}
+          className={source === "catalog" ? "source-tab active" : "source-tab"}
+          onClick={() => setSource("catalog")}
+        >
+          Catálogo SoundVault
+        </button>
+      </div>
+
+      <AudiusPlayerBanner />
+
       <div className="search-controls">
         <label className="search-field">
           <span className="visually-hidden">
-            {source === "catalog" ? "Buscar en el catálogo" : "Buscar en fuentes externas"}
+            {source === "audius" ? "Buscar canciones en Audius" : "Buscar en el catálogo"}
           </span>
           <input
             type="search"
             value={queryInput}
-            placeholder={source === "catalog"
-              ? "Pistas, artistas, álbumes o playlists"
-              : "Canción o artista"}
+            placeholder={source === "audius"
+              ? "Escribe una canción, artista o género (ej. lofi, electronic, house)"
+              : "Pistas, artistas, álbumes o playlists"}
             onChange={(event) => setQueryInput(event.currentTarget.value)}
           />
         </label>
-        <label className="filter-field">
-          <span>Buscar en</span>
-          <select
-            value={source}
-            onChange={(event) => {
-              const selected = event.currentTarget.value;
-              setSource(selected === "catalog"
-                ? "catalog"
-                : SearchSourceSchema.parse(selected));
-            }}
-          >
-            <option value="catalog">Catálogo SoundVault</option>
-            <option value="all">YouTube y Spotify</option>
-            <option value="youtube">YouTube</option>
-            <option value="spotify">Spotify</option>
-          </select>
-        </label>
-        {source === "catalog" && (
+        {source === "audius" ? (
+          <label className="downloadable-toggle">
+            <input
+              type="checkbox"
+              checked={onlyDownloadable}
+              onChange={(event) => setOnlyDownloadable(event.currentTarget.checked)}
+            />
+            <span>Solo descargables</span>
+          </label>
+        ) : (
           <label className="filter-field">
             <span>Tipo</span>
             <select
@@ -423,123 +408,163 @@ export default function SearchView({
           </label>
         )}
       </div>
-      {query.length < 2 && (
-        <>
-          <p className="section-description">Escribe al menos dos caracteres para buscar.</p>
-          {recentQueries.length > 0 && (
-            <div className="recent-searches" aria-label="Búsquedas recientes">
-              <div className="recent-searches-header">
-                <span>Búsquedas recientes</span>
+
+      {query.length < 2 && recentQueries.length > 0 && (
+        <div className="recent-searches" aria-label="Búsquedas recientes">
+          <div className="recent-searches-header">
+            <span>Búsquedas recientes</span>
+            <button
+              type="button"
+              className="lyrics-chip-btn"
+              onClick={() => {
+                clearSearchHistory();
+                setRecentQueries([]);
+              }}
+            >
+              Limpiar
+            </button>
+          </div>
+          <div className="recent-search-chips">
+            {recentQueries.map((term) => (
+              <div className="recent-chip" key={term}>
                 <button
                   type="button"
-                  className="lyrics-chip-btn"
-                  onClick={() => {
-                    clearSearchHistory();
-                    setRecentQueries([]);
-                  }}
+                  className="recent-chip-query"
+                  onClick={() => setQueryInput(term)}
                 >
-                  Limpiar
+                  {term}
+                </button>
+                <button
+                  type="button"
+                  className="recent-chip-remove"
+                  aria-label={`Quitar ${term} del historial`}
+                  onClick={() => setRecentQueries(removeSearchHistoryItem(term))}
+                >
+                  ×
                 </button>
               </div>
-              <div className="recent-search-chips">
-                {recentQueries.map((term) => (
-                  <div className="recent-chip" key={term}>
-                    <button
-                      type="button"
-                      className="recent-chip-query"
-                      onClick={() => setQueryInput(term)}
-                    >
-                      {term}
-                    </button>
-                    <button
-                      type="button"
-                      className="recent-chip-remove"
-                      aria-label={`Quitar ${term} del historial`}
-                      onClick={() => setRecentQueries(removeSearchHistoryItem(term))}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {source === "audius" && (
+        <div className="audius-results-block">
+          <div className="collection-heading">
+            <h2>{query.length >= 2 ? `Resultados para "${query}"` : "Tendencias en Audius"}</h2>
+            {onlyDownloadable && <span className="playlist-badge import-badge-ok">MP3 permitidos</span>}
+          </div>
+          {audiusLoading && (
+            <div className="skeleton-list" role="status" aria-label="Buscando en Audius">
+              <div className="skeleton-row" />
+              <div className="skeleton-row" />
+              <div className="skeleton-row" />
             </div>
           )}
+          {audiusError && <p className="notice notice-error" role="alert">{audiusError}</p>}
+          {!audiusLoading && !audiusError && audiusItems.length === 0 && (
+            <p className="empty-state">
+              {onlyDownloadable
+                ? "No hay pistas con descarga directa habilitada para esa búsqueda. Prueba desactivar 'Solo descargables'."
+                : "No se encontraron canciones en Audius para esa búsqueda."}
+            </p>
+          )}
+          {!audiusLoading && audiusItems.length > 0 && (
+            <ul className="track-list" aria-label="Resultados de Audius">
+              {audiusItems.map((track) => {
+                const isCurrent = audiusState.track?.id === track.id;
+                const isPlayingCurrent = isCurrent && audiusState.isPlaying;
+                const palette = deriveAmbientPalette(track.artist || track.title);
+                return (
+                  <li
+                    key={track.id}
+                    className={isCurrent ? "track-row is-current audius-track-row" : "track-row audius-track-row"}
+                  >
+                    <button
+                      type="button"
+                      className="track-play local-track-thumb"
+                      aria-label={isPlayingCurrent ? `Pausar ${track.title}` : `Reproducir ${track.title}`}
+                      style={{
+                        background: `linear-gradient(135deg, ${palette.coverStart}, ${palette.coverEnd})`,
+                      }}
+                      onClick={() => audiusPlayer.playTrack(track)}
+                    >
+                      {track.artworkUrl ? (
+                        <img src={track.artworkUrl} alt="" loading="lazy" />
+                      ) : isPlayingCurrent ? (
+                        <IconPause size={16} />
+                      ) : (
+                        <IconPlay size={16} />
+                      )}
+                    </button>
+                    <div className="track-info">
+                      <strong>{track.title}</strong>
+                      <span>
+                        {track.artist}
+                        {track.genre ? ` · ${track.genre}` : ""}
+                        {track.isDownloadable ? " · Descargable" : ""}
+                      </span>
+                    </div>
+                    <span className="track-duration">{formatDuration(track.durationSeconds)}</span>
+                    <div className="track-actions">
+                      <button
+                        type="button"
+                        className="button button-secondary audius-play-chip"
+                        onClick={() => audiusPlayer.playTrack(track)}
+                      >
+                        {isPlayingCurrent ? <IconPause size={14} /> : <IconPlay size={14} />}
+                        <span>{isPlayingCurrent ? "Pausa" : "Escuchar"}</span>
+                      </button>
+                      {track.isDownloadable && (
+                        <a
+                          className="button button-primary audius-dl-btn"
+                          href={getAudiusService().downloadUrl(track.id)}
+                          download
+                          aria-label={`Descargar MP3 de ${track.title}`}
+                        >
+                          <IconDownload size={15} />
+                          <span>Descargar</span>
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {source === "catalog" && (
+        <>
+          {query.length < 2 && (
+            <p className="section-description">Escribe al menos dos caracteres para buscar en tu catálogo.</p>
+          )}
+          {catalogLoading && <p role="status">Buscando…</p>}
+          {catalogError && <p className="notice notice-error" role="alert">{catalogError}</p>}
+          {usingOfflineResults && (
+            <p className="notice" role="status">Sin conexión: resultados limitados a pistas descargadas.</p>
+          )}
+          {!catalogLoading && query.length >= 2 && catalogItems.length === 0 && !catalogError && (
+            <p className="empty-state">No se encontraron resultados.</p>
+          )}
+          {catalogItems.length > 0 && (
+            <ul className="search-results" aria-label="Resultados de búsqueda">
+              {catalogItems.map((item) => (
+                <SearchResult key={`${item.type}-${item.id}`} item={item} navigate={navigate} />
+              ))}
+            </ul>
+          )}
+          {nextCursor && (
+            <button
+              className="button button-secondary load-more"
+              disabled={loadingMore}
+              onClick={loadMore}
+            >
+              {loadingMore ? "Cargando…" : "Cargar más"}
+            </button>
+          )}
         </>
-      )}
-      {loading && <p role="status">Buscando…</p>}
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {source !== "catalog" && (
-        <p className="external-search-note">
-          Puedes reproducir resultados oficiales de YouTube o Spotify aquí mismo en streaming.
-          Las descargas offline y el ecualizador son exclusivos de pistas autorizadas del catálogo o archivos locales.
-        </p>
-      )}
-      {externalLoading && <p role="status">Consultando fuentes externas…</p>}
-      {externalError && <p className="notice notice-error" role="alert">{externalError}</p>}
-      {source !== "catalog"
-        && !externalLoading
-        && (externalError !== null || hasUnavailableExternalProvider) && (
-          <button
-            className="button button-secondary external-retry"
-            onClick={() => setExternalRetry((current) => current + 1)}
-          >
-            Reintentar búsqueda externa
-          </button>
-        )}
-      {externalPage && (
-        <ul
-          className="external-provider-status"
-          aria-label="Estado de las fuentes externas"
-          role="status"
-          aria-live="polite"
-        >
-          {externalPage.providers.map((provider) => (
-            <li key={provider.source}>
-              <span>{providerName(provider.source)}:</span>{" "}
-              {providerStatusLabel(provider.status)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {usingOfflineResults && (
-        <p className="notice" role="status">Sin conexión: resultados limitados a pistas descargadas.</p>
-      )}
-      {source === "catalog" && !loading && query.length >= 2 && items.length === 0 && !error && (
-        <p className="empty-state">No se encontraron resultados.</p>
-      )}
-      {source === "catalog" && items.length > 0 && (
-        <ul className="search-results" aria-label="Resultados de búsqueda">
-          {items.map((item) => (
-            <SearchResult key={`${item.type}-${item.id}`} item={item} navigate={navigate} />
-          ))}
-        </ul>
-      )}
-      {source === "catalog" && nextCursor && (
-        <button
-          className="button button-secondary load-more"
-          disabled={loadingMore}
-          onClick={loadMore}
-        >
-          {loadingMore ? "Cargando…" : "Cargar más"}
-        </button>
-      )}
-      {source !== "catalog"
-        && externalPage
-        && !externalLoading
-        && externalItems.length === 0
-        && hasAvailableExternalProvider && (
-          <p className="empty-state">No hubo resultados en las fuentes disponibles.</p>
-        )}
-      {source !== "catalog" && externalItems.length > 0 && (
-        <ul className="search-results" aria-label="Resultados de fuentes externas">
-          {externalItems.map((item) => (
-            <ExternalSearchResult
-              key={`${item.source}-${item.id}`}
-              item={item}
-              onPlayEmbed={setActiveEmbed}
-            />
-          ))}
-        </ul>
       )}
     </section>
   );
