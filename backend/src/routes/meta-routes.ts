@@ -17,6 +17,7 @@ export function createMetaRoutes(configuration: BackendEnvironment): Router {
       version: APP_VERSION,
       storageProvider: configuration.AUDIO_STORAGE_PROVIDER,
       features: {
+        audius: true,
         lyrics: true,
         discover: true,
         radio: true,

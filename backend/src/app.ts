@@ -22,6 +22,7 @@ import { TrackRepository } from "./repositories/track-repository.js";
 import { AuthService } from "./services/auth-service.js";
 import { AudioStreamService } from "./services/audio-stream-service.js";
 import { AudioUploadService } from "./services/audio-upload-service.js";
+import { AudiusService } from "./services/audius-service.js";
 import { CatalogService } from "./services/catalog-service.js";
 import { ExternalSearchService } from "./services/external-search-service.js";
 import { HistoryService } from "./services/history-service.js";
@@ -33,6 +34,7 @@ import { SessionTokenService } from "./services/session-token-service.js";
 import { TrackService } from "./services/track-service.js";
 import { createAudioStorage } from "./storage/storage-factory.js";
 import { createCatalogRoutes } from "./routes/catalog-routes.js";
+import { createAudiusRoutes } from "./routes/audius-routes.js";
 import { createExternalSearchRoutes } from "./routes/external-search-routes.js";
 import { createAuthRoutes } from "./routes/auth-routes.js";
 import { createTrackRoutes } from "./routes/track-routes.js";
@@ -74,6 +76,7 @@ export function createApp(configuration: BackendEnvironment = env): Express {
     trackRepository,
   );
   const lyricsService = new LyricsService(new LyricsRepository());
+  const audiusService = new AudiusService();
   const recommendationsService = new RecommendationsService(new RecommendationsRepository());
   const streamService = new AudioStreamService(trackRepository, audioStorage);
   const uploadService = new AudioUploadService(trackRepository, audioStorage, configuration);
@@ -104,6 +107,7 @@ export function createApp(configuration: BackendEnvironment = env): Express {
   );
   apiRouter.use("/discover", createRecommendationsRoutes(recommendationsService, authService));
   apiRouter.use(createCatalogRoutes(catalogService, authService));
+  apiRouter.use("/audius", createAudiusRoutes(audiusService));
   apiRouter.use(
     "/search",
     createExternalSearchRoutes(externalSearchService, configuration),
