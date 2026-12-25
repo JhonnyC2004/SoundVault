@@ -3,6 +3,10 @@ export interface LocalAudioTrack {
   fileName: string;
   title: string;
   artist: string;
+  album?: string;
+  coverUrl?: string;
+  lyricsContent?: string;
+  lyricsFormat?: "LRC" | "PLAIN";
   sizeBytes: number;
   mimeType: string;
   url: string;

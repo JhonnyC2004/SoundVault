@@ -2108,6 +2108,93 @@ input[type="range"] {
   gap: 6px;
 }
 
+.local-hero-player {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 20px;
+  margin-bottom: 20px;
+  border: 1px solid var(--sv-border-strong);
+  border-radius: var(--sv-radius-lg);
+  box-shadow: var(--sv-shadow-float);
+}
+
+.local-hero-cover {
+  display: grid;
+  width: 128px;
+  height: 128px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--sv-radius-md);
+  background: rgb(0 0 0 / 28%);
+  color: rgb(255 255 255 / 62%);
+}
+
+.local-hero-cover img,
+.local-track-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.local-track-thumb {
+  overflow: hidden;
+  padding: 0;
+}
+
+.local-hero-meta {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.local-hero-meta strong {
+  font-size: 20px;
+  font-weight: 760;
+}
+
+.local-hero-meta > span {
+  color: rgb(255 255 255 / 76%);
+  font-size: 13.5px;
+}
+
+.local-transport-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.local-lyrics-card {
+  display: grid;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 18px 22px;
+  margin-bottom: 22px;
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius-md);
+  background: var(--sv-surface);
+  backdrop-filter: blur(16px);
+}
+
+.local-lyric-line {
+  font-size: 18px;
+}
+
+@media (max-width: 640px) {
+  .local-hero-player {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .local-transport-row {
+    justify-content: center;
+  }
+}
+
 /* ---------- Existing Views (Search, Playlists, Downloads, Offline) ---------- */
 
 .search-field {
