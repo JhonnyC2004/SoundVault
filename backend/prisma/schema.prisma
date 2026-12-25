@@ -22,6 +22,19 @@ enum TrackVisibility {
   PUBLIC
 }
 
+enum LyricsFormat {
+  PLAIN
+  LRC
+  TTML
+}
+
+enum LyricsSource {
+  MANUAL
+  UPLOAD
+  LRCLIB
+  COMMUNITY
+}
+
 model User {
   id                     String           @id @default(uuid()) @db.Uuid
   email                  String           @unique
@@ -83,6 +96,7 @@ model Track {
   playlistTracks    PlaylistTrack[]
   favorites          UserFavorite[]
   playHistory        PlayHistory[]
+  lyrics             TrackLyrics?
 
   @@index([artistId, title])
   @@index([albumId])
@@ -154,4 +168,19 @@ model PlayHistory {
 
   @@index([userId, playedAt])
   @@index([trackId])
+}
+
+model TrackLyrics {
+  id           String       @id @default(uuid()) @db.Uuid
+  trackId      String       @unique @db.Uuid
+  format       LyricsFormat @default(PLAIN)
+  content      String
+  language     String       @default("es")
+  source       LyricsSource @default(MANUAL)
+  syncOffsetMs Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  track        Track        @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@index([source])
 }

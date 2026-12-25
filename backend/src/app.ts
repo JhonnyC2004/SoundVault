@@ -16,6 +16,7 @@ import { CatalogRepository } from "./repositories/catalog-repository.js";
 import { HistoryRepository } from "./repositories/history-repository.js";
 import { PlaylistRepository } from "./repositories/playlist-repository.js";
 import { FavoriteRepository } from "./repositories/favorite-repository.js";
+import { LyricsRepository } from "./repositories/lyrics-repository.js";
 import { TrackRepository } from "./repositories/track-repository.js";
 import { AuthService } from "./services/auth-service.js";
 import { AudioStreamService } from "./services/audio-stream-service.js";
@@ -25,6 +26,7 @@ import { ExternalSearchService } from "./services/external-search-service.js";
 import { HistoryService } from "./services/history-service.js";
 import { PlaylistService } from "./services/playlist-service.js";
 import { FavoriteService } from "./services/favorite-service.js";
+import { LyricsService } from "./services/lyrics-service.js";
 import { SessionTokenService } from "./services/session-token-service.js";
 import { TrackService } from "./services/track-service.js";
 import { LocalAudioStorage } from "./storage/local-audio-storage.js";
@@ -67,6 +69,7 @@ export function createApp(configuration: BackendEnvironment = env): Express {
     new FavoriteRepository(),
     trackRepository,
   );
+  const lyricsService = new LyricsService(new LyricsRepository());
   const streamService = new AudioStreamService(trackRepository, audioStorage);
   const uploadService = new AudioUploadService(trackRepository, audioStorage, configuration);
 
@@ -83,7 +86,14 @@ export function createApp(configuration: BackendEnvironment = env): Express {
   apiRouter.use("/auth", createAuthRoutes(authService, configuration));
   apiRouter.use(
     "/tracks",
-    createTrackRoutes(trackService, authService, streamService, uploadService, configuration),
+    createTrackRoutes(
+      trackService,
+      authService,
+      streamService,
+      uploadService,
+      configuration,
+      lyricsService,
+    ),
   );
   apiRouter.use(createCatalogRoutes(catalogService, authService));
   apiRouter.use(

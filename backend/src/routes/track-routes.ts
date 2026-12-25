@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import { createAudioStreamController } from "../controllers/audio-stream-controller.js";
 import { createAudioUploadController } from "../controllers/audio-upload-controller.js";
+import { createLyricsController } from "../controllers/lyrics-controller.js";
 import { createTrackController } from "../controllers/track-controller.js";
 import {
   createOptionalAuthentication,
@@ -12,11 +13,17 @@ import type { BackendEnvironment } from "../config/env-schema.js";
 import type { AuthService } from "../services/auth-service.js";
 import type { AudioStreamService } from "../services/audio-stream-service.js";
 import type { AudioUploadService } from "../services/audio-upload-service.js";
+import type { LyricsService } from "../services/lyrics-service.js";
 import type { TrackService } from "../services/track-service.js";
 import { createMultipartUploadParser } from "../validators/upload-multipart.js";
 import { TrackParamsSchema } from "../validators/catalog-schemas.js";
+import { UpsertLyricsBodySchema } from "../validators/lyrics-schemas.js";
 import { TracksQuerySchema } from "../validators/tracks-schemas.js";
-import { validateParams, validateQuery } from "../validators/validated-handler.js";
+import {
+  validateParams,
+  validateParamsAndBody,
+  validateQuery,
+} from "../validators/validated-handler.js";
 
 export function createTrackRoutes(
   trackService: TrackService,
@@ -24,11 +31,13 @@ export function createTrackRoutes(
   streamService: AudioStreamService,
   uploadService: AudioUploadService,
   configuration: BackendEnvironment,
+  lyricsService?: LyricsService,
 ): Router {
   const router = Router();
   const controller = createTrackController(trackService);
   const streamController = createAudioStreamController(streamService);
   const uploadController = createAudioUploadController(uploadService);
+  const lyricsController = lyricsService ? createLyricsController(lyricsService) : null;
 
   router.get(
     "/",
@@ -40,6 +49,23 @@ export function createTrackRoutes(
     createOptionalAuthentication(authService),
     validateParams(TrackParamsSchema, streamController),
   );
+  if (lyricsController) {
+    router.get(
+      "/:trackId/lyrics",
+      createOptionalAuthentication(authService),
+      validateParams(TrackParamsSchema, lyricsController.get),
+    );
+    router.put(
+      "/:trackId/lyrics",
+      createRequiredAuthentication(authService),
+      validateParamsAndBody(TrackParamsSchema, UpsertLyricsBodySchema, lyricsController.upsert),
+    );
+    router.delete(
+      "/:trackId/lyrics",
+      createRequiredAuthentication(authService),
+      validateParams(TrackParamsSchema, lyricsController.remove),
+    );
+  }
   router.get(
     "/:trackId",
     createOptionalAuthentication(authService),
