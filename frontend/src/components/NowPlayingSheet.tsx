@@ -15,6 +15,7 @@ import {
   IconRepeat,
   IconRepeatOne,
   IconShuffle,
+  IconSliders,
   IconTimer,
   IconVolume,
   IconVolumeMute,
@@ -43,6 +44,8 @@ export interface NowPlayingSheetProps {
   onNavigate: (path: string) => void;
   sleepRemainingSeconds: number | null;
   onSetSleepTimer: (minutes: number) => void;
+  onOpenEqualizer: () => void;
+  equalizerEnabled: boolean;
 }
 
 export default function NowPlayingSheet({
@@ -51,11 +54,14 @@ export default function NowPlayingSheet({
   onNavigate,
   sleepRemainingSeconds,
   onSetSleepTimer,
+  onOpenEqualizer,
+  equalizerEnabled,
 }: NowPlayingSheetProps) {
   const player = usePlayerStore();
   const [tab, setTab] = useState<SheetTab>("artwork");
   const [sleepMenuOpen, setSleepMenuOpen] = useState(false);
   const touchStartY = useRef<number | null>(null);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -89,14 +95,35 @@ export default function NowPlayingSheet({
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>): void => {
     touchStartY.current = event.touches[0]?.clientY ?? null;
+    touchStartX.current = event.touches[0]?.clientX ?? null;
   };
 
   const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>): void => {
     const startY = touchStartY.current;
     const endY = event.changedTouches[0]?.clientY;
+    const startX = touchStartX.current;
+    const endX = event.changedTouches[0]?.clientX;
     touchStartY.current = null;
+    touchStartX.current = null;
+
     if (startY !== null && endY !== undefined && endY - startY > 90) {
       onClose();
+      return;
+    }
+    if (
+      tab === "artwork"
+      && startX !== null
+      && endX !== undefined
+      && startY !== null
+      && endY !== undefined
+      && Math.abs(endX - startX) > 72
+      && Math.abs(endX - startX) > Math.abs(endY - startY) * 1.4
+    ) {
+      if (endX < startX) {
+        playerStore.nextTrack();
+      } else {
+        playerStore.previousTrack();
+      }
     }
   };
 
@@ -132,38 +159,47 @@ export default function NowPlayingSheet({
             <span className="sheet-context-label">Reproduciendo</span>
             <strong>{player.track?.album?.title ?? "SoundVault"}</strong>
           </div>
-          <div className="sheet-timer-wrap">
+          <div className="sheet-header-actions">
             <button
-              className={sleepRemainingSeconds !== null ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
-              aria-label="Temporizador de apagado"
-              aria-expanded={sleepMenuOpen}
-              onClick={() => setSleepMenuOpen((prev) => !prev)}
+              className={equalizerEnabled ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
+              aria-label="Abrir ecualizador"
+              onClick={onOpenEqualizer}
             >
-              <IconTimer size={20} />
+              <IconSliders size={19} />
             </button>
-            {sleepRemainingSeconds !== null && (
-              <span className="sheet-timer-badge" aria-live="polite">
-                {formatCountdown(sleepRemainingSeconds)}
-              </span>
-            )}
-            {sleepMenuOpen && (
-              <div className="sleep-menu" role="menu" aria-label="Opciones del temporizador">
-                <p className="sleep-menu-title">Apagar en…</p>
-                {SLEEP_OPTIONS.map((minutes) => (
-                  <button
-                    key={minutes}
-                    role="menuitem"
-                    className="sleep-menu-option"
-                    onClick={() => {
-                      onSetSleepTimer(minutes);
-                      setSleepMenuOpen(false);
-                    }}
-                  >
-                    {minutes === 0 ? "Desactivado" : `${minutes} minutos`}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="sheet-timer-wrap">
+              <button
+                className={sleepRemainingSeconds !== null ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
+                aria-label="Temporizador de apagado"
+                aria-expanded={sleepMenuOpen}
+                onClick={() => setSleepMenuOpen((prev) => !prev)}
+              >
+                <IconTimer size={20} />
+              </button>
+              {sleepRemainingSeconds !== null && (
+                <span className="sheet-timer-badge" aria-live="polite">
+                  {formatCountdown(sleepRemainingSeconds)}
+                </span>
+              )}
+              {sleepMenuOpen && (
+                <div className="sleep-menu" role="menu" aria-label="Opciones del temporizador">
+                  <p className="sleep-menu-title">Apagar en…</p>
+                  {SLEEP_OPTIONS.map((minutes) => (
+                    <button
+                      key={minutes}
+                      role="menuitem"
+                      className="sleep-menu-option"
+                      onClick={() => {
+                        onSetSleepTimer(minutes);
+                        setSleepMenuOpen(false);
+                      }}
+                    >
+                      {minutes === 0 ? "Desactivado" : `${minutes} minutos`}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

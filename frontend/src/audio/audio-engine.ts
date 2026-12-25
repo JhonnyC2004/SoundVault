@@ -1,3 +1,5 @@
+import { getEqualizerService } from "./equalizer";
+
 export interface AudioEngineState {
   currentTime: number;
   duration: number;
@@ -84,7 +86,20 @@ export class AudioEngine {
 
   play(): Promise<void> {
     this.update({ error: null, ended: false });
+    const mediaElement = this.getMediaElement();
+    if (mediaElement) {
+      const equalizer = getEqualizerService();
+      equalizer.attachMediaElement(mediaElement);
+      equalizer.resumeIfNeeded();
+    }
     return this.audio.play();
+  }
+
+  getMediaElement(): HTMLMediaElement | null {
+    if (typeof HTMLMediaElement !== "undefined" && this.audio instanceof HTMLMediaElement) {
+      return this.audio;
+    }
+    return null;
   }
 
   pause(): void {

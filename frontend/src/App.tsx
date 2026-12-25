@@ -1,5 +1,6 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
+import EqualizerSheet from "./components/EqualizerSheet";
 import FavoritesView from "./components/FavoritesView";
 import DownloadsView from "./components/DownloadsView";
 import {
@@ -23,6 +24,7 @@ import {
   IconRepeatOne,
   IconSearch,
   IconShuffle,
+  IconSliders,
   IconTimer,
   IconVolume,
   IconVolumeMute,
@@ -41,6 +43,7 @@ import { getCatalogService } from "./services/catalog-service";
 import { installPlayerShortcuts } from "./services/keyboard-shortcuts";
 import { getAuthService } from "./services/auth-service";
 import { playerStore, usePlayerStore } from "./stores/playerStore";
+import { useEqualizerStore } from "./stores/equalizerStore";
 import { getOfflineStore, useOfflineStore } from "./stores/offlineStore";
 import { deriveAmbientPalette } from "./utils/artwork-palette";
 
@@ -380,10 +383,14 @@ function QueuePanel({ onClose }: { onClose: () => void }) {
 function BottomPlayer({
   onTogglePanel,
   onOpenExpanded,
+  onOpenEqualizer,
+  equalizerEnabled,
   sleepRemainingSeconds,
 }: {
   onTogglePanel: () => void;
   onOpenExpanded: () => void;
+  onOpenEqualizer: () => void;
+  equalizerEnabled: boolean;
   sleepRemainingSeconds: number | null;
 }) {
   const player = usePlayerStore();
@@ -488,6 +495,13 @@ function BottomPlayer({
             {Math.ceil(sleepRemainingSeconds / 60)}m
           </span>
         )}
+        <button
+          className={equalizerEnabled ? "icon-button active-control" : "icon-button"}
+          aria-label="Abrir ecualizador"
+          onClick={onOpenEqualizer}
+        >
+          <IconSliders size={18} />
+        </button>
         <button className="icon-button" aria-label="Expandir reproductor" onClick={onOpenExpanded}>
           <IconExpand size={17} />
         </button>
@@ -520,8 +534,11 @@ export default function App() {
   const [pathname, navigate] = usePathname();
   const [panelOpen, setPanelOpen] = useState(false);
   const [expandedOpen, setExpandedOpen] = useState(false);
+  const [equalizerOpen, setEqualizerOpen] = useState(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const fadeStartVolumeRef = useRef<number | null>(null);
+  const equalizer = useEqualizerStore();
   const offline = useOfflineStore();
 
   useEffect(() => {
@@ -540,14 +557,26 @@ export default function App() {
     if (sleepEndAt === null) {
       return undefined;
     }
+    const FADE_WINDOW_MS = 10_000;
     const timer = window.setInterval(() => {
       const current = Date.now();
+      const remainingMs = sleepEndAt - current;
       setNowMs(current);
-      if (current >= sleepEndAt) {
+      if (remainingMs <= 0) {
         playerStore.pause();
+        if (fadeStartVolumeRef.current !== null) {
+          playerStore.setVolume(fadeStartVolumeRef.current);
+          fadeStartVolumeRef.current = null;
+        }
         setSleepEndAt(null);
+      } else if (remainingMs <= FADE_WINDOW_MS) {
+        if (fadeStartVolumeRef.current === null) {
+          fadeStartVolumeRef.current = playerStore.getSnapshot().volume;
+        }
+        const ratio = Math.max(0, remainingMs / FADE_WINDOW_MS);
+        playerStore.setVolume(Number((fadeStartVolumeRef.current * ratio).toFixed(3)));
       }
-    }, 1000);
+    }, 500);
     return () => window.clearInterval(timer);
   }, [sleepEndAt]);
 
@@ -556,6 +585,10 @@ export default function App() {
     : Math.max(0, (sleepEndAt - nowMs) / 1000);
 
   const handleSetSleepTimer = (minutes: number): void => {
+    if (fadeStartVolumeRef.current !== null) {
+      playerStore.setVolume(fadeStartVolumeRef.current);
+      fadeStartVolumeRef.current = null;
+    }
     if (minutes <= 0) {
       setSleepEndAt(null);
       return;
@@ -605,6 +638,8 @@ export default function App() {
       <BottomPlayer
         onTogglePanel={() => setPanelOpen((open) => !open)}
         onOpenExpanded={() => setExpandedOpen(true)}
+        onOpenEqualizer={() => setEqualizerOpen(true)}
+        equalizerEnabled={equalizer.enabled}
         sleepRemainingSeconds={sleepRemainingSeconds}
       />
       <NowPlayingSheet
@@ -613,6 +648,12 @@ export default function App() {
         onNavigate={navigate}
         sleepRemainingSeconds={sleepRemainingSeconds}
         onSetSleepTimer={handleSetSleepTimer}
+        onOpenEqualizer={() => setEqualizerOpen(true)}
+        equalizerEnabled={equalizer.enabled}
+      />
+      <EqualizerSheet
+        open={equalizerOpen}
+        onClose={() => setEqualizerOpen(false)}
       />
     </div>
   );

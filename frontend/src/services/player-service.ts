@@ -21,6 +21,11 @@ import {
   type RepeatMode,
 } from "./media-session";
 import { shuffleWithoutImmediateRepeat } from "./shuffle";
+import {
+  DEFAULT_STREAM_RETRY,
+  computeRetryDelayMs,
+  shouldRetryStream,
+} from "../audio/stream-retry";
 
 export interface QueueEntry {
   entryId: string;
@@ -64,6 +69,8 @@ export class PlayerService {
   private persistenceTimer: ReturnType<typeof setTimeout> | undefined;
   private persistenceChain: Promise<void> = Promise.resolve();
   private fallbackTask: { requestId: number; promise: Promise<boolean> } | null = null;
+  private retryAttempt = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private restoring = false;
   private readonly onPageHide = (): void => this.persistState();
   private state: PlayerState;
@@ -102,6 +109,9 @@ export class PlayerService {
     this.unsubscribeEngine = engine.subscribe((engineState) => {
       this.update(engineState);
       this.handleEnded(engineState);
+      if (engineState.isPlaying) {
+        this.clearStreamRetry();
+      }
       if (engineState.error) {
         this.handleEngineError();
       }
@@ -222,6 +232,7 @@ export class PlayerService {
     }
 
     const requestId = ++this.requestId;
+    this.clearStreamRetry();
     const sameTrack = this.state.track?.id === entry.track.id;
     const shouldRecordHistory = !sameTrack
       || this.state.ended
@@ -676,13 +687,57 @@ export class PlayerService {
     });
   }
 
+  private clearStreamRetry(): void {
+    this.retryAttempt = 0;
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    }
+  }
+
+  private scheduleStreamRetry(requestId: number, track: PublicTrack): void {
+    if (
+      !this.currentSource
+      || this.currentSource.kind !== "network"
+      || !shouldRetryStream(this.retryAttempt, this.resolver.isCurrentlyOnline(), DEFAULT_STREAM_RETRY)
+    ) {
+      return;
+    }
+    const resumeAt = Math.max(0, this.state.currentTime);
+    const delayMs = computeRetryDelayMs(this.retryAttempt + 1, DEFAULT_STREAM_RETRY);
+    const sourceUrl = this.currentSource.url;
+    this.retryAttempt += 1;
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+    }
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined;
+      if (
+        requestId !== this.requestId
+        || this.state.track?.id !== track.id
+        || !this.resolver.isCurrentlyOnline()
+      ) {
+        return;
+      }
+      this.update({ isLoading: true, error: null });
+      this.engine.load(sourceUrl, resumeAt);
+      void this.engine.play().catch((error: unknown) => {
+        console.error("Stream retry playback failed.", error);
+      });
+    }, delayMs);
+  }
+
   private handleEngineError(): void {
     const track = this.state.track;
     const requestId = this.requestId;
     if (!track || this.currentSource?.kind !== "network") {
       return;
     }
-    void this.tryOfflineFallback(requestId, track).catch((error: unknown) => {
+    void this.tryOfflineFallback(requestId, track).then((recovered) => {
+      if (!recovered && requestId === this.requestId) {
+        this.scheduleStreamRetry(requestId, track);
+      }
+    }).catch((error: unknown) => {
       console.error("Offline playback fallback failed.", error);
     });
   }

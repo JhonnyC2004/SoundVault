@@ -320,3 +320,28 @@ export function IconWifiOff(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function IconSliders(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M4 21v-7" />
+      <path d="M4 10V3" />
+      <path d="M12 21v-9" />
+      <path d="M12 8V3" />
+      <path d="M20 21v-5" />
+      <path d="M20 12V3" />
+      <path d="M1.5 14h5" />
+      <path d="M9.5 8h5" />
+      <path d="M17.5 16h5" />
+    </SvgIcon>
+  );
+}
+
+export function IconRotateCcw(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </SvgIcon>
+  );
+}
