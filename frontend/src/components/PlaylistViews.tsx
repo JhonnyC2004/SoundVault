@@ -2,8 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
+import { playerStore } from "../stores/playerStore";
+import { deriveAmbientPalette } from "../utils/artwork-palette";
+import { handleTabListKeyDown } from "../utils/tablist";
 import ConfirmDialog from "./ConfirmDialog";
-import { IconFolder, IconPlus, IconUpload, IconX } from "./Icons";
+import { IconFolder, IconPlay, IconPlus, IconUpload, IconX } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 import type { PublicTrack } from "../schemas/track";
@@ -368,6 +371,7 @@ export function PlaylistDetailView({
   const [downloadingPlaylist, setDownloadingPlaylist] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [detailTab, setDetailTab] = useState<"tracks" | "manage" | "members">("tracks");
   const [detailRetryKey, setDetailRetryKey] = useState(0);
   const [pendingConfirm, setPendingConfirm] = useState<{
     title: string;
@@ -639,16 +643,51 @@ export function PlaylistDetailView({
           </button>
         </div>
       )}
-      {!loading && playlist && (
+      {!loading && playlist && (() => {
+        const detailTabs: Array<"tracks" | "manage" | "members"> = canEdit
+          ? ["tracks", "manage", "members"]
+          : ["tracks"];
+        const playlistPalette = deriveAmbientPalette(playlist.name);
+        const playAll = (): void => {
+          if (tracks.length === 0) {
+            return;
+          }
+          void playerStore.setQueue(tracks.map(({ track }) => track), 0).catch(() => {
+            setError("No se pudo iniciar la reproducción de la playlist.");
+          });
+        };
+        return (
         <>
-          <p className="eyebrow">{playlist.visibility === "PUBLIC" ? "Playlist pública" : "Playlist privada"}</p>
-          <h1 id="playlist-heading">{playlist.name}</h1>
-          <p className="section-description">
-            {playlist.description || "Sin descripción"} · {tracks.length} pistas · Rol: {formatPlaylistRole(playlist.role)}
-          </p>
+          <header
+            className="hero-banner"
+            style={{
+              "--hero-start": playlistPalette.coverStart,
+              "--hero-end": playlistPalette.primary,
+              "--hero-accent": playlistPalette.accent,
+            } as React.CSSProperties}
+          >
+            <div className="hero-copy">
+              <p className="eyebrow">{playlist.visibility === "PUBLIC" ? "Playlist pública" : "Playlist privada"}</p>
+              <h1 id="playlist-heading">{playlist.name}</h1>
+              <p className="hero-meta">
+                {playlist.description || "Sin descripción"} · {tracks.length} pistas · Rol: {formatPlaylistRole(playlist.role)}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="hero-play-btn"
+              aria-label={`Reproducir playlist ${playlist.name}`}
+              disabled={tracks.length === 0}
+              onClick={playAll}
+            >
+              <IconPlay size={24} />
+            </button>
+          </header>
+
           {tracks.length > 0 && (
-            <div className="form-actions">
+            <div className="form-actions" style={{ marginBottom: 18 }}>
               <button
+                type="button"
                 className="button button-secondary"
                 disabled={downloadingPlaylist}
                 onClick={downloadPlaylist}
@@ -665,7 +704,54 @@ export function PlaylistDetailView({
             </div>
           )}
 
+          {announcement && (
+            <p className="notice status-feedback" role="status" aria-live="polite">{announcement}</p>
+          )}
+
           {canEdit && (
+            <div
+              className="search-source-tabs"
+              role="tablist"
+              aria-label="Secciones de la playlist"
+              onKeyDown={(event) => handleTabListKeyDown(event, detailTabs, detailTab, setDetailTab)}
+            >
+              <button
+                type="button"
+                id="playlist-tab-tracks"
+                role="tab"
+                aria-selected={detailTab === "tracks"}
+                tabIndex={detailTab === "tracks" ? 0 : -1}
+                className={detailTab === "tracks" ? "source-tab active" : "source-tab"}
+                onClick={() => setDetailTab("tracks")}
+              >
+                Pistas ({tracks.length})
+              </button>
+              <button
+                type="button"
+                id="playlist-tab-manage"
+                role="tab"
+                aria-selected={detailTab === "manage"}
+                tabIndex={detailTab === "manage" ? 0 : -1}
+                className={detailTab === "manage" ? "source-tab active" : "source-tab"}
+                onClick={() => setDetailTab("manage")}
+              >
+                Gestionar
+              </button>
+              <button
+                type="button"
+                id="playlist-tab-members"
+                role="tab"
+                aria-selected={detailTab === "members"}
+                tabIndex={detailTab === "members" ? 0 : -1}
+                className={detailTab === "members" ? "source-tab active" : "source-tab"}
+                onClick={() => setDetailTab("members")}
+              >
+                Miembros ({members.length})
+              </button>
+            </div>
+          )}
+
+          {canEdit && detailTab === "manage" && (
             <form className="playlist-create-form playlist-edit-form" onSubmit={updatePlaylist}>
               <h2>Detalles</h2>
               <label>
@@ -704,7 +790,7 @@ export function PlaylistDetailView({
             </form>
           )}
 
-          {canEdit && (
+          {canEdit && detailTab === "tracks" && (
             <div className="add-track-form">
               <label htmlFor="playlist-track-select">Añadir una pista</label>
               <select
@@ -729,6 +815,8 @@ export function PlaylistDetailView({
             </div>
           )}
 
+          {detailTab === "tracks" && (
+          <>
           <div className="collection-heading">
             <h2>Pistas</h2>
             {savingOrder && <span role="status">Guardando orden…</span>}
@@ -803,9 +891,10 @@ export function PlaylistDetailView({
               ))}
             </ul>
           )}
-          <p className="visually-hidden" aria-live="polite">{announcement}</p>
+          </>
+          )}
 
-          {(playlist.role === "OWNER" || playlist.role === "EDITOR") && (
+          {canEdit && detailTab === "members" && (
             <section className="members-section" aria-labelledby="members-heading">
               <h2 id="members-heading">Miembros</h2>
               {members.length === 0 && <p className="section-description">No hay miembros añadidos.</p>}
@@ -830,12 +919,18 @@ export function PlaylistDetailView({
               {isOwner && (
                 <form className="member-form" onSubmit={addMember}>
                   <label>
-                    ID de usuario
+                    ID de usuario (UUID)
                     <input
                       required
+                      placeholder="00000000-0000-4000-8000-000000000000"
+                      pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                      aria-describedby="member-id-hint"
                       value={memberId}
                       onChange={(event) => setMemberId(event.currentTarget.value)}
                     />
+                    <small id="member-id-hint" className="field-hint">
+                      Pídele su identificador UUID al colaborador.
+                    </small>
                   </label>
                   <label>
                     Permiso
@@ -858,7 +953,8 @@ export function PlaylistDetailView({
             </section>
           )}
         </>
-      )}
+        );
+      })()}
       <ConfirmDialog
         open={pendingConfirm !== null}
         title={pendingConfirm?.title ?? ""}

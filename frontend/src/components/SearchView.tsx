@@ -448,7 +448,12 @@ export default function SearchView({
                       onClick={() => audiusPlayer.playFromQueue(audiusItems, index)}
                     >
                       {track.artworkUrl ? (
-                        <img src={track.artworkUrl} alt="" loading="lazy" />
+                        <>
+                          <img src={track.artworkUrl} alt="" loading="lazy" />
+                          <span className="track-play-overlay" aria-hidden="true">
+                            {isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
+                          </span>
+                        </>
                       ) : isPlayingCurrent ? (
                         <IconPause size={16} />
                       ) : (
@@ -476,7 +481,7 @@ export default function SearchView({
                       </button>
                       {track.isDownloadable && (
                         <a
-                          className="button button-primary audius-dl-btn"
+                          className="button button-secondary button-sm audius-dl-btn"
                           href={getAudiusService().downloadUrl(track.id)}
                           download
                           aria-label={`Guardar archivo MP3 de ${track.title}`}

@@ -19,10 +19,8 @@ import {
   IconDisc,
   IconFolder,
   IconLyrics,
-  IconNext,
   IconPause,
   IconPlay,
-  IconPrev,
   IconX,
 } from "./Icons";
 import RouteLink from "./RouteLink";
@@ -30,11 +28,6 @@ import RouteLink from "./RouteLink";
 function formatSize(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   return `${mb.toFixed(1)} MB`;
-}
-
-function formatSec(seconds: number): string {
-  const safe = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
 }
 
 export default function LocalAudioView({
@@ -199,8 +192,8 @@ export default function LocalAudioView({
             <span>Limpiar lista</span>
           </button>
         )}
-        <RouteLink href="/library" navigate={navigate}>
-          <span className="button button-secondary">Volver a Biblioteca</span>
+        <RouteLink href="/library" navigate={navigate} className="button button-secondary">
+          Volver a Biblioteca
         </RouteLink>
       </div>
 
@@ -208,16 +201,16 @@ export default function LocalAudioView({
 
       {activeTrack && (
         <div
-          className="local-hero-player"
+          className="local-active-banner"
           style={{
-            background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.primary}, #070a10)`,
+            background: `linear-gradient(125deg, ${palette.coverStart}, var(--sv-surface-solid))`,
           }}
         >
-          <div className="local-hero-cover">
+          <div className="local-active-cover">
             {activeTrack.coverUrl ? (
               <img src={activeTrack.coverUrl} alt={`Portada de ${activeTrack.title}`} />
             ) : (
-              <IconDisc size={46} />
+              <IconDisc size={28} />
             )}
           </div>
           <div className="local-hero-meta">
@@ -225,46 +218,8 @@ export default function LocalAudioView({
             <span>
               {activeTrack.artist}
               {activeTrack.album ? ` · ${activeTrack.album}` : ""}
+              {state.isPlaying ? " · Reproduciendo en la barra inferior" : " · En pausa"}
             </span>
-            <div className="local-transport-row">
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Pista local anterior"
-                onClick={() => player.previousTrack()}
-              >
-                <IconPrev size={18} />
-              </button>
-              <button
-                type="button"
-                className="play-button"
-                aria-label={state.isPlaying ? "Pausar pista local" : "Reproducir pista local"}
-                onClick={() => player.playTrack(activeTrack)}
-              >
-                {state.isPlaying ? <IconPause size={18} /> : <IconPlay size={18} />}
-              </button>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Pista local siguiente"
-                onClick={() => player.nextTrack()}
-              >
-                <IconNext size={18} />
-              </button>
-            </div>
-            <div className="progress-controls">
-              <span>{formatSec(state.currentTime)}</span>
-              <input
-                type="range"
-                aria-label="Progreso de pista local"
-                min={0}
-                max={Math.max(state.duration, 0.1)}
-                step={0.1}
-                value={Math.min(state.currentTime, state.duration)}
-                onChange={(event) => player.seek(Number(event.currentTarget.value))}
-              />
-              <span>{formatSec(state.duration)}</span>
-            </div>
           </div>
         </div>
       )}
@@ -333,7 +288,12 @@ export default function LocalAudioView({
                   onClick={() => player.playTrack(track)}
                 >
                   {track.coverUrl ? (
-                    <img src={track.coverUrl} alt="" />
+                    <>
+                      <img src={track.coverUrl} alt="" />
+                      <span className="track-play-overlay" aria-hidden="true">
+                        {isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
+                      </span>
+                    </>
                   ) : isPlayingCurrent ? (
                     <IconPause size={16} />
                   ) : (

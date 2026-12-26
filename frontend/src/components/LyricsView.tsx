@@ -375,6 +375,7 @@ function LyricsViewContent({
                   isActive ? "is-active" : "",
                   isPast ? "is-past" : "",
                 ].filter(Boolean).join(" ")}
+                aria-current={isActive ? "true" : undefined}
                 style={blurLevel > 0 ? { filter: `blur(${blurLevel}px)` } : undefined}
                 onClick={() => handleSeekLine(line.startMs)}
               >

@@ -6,6 +6,8 @@ import { getLocalFilePlayer, type LocalPlayerState } from "../audio/local-file-p
 import type { ActivePlaybackSource } from "../audio/playback-coordinator";
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { getAudiusService } from "../services/audius-service";
+import { useAuthStore } from "../stores/authStore";
+import { getFavoritesStore, useFavoritesStore } from "../stores/favoritesStore";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { formatPlaybackError, formatRepeatMode } from "../utils/labels";
@@ -15,6 +17,8 @@ import {
   IconChevronUp,
   IconDisc,
   IconDownload,
+  IconHeart,
+  IconHeartFilled,
   IconLyrics,
   IconNext,
   IconPause,
@@ -97,6 +101,8 @@ export default function NowPlayingSheet({
   localState: local,
 }: NowPlayingSheetProps) {
   const player = usePlayerStore();
+  const auth = useAuthStore();
+  const favorites = useFavoritesStore();
   const audiusPlayer = getAudiusPlayer();
   const localPlayer = getLocalFilePlayer();
   const isDesktop = useIsDesktop();
@@ -374,7 +380,6 @@ export default function NowPlayingSheet({
       role="tabpanel"
       aria-labelledby={tabId("lyrics")}
       className="sheet-lyrics-stage"
-      aria-live="polite"
     >
       {isAudius ? (
         <div className="lyrics-empty">
@@ -551,6 +556,22 @@ export default function NowPlayingSheet({
             <span className="sheet-artist-link">{subtitle}</span>
           )}
         </div>
+        {isCatalog && player.track && auth.status === "authenticated" && (() => {
+          const trackId = player.track!.id;
+          const isFav = favorites.ids.has(trackId);
+          return (
+            <button
+              type="button"
+              className={isFav ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
+              aria-label={isFav ? "Quitar de favoritos" : "Añadir a favoritos"}
+              aria-pressed={isFav}
+              disabled={favorites.pendingIds.has(trackId)}
+              onClick={() => void getFavoritesStore().toggle(trackId).catch(() => undefined)}
+            >
+              {isFav ? <IconHeartFilled size={20} /> : <IconHeart size={20} />}
+            </button>
+          );
+        })()}
         {isAudius && audius.track!.isDownloadable && (
           <a
             className="button button-secondary audius-dl-btn"

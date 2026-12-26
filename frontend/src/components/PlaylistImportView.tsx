@@ -141,8 +141,8 @@ export default function PlaylistImportView({
           >
             {busy ? "Comparando…" : "Buscar coincidencias"}
           </button>
-          <RouteLink href="/library" navigate={navigate}>
-            <span className="button button-secondary">Volver a Biblioteca</span>
+          <RouteLink href="/library" navigate={navigate} className="button button-secondary">
+            Volver a Biblioteca
           </RouteLink>
         </div>
       </div>

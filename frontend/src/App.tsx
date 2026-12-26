@@ -20,6 +20,7 @@ import {
   IconDownload,
   IconGrid,
   IconHeart,
+  IconHeartFilled,
   IconHome,
   IconLibrary,
   IconList,
@@ -58,7 +59,7 @@ import { getCatalogService } from "./services/catalog-service";
 import { installPlayerShortcuts } from "./services/keyboard-shortcuts";
 import { useAuthStore } from "./stores/authStore";
 import { useEqualizerStore } from "./stores/equalizerStore";
-import { getFavoritesStore } from "./stores/favoritesStore";
+import { getFavoritesStore, useFavoritesStore } from "./stores/favoritesStore";
 import { getOfflineStore, useOfflineStore } from "./stores/offlineStore";
 import { playerStore, usePlayerStore } from "./stores/playerStore";
 import { deriveAmbientPalette } from "./utils/artwork-palette";
@@ -648,6 +649,7 @@ function QueuePanel({
 }
 
 function BottomPlayer({
+  panelOpen,
   onTogglePanel,
   onOpenExpanded,
   onOpenEqualizer,
@@ -658,6 +660,7 @@ function BottomPlayer({
   audius,
   local,
 }: {
+  panelOpen: boolean;
   onTogglePanel: () => void;
   onOpenExpanded: () => void;
   onOpenEqualizer: () => void;
@@ -669,6 +672,8 @@ function BottomPlayer({
   local: LocalPlayerState;
 }) {
   const player = usePlayerStore();
+  const auth = useAuthStore();
+  const favorites = useFavoritesStore();
   const audiusPlayer = getAudiusPlayer();
   const localPlayer = getLocalFilePlayer();
 
@@ -681,6 +686,7 @@ function BottomPlayer({
   const isAudius = resolvedSource === "audius";
   const isLocal = resolvedSource === "local";
   const isCatalog = resolvedSource === "catalog";
+  const hasActiveTrack = resolvedSource !== "none";
 
   const title = isAudius
     ? audius.track!.title
@@ -808,6 +814,7 @@ function BottomPlayer({
             type="button"
             className="icon-button"
             aria-label="Pista anterior"
+            disabled={!hasActiveTrack}
             onClick={handlePrev}
           >
             <IconPrev size={20} />
@@ -816,6 +823,7 @@ function BottomPlayer({
             type="button"
             className="play-button"
             aria-label={isPlaying ? "Pausar" : "Reproducir"}
+            disabled={!hasActiveTrack}
             onClick={handleTogglePlay}
           >
             {isPlaying ? <IconPause size={20} /> : <IconPlay size={20} />}
@@ -824,6 +832,7 @@ function BottomPlayer({
             type="button"
             className="icon-button"
             aria-label="Pista siguiente"
+            disabled={!hasActiveTrack}
             onClick={handleNext}
           >
             <IconNext size={20} />
@@ -846,6 +855,7 @@ function BottomPlayer({
           <input
             type="range"
             aria-label="Progreso de reproducción"
+            disabled={!hasActiveTrack}
             min="0"
             max={Math.max(duration, 0.1)}
             step="0.1"
@@ -908,7 +918,29 @@ function BottomPlayer({
         >
           <IconSliders size={18} />
         </button>
-        <button type="button" className="icon-button queue-toggle" aria-label="Mostrar cola y letras" onClick={onTogglePanel}>
+        {isCatalog && player.track && auth.status === "authenticated" && (() => {
+          const trackId = player.track!.id;
+          const isFav = favorites.ids.has(trackId);
+          return (
+            <button
+              type="button"
+              className={isFav ? "icon-button active-control" : "icon-button"}
+              aria-label={isFav ? "Quitar de favoritos" : "Añadir a favoritos"}
+              aria-pressed={isFav}
+              disabled={favorites.pendingIds.has(trackId)}
+              onClick={() => void getFavoritesStore().toggle(trackId).catch(() => undefined)}
+            >
+              {isFav ? <IconHeartFilled size={18} /> : <IconHeart size={18} />}
+            </button>
+          );
+        })()}
+        <button
+          type="button"
+          className={panelOpen ? "icon-button queue-toggle active-control" : "icon-button queue-toggle"}
+          aria-label="Mostrar cola y letras"
+          aria-expanded={panelOpen}
+          onClick={onTogglePanel}
+        >
           <IconQueue size={19} />
         </button>
         <button
@@ -1219,6 +1251,7 @@ export default function App() {
           />
         )}
         <BottomPlayer
+          panelOpen={panelOpen}
           onTogglePanel={() => setPanelOpen((open) => !open)}
           onOpenExpanded={() => setExpandedOpen(true)}
           onOpenEqualizer={() => setEqualizerOpen(true)}
