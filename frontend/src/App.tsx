@@ -50,6 +50,7 @@ import { LibraryView, PlaylistDetailView } from "./components/PlaylistViews";
 import RecentHistory from "./components/RecentHistory";
 import RouteLink from "./components/RouteLink";
 import SearchView from "./components/SearchView";
+import ShortcutsModal from "./components/ShortcutsModal";
 import TrackRow from "./components/TrackRow";
 import type { PublicTrack } from "./schemas/track";
 import { getAuthService } from "./services/auth-service";
@@ -139,9 +140,24 @@ function TrackCatalog({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [usingOfflineCatalog, setUsingOfflineCatalog] = useState(false);
-  const [layout, setLayout] = useState<"list" | "grid">("list");
+  const [layout, setLayout] = useState<"list" | "grid">(() => {
+    try {
+      return window.localStorage.getItem("sv.catalogLayout") === "grid" ? "grid" : "list";
+    } catch {
+      return "list";
+    }
+  });
   const [retryKey, setRetryKey] = useState(0);
   const player = usePlayerStore();
+
+  const updateLayout = (next: "list" | "grid"): void => {
+    setLayout(next);
+    try {
+      window.localStorage.setItem("sv.catalogLayout", next);
+    } catch {
+      // Ignore storage quota / privacy mode errors.
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -187,7 +203,7 @@ function TrackCatalog({
               className={layout === "list" ? "layout-toggle-btn active" : "layout-toggle-btn"}
               aria-label="Vista de lista"
               aria-pressed={layout === "list"}
-              onClick={() => setLayout("list")}
+              onClick={() => updateLayout("list")}
             >
               <IconList size={17} />
             </button>
@@ -196,7 +212,7 @@ function TrackCatalog({
               className={layout === "grid" ? "layout-toggle-btn active" : "layout-toggle-btn"}
               aria-label="Vista de cuadrícula"
               aria-pressed={layout === "grid"}
-              onClick={() => setLayout("grid")}
+              onClick={() => updateLayout("grid")}
             >
               <IconGrid size={17} />
             </button>
@@ -318,7 +334,11 @@ function TrackCatalog({
                     background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.coverEnd})`,
                   }}
                 >
-                  <IconDisc size={44} className="catalog-card-disc" />
+                  {track.coverUrl ? (
+                    <img src={track.coverUrl} alt="" loading="lazy" />
+                  ) : (
+                    <IconDisc size={44} className="catalog-card-disc" />
+                  )}
                   <button
                     type="button"
                     className="catalog-card-play"
@@ -336,7 +356,13 @@ function TrackCatalog({
                     {isPlayingCurrent ? <IconPause size={20} /> : <IconPlay size={20} />}
                   </button>
                 </div>
-                <strong className="catalog-card-title">{track.title}</strong>
+                <RouteLink
+                  href={track.album ? `/albums/${track.album.id}` : `/artists/${track.artist.id}`}
+                  navigate={onNavigate}
+                  className="catalog-card-title catalog-card-title-link"
+                >
+                  <strong>{track.title}</strong>
+                </RouteLink>
                 <span className="catalog-card-sub">
                   {track.artist.name}
                   {track.album ? ` · ${track.album.title}` : ""}
@@ -931,6 +957,7 @@ export default function App() {
   const [expandedOpen, setExpandedOpen] = useState(false);
   const [equalizerOpen, setEqualizerOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const fadeStartVolumeRef = useRef<number | null>(null);
@@ -970,6 +997,22 @@ export default function App() {
     toggleMute: () => getPlaybackCoordinator().toggleMute(),
     cycleRepeatMode: () => getPlaybackCoordinator().cycleRepeatMode(),
   }), []);
+
+  useEffect(() => {
+    const onQuestionKey = (event: KeyboardEvent): void => {
+      if (event.key !== "?" || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (target && target.closest("input, textarea, select, [contenteditable='true']")) {
+        return;
+      }
+      event.preventDefault();
+      setShortcutsOpen(true);
+    };
+    window.addEventListener("keydown", onQuestionKey);
+    return () => window.removeEventListener("keydown", onQuestionKey);
+  }, []);
 
   useEffect(() => {
     if (sleepEndAt === null) {
@@ -1077,6 +1120,13 @@ export default function App() {
             <button
               type="button"
               className="sidebar-feedback-btn"
+              onClick={() => setShortcutsOpen(true)}
+            >
+              Atajos de teclado
+            </button>
+            <button
+              type="button"
+              className="sidebar-feedback-btn"
               onClick={() => setFeedbackOpen(true)}
             >
               Feedback y soporte
@@ -1151,6 +1201,10 @@ export default function App() {
       <FeedbackModal
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
+      />
+      <ShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
       />
     </>
   );

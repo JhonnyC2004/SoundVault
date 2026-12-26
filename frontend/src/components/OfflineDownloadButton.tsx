@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { PublicTrack } from "../schemas/track";
 import { OfflineStorageError } from "../services/offline-storage";
 import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
+import ConfirmDialog from "./ConfirmDialog";
 import { IconCheck, IconDownload, IconRotateCcw, IconX } from "./Icons";
 
 function messageFor(error: unknown): string {
@@ -18,6 +19,7 @@ function messageFor(error: unknown): string {
 export default function OfflineDownloadButton({ track }: { track: PublicTrack }) {
   const offline = useOfflineStore();
   const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const record = offline.tracks.find(({ trackId }) => trackId === track.id);
   const progress = offline.progress[track.id];
   const isComplete = record?.downloadState === "completed";
@@ -46,18 +48,25 @@ export default function OfflineDownloadButton({ track }: { track: PublicTrack })
           className="icon-button offline-download-button is-complete"
           aria-label={`Disponible offline. Quitar descarga de ${track.title}`}
           title="Disponible offline — clic para eliminar descarga"
-          onClick={() => {
-            if (window.confirm(`¿Eliminar la descarga offline de “${track.title}”?`)) {
-              void getOfflineStore().deleteTrack(track.id).catch((removeError: unknown) => {
-                setError("No se pudo eliminar la descarga offline.");
-                console.error("Offline track deletion failed.", removeError);
-              });
-            }
-          }}
+          onClick={() => setConfirmOpen(true)}
         >
           <IconCheck size={17} />
         </button>
         {error && <span className="track-action-error" role="alert">{error}</span>}
+        <ConfirmDialog
+          open={confirmOpen}
+          title="Eliminar descarga offline"
+          message={`¿Eliminar la copia offline verificada de «${track.title}»? Podrás volver a descargarla cuando quieras.`}
+          confirmLabel="Eliminar descarga"
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            void getOfflineStore().deleteTrack(track.id).catch((removeError: unknown) => {
+              setError("No se pudo eliminar la descarga offline.");
+              console.error("Offline track deletion failed.", removeError);
+            });
+          }}
+        />
       </>
     );
   }

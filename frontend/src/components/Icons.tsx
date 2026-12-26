@@ -165,12 +165,12 @@ export function IconRepeat(props: IconProps) {
 export function IconRepeatOne(props: IconProps) {
   return (
     <SvgIcon {...props}>
-      <path d="m17 3 3.5 3.5L17 10" />
-      <path d="M4 11V9a2.5 2.5 0 0 1 2.5-2.5H20" />
-      <path d="m7 21-3.5-3.5L7 14" />
-      <path d="M20 13v2a2.5 2.5 0 0 1-2.5 2.5H4" />
-      <path d="M12 10v4.5" />
-      <path d="m10.8 11 1.2-1" />
+      <path d="m17 3 3 3-3 3" />
+      <path d="M4 11V8.5A2.5 2.5 0 0 1 6.5 6H20" />
+      <path d="m7 21-3-3 3-3" />
+      <path d="M20 13v2.5a2.5 2.5 0 0 1-2.5 2.5H4" />
+      <path d="M12.2 9.4v5.2" />
+      <path d="m10.7 10.6 1.5-1.2" />
     </SvgIcon>
   );
 }
@@ -180,8 +180,8 @@ export function IconQueue(props: IconProps) {
     <SvgIcon {...props}>
       <path d="M4 6h16" />
       <path d="M4 12h16" />
-      <path d="M4 18h10" />
-      <path d="m18 15 3 2-3 2v-4Z" fill="currentColor" stroke="none" />
+      <path d="M4 18h9" />
+      <path d="m16.5 15.2 4 2.8-4 2.8v-5.6Z" />
     </SvgIcon>
   );
 }

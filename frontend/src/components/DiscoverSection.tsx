@@ -49,26 +49,37 @@ function MixRow({
           const palette = deriveAmbientPalette(track.album?.title ?? track.artist.name ?? track.title);
           return (
             <article key={track.id} className="discover-card">
-              <div
-                className="discover-card-cover"
-                style={{
-                  background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.coverEnd})`,
-                }}
-              >
-                <IconDisc size={38} className="catalog-card-disc" />
-                <button
-                  className="catalog-card-play"
-                  aria-label={`Reproducir ${track.title}`}
-                  onClick={() => {
-                    void playerStore.play(track).catch((error: unknown) => {
-                      console.error("Discover track playback failed.", error);
-                    });
+                <div
+                  className="discover-card-cover"
+                  style={{
+                    background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.coverEnd})`,
                   }}
                 >
-                  <IconPlay size={18} />
-                </button>
-              </div>
-              <strong className="catalog-card-title">{track.title}</strong>
+                  {track.coverUrl ? (
+                    <img src={track.coverUrl} alt="" loading="lazy" />
+                  ) : (
+                    <IconDisc size={38} className="catalog-card-disc" />
+                  )}
+                  <button
+                    type="button"
+                    className="catalog-card-play"
+                    aria-label={`Reproducir ${track.title}`}
+                    onClick={() => {
+                      void playerStore.play(track).catch((error: unknown) => {
+                        console.error("Discover track playback failed.", error);
+                      });
+                    }}
+                  >
+                    <IconPlay size={18} />
+                  </button>
+                </div>
+                <RouteLink
+                  href={track.album ? `/albums/${track.album.id}` : `/artists/${track.artist.id}`}
+                  navigate={navigate}
+                  className="catalog-card-title catalog-card-title-link"
+                >
+                  <strong>{track.title}</strong>
+                </RouteLink>
               <RouteLink href={`/artists/${track.artist.id}`} navigate={navigate}>
                 <span className="catalog-card-sub discover-artist-link">{track.artist.name}</span>
               </RouteLink>
@@ -130,7 +141,7 @@ export default function DiscoverSection({
           <span>Iniciar radio</span>
         </button>
       </div>
-      {radioStatus && <p className="share-feedback" role="status">{radioStatus}</p>}
+      {radioStatus && <p className="status-feedback" role="status">{radioStatus}</p>}
       <MixRow
         eyebrow="Selección diaria"
         title="Mix Diario"

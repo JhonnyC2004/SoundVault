@@ -4,7 +4,15 @@ import type { PublicTrack } from "../schemas/track";
 import { getCatalogService } from "../services/catalog-service";
 import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
 import { formatDownloadErrorCode } from "../utils/labels";
+import ConfirmDialog from "./ConfirmDialog";
 import TrackRow from "./TrackRow";
+
+type PendingConfirm = {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  action: () => void;
+};
 
 function formatBytes(bytes: number | null): string {
   if (bytes === null) {
@@ -41,7 +49,9 @@ export default function DownloadsView() {
   const [catalogTracks, setCatalogTracks] = useState<PublicTrack[]>([]);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [persistenceMessage, setPersistenceMessage] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
   const [retryKey, setRetryKey] = useState(0);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,10 +86,25 @@ export default function DownloadsView() {
     });
   };
 
-  const completed = offline.tracks.filter(({ downloadState }) => downloadState === "completed");
+  const normalizedFilter = filter.trim().toLowerCase();
+  const matchesFilter = (title: string, artist: string): boolean => (
+    normalizedFilter.length === 0
+    || title.toLowerCase().includes(normalizedFilter)
+    || artist.toLowerCase().includes(normalizedFilter)
+  );
+
+  const completed = offline.tracks
+    .filter(({ downloadState }) => downloadState === "completed")
+    .filter((record) => matchesFilter(record.title, record.track.artist.name));
   const otherDownloads = offline.tracks.filter(({ downloadState }) => downloadState !== "completed");
-  const downloadedIds = new Set(completed.map(({ trackId }) => trackId));
-  const candidates = catalogTracks.filter(({ id }) => !downloadedIds.has(id));
+  const downloadedIds = new Set(
+    offline.tracks
+      .filter(({ downloadState }) => downloadState === "completed")
+      .map(({ trackId }) => trackId),
+  );
+  const candidates = catalogTracks
+    .filter(({ id }) => !downloadedIds.has(id))
+    .filter((track) => matchesFilter(track.title, track.artist.name));
 
   return (
     <section aria-labelledby="downloads-heading">
@@ -116,18 +141,30 @@ export default function DownloadsView() {
           </p>
           <p>Espacio disponible estimado: {formatBytes(offline.storage.availableBytes)}.</p>
         </div>
-        <button className="button button-secondary" onClick={requestPersistence}>
+        <button type="button" className="button button-secondary" onClick={requestPersistence}>
           Solicitar conservación
         </button>
       </section>
       {persistenceMessage && <p className="notice" role="status">{persistenceMessage}</p>}
+
+      <label className="search-field downloads-filter">
+        <span className="visually-hidden">Filtrar descargas y catálogo</span>
+        <input
+          type="search"
+          placeholder="Filtrar por pista o artista"
+          value={filter}
+          onChange={(event) => setFilter(event.currentTarget.value)}
+        />
+      </label>
 
       <div className="collection-heading">
         <h2>Disponibles offline</h2>
         <span>{completed.length} pistas · {formatBytes(offline.storage.storedBytes)}</span>
       </div>
       {completed.length === 0 && (
-        <p className="empty-state">Todavía no hay descargas verificadas.</p>
+        <p className="empty-state">
+          {normalizedFilter ? "No hay descargas que coincidan con tu filtro." : "Todavía no hay descargas verificadas."}
+        </p>
       )}
       {completed.length > 0 && (
         <ul className="track-list" aria-label="Pistas disponibles offline">
@@ -137,15 +174,19 @@ export default function DownloadsView() {
               track={record.track}
               actions={(
                 <button
-                  className="icon-button"
+                  type="button"
+                  className="button button-secondary button-sm"
                   aria-label={`Eliminar descarga offline de ${record.title}`}
-                  onClick={() => {
-                    if (window.confirm(`¿Eliminar la descarga offline de “${record.title}”?`)) {
+                  onClick={() => setPendingConfirm({
+                    title: "Eliminar descarga offline",
+                    message: `¿Eliminar la descarga offline de «${record.title}»?`,
+                    confirmLabel: "Eliminar",
+                    action: () => {
                       void getOfflineStore().deleteTrack(record.trackId).catch((error: unknown) => {
                         console.error("Offline track deletion failed.", error);
                       });
-                    }
-                  }}
+                    },
+                  })}
                 >
                   Eliminar
                 </button>
@@ -183,7 +224,8 @@ export default function DownloadsView() {
                       </span>
                       {record.downloadState === "error" && (
                         <button
-                          className="icon-button"
+                          type="button"
+                          className="button button-secondary button-sm"
                           aria-label={`Quitar descarga fallida de ${record.title}`}
                           onClick={() => {
                             void getOfflineStore().deleteTrack(record.trackId)
@@ -221,16 +263,20 @@ export default function DownloadsView() {
                     </span>
                   </div>
                   <button
-                    className="icon-button"
+                    type="button"
+                    className="button button-secondary button-sm"
                     aria-label={`Quitar playlist ${playlist.name} de descargas offline`}
-                    onClick={() => {
-                      if (window.confirm(`¿Quitar “${playlist.name}” de las playlists offline?`)) {
+                    onClick={() => setPendingConfirm({
+                      title: "Quitar playlist offline",
+                      message: `¿Quitar «${playlist.name}» de las playlists offline?`,
+                      confirmLabel: "Quitar playlist",
+                      action: () => {
                         void getOfflineStore().deletePlaylist(playlist.playlistId)
                           .catch((error: unknown) => {
                             console.error("Offline playlist deletion failed.", error);
                           });
-                      }
-                    }}
+                      },
+                    })}
                   >
                     Quitar
                   </button>
@@ -244,14 +290,29 @@ export default function DownloadsView() {
       <div className="collection-heading">
         <h2>Descargar pistas autorizadas</h2>
       </div>
-      {candidates.length === 0 && !catalogError && completed.length === 0 && (
-        <p role="status">No hay pistas disponibles para descargar.</p>
+      {candidates.length === 0 && !catalogError && (
+        <p role="status">
+          {normalizedFilter ? "No hay pistas del catálogo que coincidan con tu filtro." : "No hay pistas adicionales disponibles para descargar."}
+        </p>
       )}
       {candidates.length > 0 && (
         <ul className="track-list" aria-label="Pistas que se pueden descargar">
           {candidates.map((track) => <TrackRow key={track.id} track={track} />)}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        title={pendingConfirm?.title ?? ""}
+        message={pendingConfirm?.message ?? ""}
+        confirmLabel={pendingConfirm?.confirmLabel ?? "Confirmar"}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          const action = pendingConfirm?.action;
+          setPendingConfirm(null);
+          action?.();
+        }}
+      />
     </section>
   );
 }

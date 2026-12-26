@@ -285,10 +285,39 @@ a {
   background: rgb(255 255 255 / 4%);
 }
 
+.button-ghost {
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sv-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.button-ghost:hover {
+  background: rgb(242 238 232 / 8%);
+  color: var(--sv-text);
+}
+
+.button-sm {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-feedback {
+  margin: 4px 0 0;
+  color: var(--sv-text-muted);
+  font-size: 13px;
+}
+
 .layout-toggle-btn {
   display: inline-grid;
-  width: 38px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 0;
   border-radius: 999px;
@@ -345,11 +374,106 @@ a {
 }
 
 .track-play {
+  position: relative;
+  overflow: hidden;
   width: 44px;
   height: 44px;
   border-radius: var(--sv-radius-sm);
   color: var(--sv-text);
   box-shadow: 0 6px 14px rgb(0 0 0 / 35%);
+}
+
+.track-play img,
+.catalog-card-cover > img,
+.discover-card-cover > img,
+.hero-album-cover > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.track-play-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(12 13 16 / 46%);
+  opacity: 0;
+  transition: opacity var(--sv-transition);
+}
+
+.track-row:hover .track-play-overlay,
+.track-row.is-current .track-play-overlay,
+.track-play:focus-visible .track-play-overlay {
+  opacity: 1;
+}
+
+.catalog-card-title-link {
+  color: inherit;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog-card-title-link:hover {
+  text-decoration: underline;
+}
+
+.confirm-sheet,
+.shortcuts-sheet {
+  max-width: 460px;
+}
+
+.confirm-dialog-desc {
+  margin: 0;
+}
+
+.shortcuts-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--sv-border);
+}
+
+.shortcut-row:last-child {
+  border-bottom: 0;
+}
+
+.shortcut-row dt {
+  flex: 0 0 auto;
+}
+
+.shortcut-row kbd {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid var(--sv-border-strong);
+  border-radius: 6px;
+  background: var(--sv-surface-raised);
+  color: var(--sv-text);
+  font-family: var(--sv-font-mono);
+  font-size: 12px;
+}
+
+.shortcut-row dd {
+  margin: 0;
+  color: var(--sv-text-muted);
+  font-size: 13px;
+  text-align: right;
+}
+
+.downloads-filter {
+  margin: 12px 0 18px;
+  max-width: 420px;
 }
 
 .track-play:hover {

@@ -118,7 +118,11 @@ function AlbumViewContent({
           }}
           aria-hidden="true"
         >
-          <IconDisc size={58} />
+          {firstTrack.coverUrl ? (
+            <img src={firstTrack.coverUrl} alt="" />
+          ) : (
+            <IconDisc size={58} />
+          )}
         </div>
         <div className="hero-copy">
           <p className="eyebrow">{offlineMode ? "Álbum · Offline" : "Álbum"}</p>

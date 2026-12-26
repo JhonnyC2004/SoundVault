@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
+import ConfirmDialog from "./ConfirmDialog";
 import { IconFolder, IconPlus, IconUpload, IconX } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
@@ -299,6 +300,13 @@ export function PlaylistDetailView({
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [detailRetryKey, setDetailRetryKey] = useState(0);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    danger?: boolean;
+    action: () => void;
+  } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -416,16 +424,24 @@ export function PlaylistDetailView({
   };
 
   const deletePlaylist = (): void => {
-    if (!isOwner || !window.confirm("¿Eliminar esta playlist? Los archivos de audio no se borrarán.")) {
+    if (!isOwner) {
       return;
     }
-    setSaving(true);
-    setError(null);
-    void getPlaylistService().delete(playlistId).then(() => {
-      navigate("/library");
-    }).catch((requestError: unknown) => {
-      setError(messageFromError(requestError, "No se pudo eliminar la playlist."));
-      setSaving(false);
+    setPendingConfirm({
+      title: "Eliminar playlist",
+      message: "¿Eliminar esta playlist? Los archivos de audio no se borrarán.",
+      confirmLabel: "Eliminar playlist",
+      danger: true,
+      action: () => {
+        setSaving(true);
+        setError(null);
+        void getPlaylistService().delete(playlistId).then(() => {
+          navigate("/library");
+        }).catch((requestError: unknown) => {
+          setError(messageFromError(requestError, "No se pudo eliminar la playlist."));
+          setSaving(false);
+        });
+      },
     });
   };
 
@@ -444,15 +460,23 @@ export function PlaylistDetailView({
   };
 
   const removeTrack = (trackId: string, title: string): void => {
-    if (!canEdit || !window.confirm(`¿Quitar “${title}” de esta playlist?`)) {
+    if (!canEdit) {
       return;
     }
-    setSaving(true);
-    setError(null);
-    void getPlaylistService().removeTrack(playlistId, trackId).then(refreshTracks)
-      .catch((requestError: unknown) => {
-        setError(messageFromError(requestError, "No se pudo quitar la pista."));
-      }).finally(() => setSaving(false));
+    setPendingConfirm({
+      title: "Quitar pista",
+      message: `¿Quitar «${title}» de esta playlist?`,
+      confirmLabel: "Quitar pista",
+      danger: true,
+      action: () => {
+        setSaving(true);
+        setError(null);
+        void getPlaylistService().removeTrack(playlistId, trackId).then(refreshTracks)
+          .catch((requestError: unknown) => {
+            setError(messageFromError(requestError, "No se pudo quitar la pista."));
+          }).finally(() => setSaving(false));
+      },
+    });
   };
 
   const addMember = (event: FormEvent<HTMLFormElement>): void => {
@@ -473,16 +497,24 @@ export function PlaylistDetailView({
   };
 
   const removeMember = (userId: string): void => {
-    if (!isOwner || !window.confirm("¿Quitar a este miembro de la playlist?")) {
+    if (!isOwner) {
       return;
     }
-    setSaving(true);
-    setError(null);
-    void getPlaylistService().removeMember(playlistId, userId).then(() => {
-      setMembers((current) => current.filter((member) => member.userId !== userId));
-    }).catch((requestError: unknown) => {
-      setError(messageFromError(requestError, "No se pudo quitar al miembro."));
-    }).finally(() => setSaving(false));
+    setPendingConfirm({
+      title: "Quitar miembro",
+      message: "¿Quitar a este miembro de la playlist?",
+      confirmLabel: "Quitar miembro",
+      danger: true,
+      action: () => {
+        setSaving(true);
+        setError(null);
+        void getPlaylistService().removeMember(playlistId, userId).then(() => {
+          setMembers((current) => current.filter((member) => member.userId !== userId));
+        }).catch((requestError: unknown) => {
+          setError(messageFromError(requestError, "No se pudo quitar al miembro."));
+        }).finally(() => setSaving(false));
+      },
+    });
   };
 
   const downloadPlaylist = (): void => {
@@ -496,22 +528,24 @@ export function PlaylistDetailView({
     const freeSpace = offline.storage.availableBytes === null
       ? "desconocido"
       : formatBytes(offline.storage.availableBytes);
-    if (!window.confirm(
-      `Descargar ${tracks.length} pistas (${formatBytes(estimatedBytes)} aprox.). `
-      + `Espacio disponible estimado: ${freeSpace}. ¿Continuar?`,
-    )) {
-      return;
-    }
-    setDownloadingPlaylist(true);
-    setError(null);
-    void getOfflineStore().downloadPlaylist({
-      id: playlist.id,
-      name: playlist.name,
-      visibility: playlist.visibility,
-      updatedAt: playlist.updatedAt,
-    }, tracks.map(({ track }) => track)).catch((downloadError: unknown) => {
-      setError(messageFromError(downloadError, "No se pudo completar la descarga offline."));
-    }).finally(() => setDownloadingPlaylist(false));
+    setPendingConfirm({
+      title: "Descargar playlist offline",
+      message: `Se descargarán ${tracks.length} pistas (${formatBytes(estimatedBytes)} aprox.). Espacio disponible estimado: ${freeSpace}.`,
+      confirmLabel: "Descargar",
+      danger: false,
+      action: () => {
+        setDownloadingPlaylist(true);
+        setError(null);
+        void getOfflineStore().downloadPlaylist({
+          id: playlist.id,
+          name: playlist.name,
+          visibility: playlist.visibility,
+          updatedAt: playlist.updatedAt,
+        }, tracks.map(({ track }) => track)).catch((downloadError: unknown) => {
+          setError(messageFromError(downloadError, "No se pudo completar la descarga offline."));
+        }).finally(() => setDownloadingPlaylist(false));
+      },
+    });
   };
 
   const available = availableTracks.filter((track) => !existingTrackIds.has(track.id));
@@ -685,12 +719,13 @@ export function PlaylistDetailView({
                       <span className="track-position" aria-hidden="true">{index + 1}</span>
                       {canEdit && (
                         <button
+                          type="button"
                           className="icon-button"
                           aria-label={`Quitar ${track.title} de la playlist`}
                           disabled={saving || savingOrder}
                           onClick={() => removeTrack(track.id, track.title)}
                         >
-                          ×
+                          <IconX size={16} />
                         </button>
                       )}
                     </>
@@ -711,12 +746,13 @@ export function PlaylistDetailView({
                     <span>{member.displayName} · {formatPlaylistRole(member.role)}</span>
                     {isOwner && (
                       <button
+                        type="button"
                         className="icon-button"
                         aria-label={`Quitar a ${member.displayName} de la playlist`}
                         disabled={saving}
                         onClick={() => removeMember(member.userId)}
                       >
-                        ×
+                        <IconX size={16} />
                       </button>
                     )}
                   </li>
@@ -754,6 +790,19 @@ export function PlaylistDetailView({
           )}
         </>
       )}
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        title={pendingConfirm?.title ?? ""}
+        message={pendingConfirm?.message ?? ""}
+        confirmLabel={pendingConfirm?.confirmLabel ?? "Confirmar"}
+        danger={pendingConfirm?.danger ?? true}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          const action = pendingConfirm?.action;
+          setPendingConfirm(null);
+          action?.();
+        }}
+      />
     </section>
   );
 }

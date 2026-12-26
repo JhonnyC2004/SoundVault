@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { IconX } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 import type { PublicTrack } from "../schemas/track";
@@ -143,11 +144,12 @@ export default function FavoritesView({
                 showFavorite={false}
                 actions={(
                   <button
+                    type="button"
                     className="icon-button"
                     aria-label={`Quitar ${track.title} de favoritos`}
                     onClick={() => removeFavorite(track.id)}
                   >
-                    ×
+                    <IconX size={16} />
                   </button>
                 )}
               />

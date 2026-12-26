@@ -23,7 +23,7 @@ import {
   loadSearchHistory,
   removeSearchHistoryItem,
 } from "../utils/search-history";
-import { IconDownload, IconPause, IconPlay, IconPlus } from "./Icons";
+import { IconDownload, IconPause, IconPlay, IconPlus, IconX } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 
@@ -382,7 +382,7 @@ export default function SearchView({
                   aria-label={`Quitar ${term} del historial`}
                   onClick={() => setRecentQueries(removeSearchHistoryItem(term))}
                 >
-                  ×
+                  <IconX size={14} />
                 </button>
               </div>
             ))}

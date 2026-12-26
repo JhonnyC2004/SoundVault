@@ -85,6 +85,7 @@ export default function TrackRow({
   return (
     <li className={isCurrent ? "track-row is-current" : "track-row"} {...rowProps}>
       <button
+        type="button"
         className="track-play"
         aria-label={isPlayingCurrent ? `Pausar ${track.title}` : `Reproducir ${track.title}`}
         style={{
@@ -92,7 +93,18 @@ export default function TrackRow({
         }}
         onClick={playOrToggle}
       >
-        {isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
+        {track.coverUrl ? (
+          <>
+            <img src={track.coverUrl} alt="" loading="lazy" />
+            <span className="track-play-overlay" aria-hidden="true">
+              {isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
+            </span>
+          </>
+        ) : isPlayingCurrent ? (
+          <IconPause size={16} />
+        ) : (
+          <IconPlay size={16} />
+        )}
       </button>
       <div className="track-info">
         <strong>{track.title}</strong>
