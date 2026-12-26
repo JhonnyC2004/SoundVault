@@ -23,7 +23,7 @@ import {
   loadSearchHistory,
   removeSearchHistoryItem,
 } from "../utils/search-history";
-import { IconDownload, IconPause, IconPlay } from "./Icons";
+import { IconDownload, IconPause, IconPlay, IconPlus } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 
@@ -467,11 +467,12 @@ export default function SearchView({
                     <div className="track-actions">
                       <button
                         type="button"
-                        className="button button-secondary audius-play-chip"
-                        onClick={() => audiusPlayer.playFromQueue(audiusItems, index)}
+                        className="icon-button"
+                        aria-label={`Añadir ${track.title} a la cola de Audius`}
+                        title="Añadir a la cola"
+                        onClick={() => audiusPlayer.addToQueue(track)}
                       >
-                        {isPlayingCurrent ? <IconPause size={14} /> : <IconPlay size={14} />}
-                        <span>{isPlayingCurrent ? "Pausa" : "Escuchar"}</span>
+                        <IconPlus size={18} />
                       </button>
                       {track.isDownloadable && (
                         <a

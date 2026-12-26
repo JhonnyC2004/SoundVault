@@ -18,7 +18,6 @@ import {
   IconChevronUp,
   IconDisc,
   IconDownload,
-  IconExpand,
   IconGrid,
   IconHeart,
   IconHome,
@@ -882,9 +881,6 @@ function BottomPlayer({
           onClick={onOpenEqualizer}
         >
           <IconSliders size={18} />
-        </button>
-        <button type="button" className="icon-button" aria-label="Expandir reproductor" onClick={onOpenExpanded}>
-          <IconExpand size={17} />
         </button>
         <button type="button" className="icon-button queue-toggle" aria-label="Mostrar cola y letras" onClick={onTogglePanel}>
           <IconQueue size={19} />

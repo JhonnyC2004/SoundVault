@@ -1,5 +1,7 @@
 import {
+  useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ChangeEvent,
@@ -41,6 +43,8 @@ export default function LocalAudioView({
   navigate: (path: string) => void;
 }) {
   const [readingMeta, setReadingMeta] = useState(false);
+  const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
+  const lyricLineRefs = useRef(new Map<number, HTMLElement>());
   const player = getLocalFilePlayer();
   const state = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
   const tracks = state.tracks;
@@ -140,6 +144,19 @@ export default function LocalAudioView({
   const activeLyricIdx = parsedLyrics?.synced
     ? findActiveLyricIndex(parsedLyrics.lines, state.currentTime * 1000)
     : -1;
+
+  useEffect(() => {
+    if (activeLyricIdx < 0) {
+      return;
+    }
+    const element = lyricLineRefs.current.get(activeLyricIdx);
+    const container = lyricsContainerRef.current;
+    if (!element || !container) {
+      return;
+    }
+    const targetTop = element.offsetTop - container.clientHeight * 0.34;
+    container.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+  }, [activeLyricIdx]);
 
   const palette = deriveAmbientPalette(activeTrack?.album ?? activeTrack?.artist ?? activeTrack?.title ?? "local");
 
@@ -253,7 +270,11 @@ export default function LocalAudioView({
       )}
 
       {parsedLyrics && parsedLyrics.lines.length > 0 && (
-        <div className="local-lyrics-card" aria-label="Letras de la pista local">
+        <div
+          ref={lyricsContainerRef}
+          className="local-lyrics-card"
+          aria-label="Letras de la pista local"
+        >
           {parsedLyrics.lines.map((line, index) => {
             const isActive = parsedLyrics.synced && index === activeLyricIdx;
             const distance = parsedLyrics.synced && activeLyricIdx >= 0
@@ -273,6 +294,13 @@ export default function LocalAudioView({
               <button
                 type="button"
                 key={line.id}
+                ref={(node) => {
+                  if (node) {
+                    lyricLineRefs.current.set(index, node);
+                  } else {
+                    lyricLineRefs.current.delete(index);
+                  }
+                }}
                 className={isActive ? "lyric-line local-lyric-line is-active" : "lyric-line local-lyric-line"}
                 style={blurLevel > 0 ? { filter: `blur(${blurLevel}px)` } : undefined}
                 onClick={() => player.seek(line.startMs / 1000)}

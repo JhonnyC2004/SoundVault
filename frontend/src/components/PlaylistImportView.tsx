@@ -24,7 +24,6 @@ export default function PlaylistImportView({
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
 
   const handleFile = (event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
@@ -49,7 +48,6 @@ export default function PlaylistImportView({
     }
     setBusy(true);
     setError(null);
-    setStatus(null);
     void getCatalogService().listTracks().then((catalog) => {
       const matched = matchImportedTracks(imported, catalog);
       setResults(matched);
@@ -69,7 +67,6 @@ export default function PlaylistImportView({
     }
     setCreating(true);
     setError(null);
-    setStatus(null);
     void getPlaylistService().create({
       name: playlistName.trim() || "Lista importada",
       description: "Creada a partir de metadatos coincidentes del catálogo autorizado.",
@@ -134,7 +131,6 @@ export default function PlaylistImportView({
         </label>
 
         {error && <p className="notice-error" role="alert">{error}</p>}
-        {status && <p className="share-feedback" role="status">{status}</p>}
 
         <div className="form-actions">
           <button

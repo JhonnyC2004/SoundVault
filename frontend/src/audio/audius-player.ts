@@ -61,6 +61,13 @@ export class AudiusPlayerService {
     this.playTrack(target);
   }
 
+  addToQueue(track: AudiusTrackItem): void {
+    if (this.state.queue.some((item) => item.id === track.id)) {
+      return;
+    }
+    this.update({ queue: [...this.state.queue, track] });
+  }
+
   playTrack(track: AudiusTrackItem): void {
     if (this.state.track?.id === track.id) {
       this.togglePlayback();
