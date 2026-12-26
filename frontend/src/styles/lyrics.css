@@ -1,0 +1,513 @@
+/* ---------- 60 fps Synced Lyrics View ---------- */
+
+.lyrics-view {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+  gap: 8px;
+}
+
+.lyrics-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.lyrics-sync-controls,
+.lyrics-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lyrics-chip-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 7%);
+  color: rgb(255 255 255 / 86%);
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color var(--sv-transition), border-color var(--sv-transition);
+}
+
+.lyrics-chip-btn:hover {
+  background: rgb(255 255 255 / 14%);
+}
+
+.lyrics-chip-btn.active {
+  border-color: var(--sv-accent);
+  background: var(--sv-accent-soft);
+  color: var(--sv-accent-bright);
+}
+
+.lyrics-offset-label {
+  min-width: 40px;
+  color: rgb(255 255 255 / 68%);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.lyrics-tool-icon {
+  min-width: 34px;
+  min-height: 34px;
+  color: rgb(255 255 255 / 78%);
+}
+
+.lyrics-lang-select {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  color: rgb(255 255 255 / 88%);
+  font-size: 11.5px;
+  font-weight: 620;
+  cursor: pointer;
+}
+
+.lyric-translation {
+  display: block;
+  margin-top: 3px;
+  color: rgb(255 255 255 / 62%);
+  font-size: 0.62em;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+
+.lyrics-scroll {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 36px 8px 96px;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 88%, transparent 100%);
+  scrollbar-width: none;
+}
+
+.lyrics-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.lyric-line {
+  display: block;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: rgb(242 238 232 / 64%);
+  text-align: left;
+  font-size: clamp(21px, 4.5vw, 27px);
+  font-weight: 760;
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  transform-origin: left center;
+  transform: scale(0.97);
+  transition: color 240ms ease, filter 280ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease;
+}
+
+.lyrics-view.is-compact .lyric-line {
+  font-size: 18px;
+}
+
+.lyric-line:hover {
+  filter: none !important;
+  color: var(--sv-text);
+}
+
+.lyric-line.is-past {
+  color: rgb(242 238 232 / 54%);
+}
+
+.lyric-line.is-active {
+  color: #f7f3ed;
+  transform: scale(1);
+}
+
+.lyric-line.is-plain {
+  color: rgb(242 238 232 / 86%);
+  font-size: clamp(18px, 3.8vw, 22px);
+  font-weight: 600;
+  transform: none;
+  cursor: default;
+}
+
+.lyric-word {
+  --sv-word-progress: 0%;
+  background: linear-gradient(
+    90deg,
+    #fff var(--sv-word-progress),
+    rgb(255 255 255 / 44%) var(--sv-word-progress)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lyric-line:not(.is-active) .lyric-word {
+  background: none;
+  color: inherit;
+}
+
+.lyric-instrumental {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 2px;
+  opacity: 0.35;
+  transition: opacity 280ms ease;
+}
+
+.lyric-instrumental.is-active {
+  opacity: 1;
+}
+
+.lyric-instrumental span {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.lyric-instrumental.is-active span {
+  animation: sv-inst-pulse 1.2s ease-in-out infinite;
+}
+
+.lyric-instrumental.is-active span:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.lyric-instrumental.is-active span:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+@keyframes sv-inst-pulse {
+  0%, 100% {
+    opacity: 0.38;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.lyrics-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  height: 100%;
+  padding: 24px 16px;
+  color: rgb(255 255 255 / 72%);
+  text-align: center;
+}
+
+.lyrics-empty h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 18px;
+}
+
+.lyrics-empty p {
+  margin: 0;
+  max-width: 280px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.lyrics-notice {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.lyrics-source-note {
+  margin: 0;
+  color: rgb(255 255 255 / 50%);
+  font-size: 11px;
+  text-align: center;
+}
+
+/* ---------- Lyrics Editor & Share Card Sheets ---------- */
+
+.lyrics-editor-sheet,
+.lyrics-share-sheet {
+  width: min(560px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+.lyrics-editor-row {
+  display: grid;
+  grid-template-columns: 1.2fr 0.7fr 0.9fr;
+  gap: 10px;
+}
+
+.lyrics-editor-row input,
+.lyrics-editor-row select,
+.lyrics-editor-textarea-label textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--sv-border-strong);
+  border-radius: var(--sv-radius-sm);
+  background: var(--sv-bg-elevated);
+  color: var(--sv-text);
+}
+
+.lyrics-editor-textarea-label {
+  display: grid;
+  gap: 7px;
+  color: var(--sv-text-muted);
+  font-size: 13px;
+}
+
+.lyrics-editor-textarea-label textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.share-card-preview {
+  display: grid;
+  gap: 8px;
+  padding: 24px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: var(--sv-radius-md);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 45%);
+}
+
+.share-card-track {
+  font-size: 16px;
+  font-weight: 740;
+}
+
+.share-card-artist {
+  color: rgb(255 255 255 / 68%);
+  font-size: 12.5px;
+}
+
+.share-card-lines {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+}
+
+.share-card-lines p {
+  margin: 0;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 760;
+  line-height: 1.25;
+}
+
+.share-card-empty {
+  color: rgb(255 255 255 / 50%) !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+}
+
+.share-card-brand {
+  color: var(--sv-accent-bright);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.share-line-picker {
+  display: grid;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-line-option {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius-sm);
+  background: rgb(255 255 255 / 3%);
+  color: var(--sv-text-muted);
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color var(--sv-transition), border-color var(--sv-transition), color var(--sv-transition);
+}
+
+.share-line-option.active {
+  border-color: var(--sv-accent);
+  background: var(--sv-accent-soft);
+  color: var(--sv-text);
+}
+
+.share-feedback {
+  margin: 0;
+  color: var(--sv-accent-bright);
+  font-size: 12.5px;
+}
+
+.form-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sheet-queue-stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.sheet-queue-stage h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.sheet-queue-list {
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.sheet-empty {
+  color: rgb(255 255 255 / 66%);
+}
+
+.sheet-footer {
+  display: grid;
+  gap: 14px;
+}
+
+.sheet-track-meta {
+  display: grid;
+  gap: 4px;
+}
+
+.sheet-track-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--sv-font-display);
+  font-size: clamp(24px, 4vw, 32px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.sheet-artist-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(255 255 255 / 74%);
+  font-size: 15.5px;
+  cursor: pointer;
+}
+
+.sheet-artist-link:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.sheet-progress {
+  display: grid;
+  gap: 6px;
+}
+
+.sheet-progress input {
+  width: 100%;
+}
+
+.sheet-progress-times {
+  display: flex;
+  justify-content: space-between;
+  color: rgb(255 255 255 / 68%);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-transport {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+}
+
+.sheet-play-btn {
+  display: grid;
+  width: 68px;
+  height: 68px;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sv-text);
+  color: var(--sv-accent-ink);
+  cursor: pointer;
+  box-shadow: var(--sv-shadow-elev);
+  transition: transform var(--sv-transition);
+}
+
+.sheet-play-btn:hover {
+  transform: scale(1.05);
+}
+
+.sheet-play-btn:active {
+  transform: scale(0.95);
+}
+
+.sheet-volume {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.sheet-volume input {
+  width: 100%;
+}
+
+.sheet-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 7%);
+}
+
+.sheet-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 255 255 / 72%);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--sv-transition), color var(--sv-transition);
+}
+
+.sheet-mode-tab.active {
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+}
+

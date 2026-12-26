@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 
+import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
+import { IconFolder, IconPlus, IconUpload, IconX } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 import type { PublicTrack } from "../schemas/track";
@@ -60,8 +63,13 @@ export function LibraryView({
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const createDialogRef = useAccessibleDialog({
+    open: createOpen,
+    onClose: () => setCreateOpen(false),
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -89,6 +97,7 @@ export function LibraryView({
       description: description.trim() ? description : undefined,
       visibility,
     }).then((playlist) => {
+      setCreateOpen(false);
       navigate(`/playlists/${playlist.id}`);
     }).catch((requestError: unknown) => {
       setError(messageFromError(requestError, "No se pudo crear la playlist."));
@@ -112,9 +121,33 @@ export function LibraryView({
 
   return (
     <section aria-labelledby="library-heading">
-      <p className="eyebrow">Tu música</p>
-      <h1 id="library-heading">Biblioteca</h1>
-      <p className="section-description">Organiza y comparte playlists.</p>
+      <div className="section-heading">
+        <div>
+          <h1 id="library-heading">Biblioteca</h1>
+        </div>
+        <button
+          type="button"
+          className="button button-primary"
+          onClick={() => setCreateOpen(true)}
+        >
+          <IconPlus size={16} />
+          <span>Nueva playlist</span>
+        </button>
+      </div>
+      <p className="section-description">Organiza tus playlists, importa listas o abre archivos locales.</p>
+      <div className="library-toolbar">
+        <RouteLink href="/import" navigate={navigate} className="button button-secondary shortcut-pill">
+          <IconUpload size={16} />
+          <span>Importar playlist</span>
+        </RouteLink>
+        <RouteLink href="/local" navigate={navigate} className="button button-secondary shortcut-pill">
+          <IconFolder size={16} />
+          <span>Música local</span>
+        </RouteLink>
+        <RouteLink href="/favorites" navigate={navigate} className="button button-secondary shortcut-pill">
+          <span>Ver favoritos</span>
+        </RouteLink>
+      </div>
       {error && (
         <div className="notice notice-error notice-with-action" role="alert">
           <span>{error}</span>
@@ -128,52 +161,12 @@ export function LibraryView({
         </div>
       )}
 
-      <form className="playlist-create-form" onSubmit={createPlaylist}>
-        <h2>Crear playlist</h2>
-        <label>
-          Nombre
-          <input
-            required
-            maxLength={100}
-            value={name}
-            onChange={(event) => setName(event.currentTarget.value)}
-          />
-        </label>
-        <label>
-          Descripción
-          <textarea
-            maxLength={500}
-            value={description}
-            onChange={(event) => setDescription(event.currentTarget.value)}
-          />
-        </label>
-        <label>
-          Visibilidad
-          <select
-            value={visibility}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              if (value === "PRIVATE" || value === "PUBLIC") {
-                setVisibility(value);
-              }
-            }}
-          >
-            <option value="PRIVATE">Privada</option>
-            <option value="PUBLIC">Pública</option>
-          </select>
-        </label>
-        <button className="button button-primary" disabled={creating || !name.trim()}>
-          {creating ? "Creando…" : "Crear playlist"}
-        </button>
-      </form>
-
       <div className="collection-heading">
         <h2>Playlists disponibles</h2>
-        <RouteLink href="/favorites" navigate={navigate}>Ver favoritos</RouteLink>
       </div>
       {loading && <p role="status">Cargando playlists…</p>}
       {!loading && !error && playlists.length === 0 && (
-        <p className="empty-state">Todavía no hay playlists en tu biblioteca.</p>
+        <p className="empty-state">Todavía no hay playlists en tu biblioteca. Pulsa «Nueva playlist» para empezar.</p>
       )}
       {!loading && playlists.length > 0 && (
         <ul className="playlist-list">
@@ -192,12 +185,88 @@ export function LibraryView({
       )}
       {nextCursor && (
         <button
+          type="button"
           className="button button-secondary load-more"
           disabled={loadingMore}
           onClick={loadMore}
         >
           {loadingMore ? "Cargando…" : "Cargar más"}
         </button>
+      )}
+
+      {createOpen && createPortal(
+        <div
+          className="eq-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-playlist-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setCreateOpen(false);
+            }
+          }}
+        >
+          <div ref={createDialogRef} tabIndex={-1} className="eq-sheet">
+            <header className="eq-header">
+              <div>
+                <h2 id="create-playlist-title">Nueva playlist</h2>
+                <span className="eq-subtitle">Crea una colección en tu biblioteca</span>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Cerrar creación de playlist"
+                onClick={() => setCreateOpen(false)}
+              >
+                <IconX size={20} />
+              </button>
+            </header>
+            <form className="feedback-form" onSubmit={createPlaylist}>
+              <label className="filter-field">
+                Nombre
+                <input
+                  required
+                  maxLength={100}
+                  value={name}
+                  onChange={(event) => setName(event.currentTarget.value)}
+                />
+              </label>
+              <label className="lyrics-editor-textarea-label">
+                Descripción
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={description}
+                  onChange={(event) => setDescription(event.currentTarget.value)}
+                />
+              </label>
+              <label className="filter-field">
+                Visibilidad
+                <select
+                  value={visibility}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    if (value === "PRIVATE" || value === "PUBLIC") {
+                      setVisibility(value);
+                    }
+                  }}
+                >
+                  <option value="PRIVATE">Privada</option>
+                  <option value="PUBLIC">Pública</option>
+                </select>
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="button button-primary" disabled={creating || !name.trim()}>
+                  {creating ? "Creando…" : "Crear playlist"}
+                </button>
+                <button type="button" className="button button-secondary" onClick={() => setCreateOpen(false)}>
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body,
       )}
     </section>
   );

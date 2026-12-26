@@ -1,0 +1,238 @@
+/* ---------- Responsive: Tablet ---------- */
+
+@media (max-width: 1000px) {
+  .app-shell,
+  .app-shell.panel-visible {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    padding: 20px 10px calc(var(--sv-player-height) + 20px);
+  }
+
+  .sidebar > a {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .brand-name,
+  .nav-label,
+  .sidebar-feedback-btn {
+    display: none;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .side-panel {
+    position: fixed;
+    z-index: 9;
+    top: 0;
+    right: 0;
+    bottom: var(--sv-player-height);
+    width: min(360px, calc(100vw - 76px));
+    height: auto;
+    box-shadow: -20px 0 50px rgb(0 0 0 / 50%);
+  }
+
+  .bottom-player {
+    grid-template-columns: minmax(150px, 1fr) minmax(240px, 1.4fr) auto;
+    gap: 12px;
+    padding: 10px 16px;
+  }
+
+  .volume-control {
+    display: none;
+  }
+}
+
+/* ---------- Responsive: Mobile (Floating Mini-Player + Bottom Tab Bar) ---------- */
+
+@media (max-width: 640px) {
+  .app-shell,
+  .app-shell.panel-visible {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: fixed;
+    z-index: 12;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    height: var(--sv-mobile-nav-height);
+    align-items: center;
+    padding: 0 6px;
+    border-top: 1px solid var(--sv-border);
+    border-right: 0;
+    background: rgb(8 11 18 / 90%);
+  }
+
+  .sidebar > a {
+    display: none;
+  }
+
+  .nav-links {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    width: 100%;
+    gap: 2px;
+  }
+
+  .nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-width: 44px;
+    min-height: 52px;
+    padding: 4px 2px;
+    border-radius: 10px;
+  }
+
+  .nav-label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+  }
+
+  .nav-item.is-active,
+  .nav-links [aria-current="page"] {
+    background: transparent;
+    color: var(--sv-accent-bright);
+  }
+
+  .main-content {
+    grid-column: 1;
+    padding: 28px 16px calc(var(--sv-mobile-nav-height) + 92px);
+  }
+
+  .side-panel {
+    top: 0;
+    right: 0;
+    bottom: calc(var(--sv-mobile-nav-height) + 74px);
+    width: min(100vw, 420px);
+  }
+
+  .bottom-player {
+    right: 10px;
+    bottom: calc(var(--sv-mobile-nav-height) + 8px);
+    left: 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    min-height: 66px;
+    padding: 8px 10px;
+    border: 1px solid var(--sv-border-strong);
+    border-radius: 16px;
+    box-shadow: var(--sv-shadow-float);
+  }
+
+  .cover-placeholder {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .control-buttons {
+    gap: 0;
+  }
+
+  .control-buttons .icon-button {
+    min-width: 36px;
+    min-height: 40px;
+  }
+
+  .control-buttons .icon-button:first-child,
+  .control-buttons .icon-button:last-child {
+    display: none;
+  }
+
+  .play-button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .now-playing {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .player-controls {
+    display: contents;
+  }
+
+  .control-buttons {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .progress-controls {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-top: 2px;
+  }
+
+  .progress-controls span {
+    display: none;
+  }
+
+  .player-extras {
+    display: none;
+  }
+
+  .track-row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .track-actions {
+    grid-column: 2 / -1;
+    justify-content: flex-end;
+  }
+
+  .catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .search-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .filter-field {
+    max-width: none;
+  }
+
+  .member-form,
+  .add-track-form {
+    grid-template-columns: 1fr;
+  }
+
+  .storage-summary {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .add-track-form label {
+    grid-column: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+

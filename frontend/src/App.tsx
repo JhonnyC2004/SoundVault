@@ -19,7 +19,6 @@ import {
   IconDisc,
   IconDownload,
   IconExpand,
-  IconFolder,
   IconGrid,
   IconHeart,
   IconHome,
@@ -37,7 +36,6 @@ import {
   IconShuffle,
   IconSliders,
   IconTimer,
-  IconUpload,
   IconVolume,
   IconVolumeMute,
   IconWifiOff,
@@ -276,6 +274,11 @@ function TrackCatalog({
       {!loading && !error && !usingOfflineCatalog && (
         <DiscoverSection navigate={onNavigate} />
       )}
+      {!loading && !error && tracks.length > 0 && (
+        <div className="collection-heading">
+          <h2>Todas las pistas</h2>
+        </div>
+      )}
       {!loading && !error && tracks.length === 0 && (
         <p className="empty-state">No hay pistas disponibles en este momento.</p>
       )}
@@ -363,25 +366,7 @@ function MainRoute({
     return <SearchView navigate={navigate} />;
   }
   if (pathname === "/library") {
-    return (
-      <>
-        <div className="library-shortcuts">
-          <RouteLink href="/import" navigate={navigate}>
-            <span className="button button-secondary shortcut-pill">
-              <IconUpload size={16} />
-              <span>Importar playlist</span>
-            </span>
-          </RouteLink>
-          <RouteLink href="/local" navigate={navigate}>
-            <span className="button button-secondary shortcut-pill">
-              <IconFolder size={16} />
-              <span>Música local</span>
-            </span>
-          </RouteLink>
-        </div>
-        <LibraryView navigate={navigate} />
-      </>
-    );
+    return <LibraryView navigate={navigate} />;
   }
   if (pathname === "/import") {
     return <PlaylistImportView navigate={navigate} />;
