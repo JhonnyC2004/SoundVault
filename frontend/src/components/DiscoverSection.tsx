@@ -4,6 +4,7 @@ import type { PublicTrack } from "../schemas/track";
 import { getCatalogService, type DiscoverResponse } from "../services/catalog-service";
 import { playerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
+import { formatIsoDateEs } from "../utils/labels";
 import { IconDisc, IconPlay, IconRadio } from "./Icons";
 import RouteLink from "./RouteLink";
 
@@ -121,7 +122,7 @@ export default function DiscoverSection({
     <section className="discover-section" aria-label="Descubrimiento personalizado">
       <div className="discover-hero-row">
         <div>
-          <p className="eyebrow">Mix del día · {discover.dateKey}</p>
+          <p className="eyebrow">Mix del día · {formatIsoDateEs(discover.dateKey)}</p>
           <h2 className="discover-main-title">Para ti hoy</h2>
         </div>
         <button className="button button-primary discover-radio-btn" onClick={startRadio}>

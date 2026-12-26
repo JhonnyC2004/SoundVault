@@ -8,6 +8,7 @@ import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { getAudiusService } from "../services/audius-service";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
+import { formatRepeatMode } from "../utils/labels";
 import { handleTabListKeyDown } from "../utils/tablist";
 import {
   IconChevronDown,
@@ -341,7 +342,8 @@ export default function NowPlayingSheet({
             <button
               type="button"
               className={equalizerEnabled ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
-              aria-label="Abrir ecualizador"
+              aria-label="Abrir ecualizador y transiciones"
+              title="Ecualizador y transiciones"
               onClick={onOpenEqualizer}
             >
               <IconSliders size={19} />
@@ -643,6 +645,7 @@ export default function NowPlayingSheet({
               className={isCatalog && player.shuffle ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
               aria-label="Alternar reproducción aleatoria"
               aria-pressed={isCatalog && player.shuffle}
+              title={isCatalog ? "Reproducción aleatoria" : "Disponible solo en el catálogo de SoundVault"}
               disabled={!isCatalog}
               onClick={() => playerStore.setShuffle(!player.shuffle)}
             >
@@ -675,7 +678,10 @@ export default function NowPlayingSheet({
             <button
               type="button"
               className={isCatalog && player.repeatMode !== "off" ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
-              aria-label={`Repetir: ${player.repeatMode}`}
+              aria-label={`Repetir: ${formatRepeatMode(player.repeatMode)}`}
+              title={isCatalog
+                ? `Repetir: ${formatRepeatMode(player.repeatMode)}`
+                : "Disponible solo en el catálogo de SoundVault"}
               disabled={!isCatalog}
               onClick={() => playerStore.cycleRepeatMode()}
             >

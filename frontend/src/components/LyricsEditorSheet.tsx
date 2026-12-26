@@ -106,9 +106,9 @@ export default function LyricsEditorSheet({
                 value={format}
                 onChange={(event) => setFormat(event.currentTarget.value as LyricsFormat)}
               >
-                <option value="LRC">LRC (sincronizado)</option>
-                <option value="TTML">TTML (palabra/sílaba)</option>
-                <option value="PLAIN">Texto plano</option>
+                <option value="LRC">Sincronizada por línea (LRC)</option>
+                <option value="TTML">Sincronizada por palabra (TTML)</option>
+                <option value="PLAIN">Texto sin sincronizar</option>
               </select>
             </label>
             <label className="filter-field">
@@ -121,12 +121,13 @@ export default function LyricsEditorSheet({
               />
             </label>
             <label className="filter-field">
-              Offset (ms)
+              Ajuste de tiempo (ms)
               <input
                 type="number"
                 min={-10000}
                 max={10000}
                 step={50}
+                title="Valores negativos adelantan la letra; positivos la retrasan"
                 value={syncOffsetMs}
                 onChange={(event) => setSyncOffsetMs(Number(event.currentTarget.value) || 0)}
               />

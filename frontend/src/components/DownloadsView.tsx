@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { PublicTrack } from "../schemas/track";
 import { getCatalogService } from "../services/catalog-service";
 import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
+import { formatDownloadErrorCode } from "../utils/labels";
 import TrackRow from "./TrackRow";
 
 function formatBytes(bytes: number | null): string {
@@ -178,7 +179,7 @@ export default function DownloadsView() {
                         {record.downloadState === "downloading" && percent !== null
                           ? ` ${percent}%`
                           : ""}
-                        {record.errorCode ? ` · ${record.errorCode}` : ""}
+                        {record.errorCode ? ` · ${formatDownloadErrorCode(record.errorCode)}` : ""}
                       </span>
                       {record.downloadState === "error" && (
                         <button
@@ -216,7 +217,7 @@ export default function DownloadsView() {
                     <strong>{playlist.name}</strong>
                     <span>
                       {downloadLabel(playlist.downloadState)} · {playlist.expectedTrackCount} pistas
-                      {playlist.errorCode ? ` · ${playlist.errorCode}` : ""}
+                      {playlist.errorCode ? ` · ${formatDownloadErrorCode(playlist.errorCode)}` : ""}
                     </span>
                   </div>
                   <button

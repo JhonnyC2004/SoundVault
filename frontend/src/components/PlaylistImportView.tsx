@@ -94,6 +94,12 @@ export default function PlaylistImportView({
         Sube un archivo CSV/JSON exportado de Spotify o Apple Music (o pega líneas{" "}
         <code>Artista - Título</code>). SoundVault busca coincidencias exclusivamente en su catálogo autorizado.
       </p>
+      {auth.status !== "authenticated" && (
+        <p className="notice" role="status">
+          Puedes buscar coincidencias sin iniciar sesión; para guardar la playlist necesitarás tu cuenta.{" "}
+          <RouteLink href="/login" navigate={navigate}>Iniciar sesión</RouteLink>
+        </p>
+      )}
 
       <div className="playlist-create-form">
         <label>

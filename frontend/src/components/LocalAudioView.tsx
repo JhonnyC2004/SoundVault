@@ -145,11 +145,11 @@ export default function LocalAudioView({
 
   return (
     <section aria-labelledby="local-audio-heading">
-      <p className="eyebrow">100% en tu dispositivo · Etiquetas ID3v2 + LRC</p>
+      <p className="eyebrow">100% en tu dispositivo · Sin subir archivos</p>
       <h1 id="local-audio-heading">Música local</h1>
       <p className="section-description">
-        Abre archivos de audio (MP3, FLAC, WAV, M4A, OGG) junto con archivos <code>.lrc</code> opcionales del mismo nombre.
-        La reproducción continúa aunque navegues por otras secciones de SoundVault.
+        Abre archivos de audio (MP3, FLAC, WAV, M4A, OGG) junto con letras sincronizadas <code>.lrc</code> opcionales del mismo nombre.
+        Leemos título, artista, álbum y portada en tu navegador, y la reproducción continúa mientras navegas.
       </p>
 
       <div className="form-actions local-actions">

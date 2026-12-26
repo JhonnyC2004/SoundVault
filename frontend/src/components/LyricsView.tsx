@@ -417,8 +417,12 @@ function LyricsViewContent({
 
       {lyrics && (
         <p className="lyrics-source-note">
-          Fuente: {lyrics.source === "LRCLIB" ? "LRCLib (cacheada)" : lyrics.source}
-          {parsed?.syncMode === "word" ? " · sync palabra" : parsed?.syncMode === "line" ? " · sync línea" : ""}
+          Fuente: {lyrics.source === "LRCLIB" ? "LRCLib" : lyrics.source}
+          {parsed?.syncMode === "word"
+            ? " · Sincronización por palabra"
+            : parsed?.syncMode === "line"
+              ? " · Sincronización por línea"
+              : ""}
         </p>
       )}
 

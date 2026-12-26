@@ -65,6 +65,7 @@ import { getOfflineStore, useOfflineStore } from "./stores/offlineStore";
 import { playerStore, usePlayerStore } from "./stores/playerStore";
 import { deriveAmbientPalette } from "./utils/artwork-palette";
 import { groupOfflineTracksByAlbum } from "./utils/offline-albums";
+import { formatPlaybackError, formatRepeatMode } from "./utils/labels";
 import { handleTabListKeyDown } from "./utils/tablist";
 
 const navigation = [
@@ -209,7 +210,7 @@ function TrackCatalog({
             className="button button-secondary"
             onClick={() => onNavigate("/search")}
           >
-            Explorar
+            Buscar música
           </button>
         </div>
       </div>
@@ -788,6 +789,7 @@ function BottomPlayer({
             className={isCatalog && player.shuffle ? "icon-button active-control" : "icon-button"}
             aria-label="Alternar reproducción aleatoria"
             aria-pressed={isCatalog && player.shuffle}
+            title={isCatalog ? "Reproducción aleatoria" : "Disponible solo en el catálogo de SoundVault"}
             disabled={!isCatalog}
             onClick={() => playerStore.setShuffle(!player.shuffle)}
           >
@@ -820,7 +822,10 @@ function BottomPlayer({
           <button
             type="button"
             className={isCatalog && player.repeatMode !== "off" ? "icon-button active-control" : "icon-button"}
-            aria-label={`Repetir: ${player.repeatMode}`}
+            aria-label={`Repetir: ${formatRepeatMode(player.repeatMode)}`}
+            title={isCatalog
+              ? `Repetir: ${formatRepeatMode(player.repeatMode)}`
+              : "Disponible solo en el catálogo de SoundVault"}
             disabled={!isCatalog}
             onClick={() => playerStore.cycleRepeatMode()}
           >
@@ -854,11 +859,7 @@ function BottomPlayer({
         </div>
         {error && (
           <span className="player-error player-error-row" role="alert">
-            <span>
-              {error === "OFFLINE_TRACK_UNAVAILABLE"
-                ? "Esta pista no está descargada y no hay conexión. Mantuvimos tu cola."
-                : "No se pudo reproducir la pista."}
-            </span>
+            <span>{formatPlaybackError(error)}</span>
             <button
               type="button"
               className="player-error-retry"
@@ -892,7 +893,8 @@ function BottomPlayer({
         <button
           type="button"
           className={equalizerEnabled ? "icon-button active-control" : "icon-button"}
-          aria-label="Abrir ecualizador"
+          aria-label="Abrir ecualizador y transiciones"
+          title="Ecualizador y transiciones"
           onClick={onOpenEqualizer}
         >
           <IconSliders size={18} />

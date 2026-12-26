@@ -305,6 +305,12 @@ export default function SearchView({
         </button>
       </div>
 
+      <p className="section-description">
+        {source === "audius"
+          ? "Streaming abierto de Audius. Los archivos descargables se guardan como MP3 en tu dispositivo, aparte de la bóveda offline verificada."
+          : "Catálogo autorizado de SoundVault con descargas offline verificadas dentro de la app. Para archivos propios, abre Música local en Biblioteca."}
+      </p>
+
       <div className="search-controls">
         <label className="search-field">
           <span className="visually-hidden">
@@ -314,7 +320,7 @@ export default function SearchView({
             type="search"
             value={queryInput}
             placeholder={source === "audius"
-              ? "Canción, artista o género (ej. lofi, electronic, house)"
+              ? "Canción, artista o género"
               : "Pistas, artistas, álbumes o playlists"}
             onChange={(event) => setQueryInput(event.currentTarget.value)}
           />
@@ -472,10 +478,10 @@ export default function SearchView({
                           className="button button-primary audius-dl-btn"
                           href={getAudiusService().downloadUrl(track.id)}
                           download
-                          aria-label={`Descargar MP3 de ${track.title}`}
+                          aria-label={`Guardar archivo MP3 de ${track.title}`}
                         >
                           <IconDownload size={15} />
-                          <span>Descargar</span>
+                          <span>Guardar MP3</span>
                         </a>
                       )}
                     </div>

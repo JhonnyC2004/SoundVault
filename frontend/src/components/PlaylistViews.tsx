@@ -13,6 +13,7 @@ import { getCatalogService } from "../services/catalog-service";
 import { getPlaylistService } from "../services/playlist-service";
 import { persistPlaylistOrder } from "../services/playlist-order";
 import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
+import { formatPlaylistRole } from "../utils/labels";
 
 function messageFromError(error: unknown, fallback: string): string {
   return error instanceof ApiRequestError ? error.message : fallback;
@@ -182,7 +183,7 @@ export function LibraryView({
                 <strong>{playlist.name}</strong>
                 <span>{playlist.description || "Sin descripción"} · {playlist.trackCount} pistas</span>
                 <span className="playlist-badge">
-                  {playlist.visibility === "PUBLIC" ? "Pública" : "Privada"} · {playlist.role}
+                  {playlist.visibility === "PUBLIC" ? "Pública" : "Privada"} · {formatPlaylistRole(playlist.role)}
                 </span>
               </RouteLink>
             </li>
@@ -471,7 +472,7 @@ export function PlaylistDetailView({
           <p className="eyebrow">{playlist.visibility === "PUBLIC" ? "Playlist pública" : "Playlist privada"}</p>
           <h1 id="playlist-heading">{playlist.name}</h1>
           <p className="section-description">
-            {playlist.description || "Sin descripción"} · {tracks.length} pistas · Rol: {playlist.role}
+            {playlist.description || "Sin descripción"} · {tracks.length} pistas · Rol: {formatPlaylistRole(playlist.role)}
           </p>
           {tracks.length > 0 && (
             <div className="form-actions">
@@ -638,7 +639,7 @@ export function PlaylistDetailView({
               <ul className="member-list">
                 {members.map((member) => (
                   <li key={member.userId}>
-                    <span>{member.displayName} · {member.role}</span>
+                    <span>{member.displayName} · {formatPlaylistRole(member.role)}</span>
                     {isOwner && (
                       <button
                         className="icon-button"

@@ -60,8 +60,8 @@ export default function EqualizerSheet({
           <div className="eq-title-group">
             <IconSliders size={20} className="active-control" />
             <div>
-              <h2 id="eq-dialog-title">Ecualizador</h2>
-              <span className="eq-subtitle">Web Audio API · 5 bandas</span>
+              <h2 id="eq-dialog-title">Audio y transiciones</h2>
+              <span className="eq-subtitle">Ecualizador de 5 bandas y fundido entre pistas</span>
             </div>
           </div>
           <div className="eq-header-actions">
@@ -162,26 +162,30 @@ export default function EqualizerSheet({
           />
         </div>
 
-        <div className="eq-crossfade">
+        <div className="eq-crossfade" role="group" aria-labelledby="eq-crossfade-heading">
+          <h3 id="eq-crossfade-heading" className="eq-section-label">Transición entre pistas</h3>
           <div className="eq-enable-row">
             <span className="eq-enable-label">
-              Crossfade ({crossfade.enabled ? `${crossfade.durationSeconds}s` : "desactivado"})
+              Fundido suave ({crossfade.enabled ? `${crossfade.durationSeconds} s` : "desactivado"})
             </span>
             <button
               type="button"
               role="switch"
               aria-checked={crossfade.enabled}
-              aria-label="Activar crossfade"
+              aria-label="Activar fundido suave entre pistas"
               className={crossfade.enabled ? "eq-switch is-on" : "eq-switch"}
               onClick={() => updateCrossfade({ ...crossfade, enabled: !crossfade.enabled })}
             >
               <span className="eq-switch-thumb" />
             </button>
           </div>
+          <p className="field-hint">
+            Mezcla el final de cada pista con el inicio de la siguiente al reproducir.
+          </p>
           {crossfade.enabled && (
             <input
               type="range"
-              aria-label="Duración de crossfade en segundos"
+              aria-label="Duración del fundido suave en segundos"
               min={1}
               max={12}
               step={1}
