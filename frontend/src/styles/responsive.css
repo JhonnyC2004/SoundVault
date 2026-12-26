@@ -1,3 +1,60 @@
+/* ---------- Compact utility bar (hidden on desktop where sidebar shows them) ---------- */
+
+.compact-utilities {
+  display: none;
+}
+
+.mini-expand-cue {
+  display: none;
+  color: var(--sv-text-muted);
+  flex: 0 0 auto;
+}
+
+/* ---------- Touch target minimum floor (44x44 px) ---------- */
+
+.layout-toggle-btn,
+.queue-actions .icon-button,
+.lyrics-tool-icon {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.sleep-menu-option,
+.lyrics-chip-btn,
+.lyrics-lang-select,
+.sheet-mode-tab,
+.share-line-option,
+.eq-preset-pill,
+.sidebar-feedback-btn,
+.recent-chip-query,
+.recent-chip-remove,
+.source-tab,
+.audius-play-chip,
+.audius-dl-btn {
+  min-height: 44px;
+}
+
+.recent-chip-remove {
+  min-width: 44px;
+}
+
+.eq-switch::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+
+@media (pointer: coarse) {
+  .progress-controls input[type="range"],
+  .sheet-progress input[type="range"],
+  .sheet-volume input[type="range"],
+  .volume-control {
+    min-height: 36px;
+    padding: 14px 0;
+    background-clip: content-box;
+  }
+}
+
 /* ---------- Responsive: Tablet ---------- */
 
 @media (max-width: 1000px) {
@@ -17,8 +74,36 @@
 
   .brand-name,
   .nav-label,
-  .sidebar-feedback-btn {
+  .sidebar-footer-actions {
     display: none;
+  }
+
+  .compact-utilities {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: -18px 0 18px;
+  }
+
+  .compact-utility-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--sv-border-strong);
+    border-radius: 999px;
+    background: var(--sv-surface);
+    color: var(--sv-text-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .compact-utility-link:hover {
+    color: var(--sv-text);
+    background: var(--sv-surface-hover);
   }
 
   .nav-item {
@@ -64,12 +149,12 @@
     bottom: 0;
     left: 0;
     display: flex;
-    height: var(--sv-mobile-nav-height);
+    height: calc(var(--sv-mobile-nav-height) + env(safe-area-inset-bottom, 0px));
     align-items: center;
-    padding: 0 6px;
+    padding: 0 6px env(safe-area-inset-bottom, 0px);
     border-top: 1px solid var(--sv-border);
     border-right: 0;
-    background: rgb(8 11 18 / 90%);
+    background: rgb(12 13 16 / 95%);
   }
 
   .sidebar > a {
@@ -108,27 +193,37 @@
 
   .main-content {
     grid-column: 1;
-    padding: 28px 16px calc(var(--sv-mobile-nav-height) + 92px);
+    padding: max(22px, env(safe-area-inset-top, 0px)) 16px calc(var(--sv-mobile-nav-height) + 128px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .compact-utilities {
+    margin: 0 0 14px;
   }
 
   .side-panel {
     top: 0;
     right: 0;
-    bottom: calc(var(--sv-mobile-nav-height) + 74px);
+    bottom: calc(var(--sv-mobile-nav-height) + 74px + env(safe-area-inset-bottom, 0px));
     width: min(100vw, 420px);
   }
 
   .bottom-player {
     right: 10px;
-    bottom: calc(var(--sv-mobile-nav-height) + 8px);
+    bottom: calc(var(--sv-mobile-nav-height) + 8px + env(safe-area-inset-bottom, 0px));
     left: 10px;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 10px;
-    min-height: 66px;
+    gap: 2px 8px;
+    min-height: 68px;
     padding: 8px 10px;
     border: 1px solid var(--sv-border-strong);
     border-radius: 16px;
     box-shadow: var(--sv-shadow-float);
+  }
+
+  .mini-expand-cue {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 2px;
   }
 
   .cover-placeholder {
@@ -142,8 +237,8 @@
   }
 
   .control-buttons .icon-button {
-    min-width: 36px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .control-buttons .icon-button:first-child,
@@ -152,8 +247,8 @@
   }
 
   .play-button {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 
   .now-playing {
@@ -201,6 +296,17 @@
     gap: 12px;
   }
 
+  .search-source-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .source-tab {
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
   .search-controls {
     align-items: stretch;
     flex-direction: column;
@@ -208,6 +314,26 @@
 
   .filter-field {
     max-width: none;
+  }
+
+  .hero-banner,
+  .hero-album {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: center;
+    justify-items: center;
+    text-align: center;
+    gap: 16px;
+    padding: 22px 18px;
+  }
+
+  .hero-album-cover {
+    width: 120px;
+    height: 120px;
+  }
+
+  .lyrics-editor-row {
+    grid-template-columns: 1fr;
   }
 
   .member-form,
@@ -235,4 +361,3 @@
     animation-iteration-count: 1 !important;
   }
 }
-

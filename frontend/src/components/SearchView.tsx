@@ -289,7 +289,7 @@ export default function SearchView({
           className={source === "audius" ? "source-tab active" : "source-tab"}
           onClick={() => setSource("audius")}
         >
-          Audius · Gratis y descarga
+          Audius
         </button>
         <button
           type="button"
@@ -301,7 +301,7 @@ export default function SearchView({
           className={source === "catalog" ? "source-tab active" : "source-tab"}
           onClick={() => setSource("catalog")}
         >
-          Catálogo SoundVault
+          Catálogo
         </button>
       </div>
 

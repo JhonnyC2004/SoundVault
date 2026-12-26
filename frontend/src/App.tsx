@@ -762,6 +762,9 @@ function BottomPlayer({
           )}
           {isLocal && <span className="offline-badge">Archivo local</span>}
         </div>
+        <span className="mini-expand-cue" aria-hidden="true">
+          <IconChevronUp size={16} />
+        </span>
       </button>
       <div className="player-controls">
         <div className="control-buttons">
@@ -1085,6 +1088,25 @@ export default function App() {
           </div>
         </nav>
         <main className={panelOpen ? "main-content with-panel" : "main-content"}>
+          <div className="compact-utilities" aria-label="Accesos de cuenta y soporte">
+            <RouteLink
+              href="/login"
+              navigate={navigate}
+              ariaCurrent={pathname === "/login" ? "page" : undefined}
+              className="compact-utility-link"
+            >
+              {auth.status === "authenticated" && auth.user
+                ? auth.user.displayName
+                : "Iniciar sesión"}
+            </RouteLink>
+            <button
+              type="button"
+              className="compact-utility-link"
+              onClick={() => setFeedbackOpen(true)}
+            >
+              Feedback y soporte
+            </button>
+          </div>
           {!offline.isOnline && (
             <p className="network-banner" role="status">
               <IconWifiOff size={16} />
