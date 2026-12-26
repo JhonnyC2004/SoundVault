@@ -108,14 +108,10 @@ export default function DownloadsView() {
 
   return (
     <section aria-labelledby="downloads-heading">
-      <p className="eyebrow">Música disponible sin conexión</p>
       <h1 id="downloads-heading">Descargas offline</h1>
       <p className="section-description">
         Las pistas solo aparecen disponibles después de guardar y verificar sus bytes.
       </p>
-      {!offline.isOnline && (
-        <p className="notice" role="status">Sin conexión. Solo se reproducen pistas verificadas y descargadas.</p>
-      )}
       {offline.isCheckingConnection && <p role="status">Verificando conexión…</p>}
       {offline.error && <p className="notice notice-error" role="alert">{offline.error}</p>}
       {catalogError && (

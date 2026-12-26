@@ -1228,6 +1228,13 @@ export default function App() {
             <button
               type="button"
               className="compact-utility-link"
+              onClick={() => setShortcutsOpen(true)}
+            >
+              Atajos
+            </button>
+            <button
+              type="button"
+              className="compact-utility-link"
               onClick={() => setFeedbackOpen(true)}
             >
               Feedback y soporte

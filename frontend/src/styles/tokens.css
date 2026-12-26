@@ -10,6 +10,8 @@
   /* SoundVault Editorial Hi-Fi Tokens — Carbón/Pizarra Mate + Latón Satinado */
   --sv-bg: #0c0d10;
   --sv-bg-elevated: #14161b;
+  --sv-backdrop: rgb(8 9 12 / 76%);
+  --sv-bar-bg: rgb(16 17 22 / 92%);
   --sv-surface: rgb(22 24 30 / 92%);
   --sv-surface-solid: #181a21;
   --sv-surface-raised: #20232b;

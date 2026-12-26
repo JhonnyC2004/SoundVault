@@ -46,7 +46,8 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-select:focus-visible {
+select:focus-visible,
+[tabindex]:focus-visible {
   outline: 2px solid var(--sv-focus);
   outline-offset: 3px;
 }
@@ -91,8 +92,15 @@ a {
   padding: 0 10px;
   margin-bottom: 28px;
   font-size: 17px;
-  font-weight: 760;
+  font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.brand-name {
+  font-family: var(--sv-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .brand-mark {
@@ -124,7 +132,7 @@ a {
   border-radius: var(--sv-radius-sm);
   color: var(--sv-text-muted);
   font-size: 14px;
-  font-weight: 560;
+  font-weight: 500;
   transition: background-color var(--sv-transition), color var(--sv-transition), transform var(--sv-transition);
 }
 
@@ -137,7 +145,7 @@ a {
 .nav-links [aria-current="page"] {
   background: var(--sv-accent-soft);
   color: var(--sv-accent-bright);
-  font-weight: 660;
+  font-weight: 600;
 }
 
 .main-content {
@@ -207,7 +215,20 @@ a {
 
 /* ---------- Buttons & Toggles ---------- */
 
-.button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform var(--sv-transition), background-color var(--sv-transition), color var(--sv-transition), box-shadow var(--sv-transition);
+}
+
 .icon-button,
 .play-button,
 .track-play {
@@ -240,7 +261,7 @@ a {
   border-radius: 999px;
   background: rgb(255 255 255 / 4%);
   font-size: 13.5px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .button-secondary:hover {
@@ -496,7 +517,7 @@ a {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14.5px;
-  font-weight: 640;
+  font-weight: 600;
 }
 
 .track-info span,
@@ -582,7 +603,7 @@ a {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 660;
+  font-weight: 600;
 }
 
 .catalog-card.is-current .catalog-card-title {
@@ -641,10 +662,10 @@ a {
   align-items: center;
   gap: 10px;
   padding: 11px 16px;
-  border: 1px solid rgb(245 158 11 / 40%);
+  border: 1px solid rgb(224 169 88 / 42%);
   border-radius: var(--sv-radius-sm);
-  background: rgb(42 33 14 / 88%);
-  backdrop-filter: blur(12px);
+  background: rgb(32 25 14 / 92%);
+  color: var(--sv-text);
   font-size: 13.5px;
 }
 

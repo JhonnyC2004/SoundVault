@@ -2,12 +2,12 @@
 
 .eq-backdrop {
   position: fixed;
-  z-index: 60;
+  z-index: 140;
   inset: 0;
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgb(2 4 8 / 68%);
+  background: var(--sv-backdrop);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   animation: sv-fade-in 180ms ease;
@@ -23,9 +23,7 @@
   padding: 22px;
   border: 1px solid var(--sv-border-strong);
   border-radius: var(--sv-radius-lg);
-  background: rgb(12 18 28 / 92%);
-  backdrop-filter: var(--sv-glass-blur);
-  -webkit-backdrop-filter: var(--sv-glass-blur);
+  background: var(--sv-bg-elevated);
   box-shadow: var(--sv-shadow-float);
   display: grid;
   gap: 18px;
@@ -44,8 +42,9 @@
   gap: 12px;
 }
 
+.eq-header h2,
 .eq-title-group h2 {
-  margin: 0;
+  margin: 0 0 2px;
   font-size: 18px;
 }
 
@@ -145,7 +144,7 @@
   padding: 14px 8px;
   border: 1px solid var(--sv-border);
   border-radius: var(--sv-radius-md);
-  background: rgb(5 7 11 / 48%);
+  background: var(--sv-bg);
 }
 
 .eq-band {
@@ -157,7 +156,7 @@
 .eq-band-value {
   color: var(--sv-accent-bright);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -181,7 +180,7 @@
 .eq-vertical-slider {
   writing-mode: vertical-lr;
   direction: rtl;
-  width: 28px;
+  width: 44px;
   height: 132px;
   cursor: pointer;
   accent-color: var(--sv-accent);
@@ -208,7 +207,7 @@
 .eq-preamp-header span {
   color: var(--sv-text);
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .eq-preamp input {
@@ -226,7 +225,7 @@
   margin: 0;
   color: var(--sv-text-muted);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.03em;
 }
 
@@ -260,7 +259,7 @@
   background: rgb(255 255 255 / 3%);
   color: var(--sv-text-muted);
   font-size: 13px;
-  font-weight: 580;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
   transition: background-color var(--sv-transition), color var(--sv-transition);

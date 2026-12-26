@@ -34,7 +34,7 @@
   background: transparent;
   color: var(--sv-text-muted);
   font-size: 14px;
-  font-weight: 620;
+  font-weight: 600;
   cursor: pointer;
   transition: color var(--sv-transition), border-color var(--sv-transition);
 }
@@ -46,7 +46,7 @@
 
 .queue-content h2 {
   font-size: 15px;
-  font-weight: 680;
+  font-weight: 700;
 }
 
 .queue-entry {
@@ -97,7 +97,7 @@
   min-height: var(--sv-player-height);
   padding: 12px 24px;
   border-top: 1px solid var(--sv-border-strong);
-  background: rgb(11 16 25 / 78%);
+  background: var(--sv-bar-bg);
   backdrop-filter: var(--sv-glass-blur);
   -webkit-backdrop-filter: var(--sv-glass-blur);
   box-shadow: var(--sv-shadow-bar);
@@ -234,7 +234,7 @@ input[type="range"] {
   background: var(--sv-accent-soft);
   color: var(--sv-accent-bright);
   font-size: 11.5px;
-  font-weight: 660;
+  font-weight: 600;
 }
 
 .player-error {
@@ -357,6 +357,9 @@ input[type="range"] {
   }
 
   .sheet-desktop-right .sheet-mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
     margin-bottom: 16px;
   }
 
@@ -445,8 +448,7 @@ input[type="range"] {
   padding: 8px;
   border: 1px solid var(--sv-border-strong);
   border-radius: var(--sv-radius-md);
-  background: rgb(14 20 30 / 92%);
-  backdrop-filter: var(--sv-glass-blur);
+  background: var(--sv-bg-elevated);
   box-shadow: var(--sv-shadow-float);
 }
 

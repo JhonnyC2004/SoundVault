@@ -155,7 +155,6 @@ export default function LocalAudioView({
 
   return (
     <section aria-labelledby="local-audio-heading">
-      <p className="eyebrow">100% en tu dispositivo · Sin subir archivos</p>
       <h1 id="local-audio-heading">Música local</h1>
       <p className="section-description">
         Abre archivos de audio (MP3, FLAC, WAV, M4A, OGG) junto con letras sincronizadas <code>.lrc</code> opcionales del mismo nombre.
