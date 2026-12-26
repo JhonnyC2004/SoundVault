@@ -6,8 +6,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0B0F17",
-  "theme_color": "#0B0F17",
+  "background_color": "#0C0D10",
+  "theme_color": "#0C0D10",
   "icons": [
     {
       "src": "/icons/soundvault.svg",

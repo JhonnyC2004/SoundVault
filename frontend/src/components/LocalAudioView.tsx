@@ -261,7 +261,7 @@ export default function LocalAudioView({
               : 0;
             const blurLevel = !parsedLyrics.synced || distance === 0
               ? 0
-              : Math.min(2.2, distance * 0.75);
+              : Math.min(1.2, distance * 0.4);
             if (!parsedLyrics.synced) {
               return (
                 <p key={line.id} className="lyric-line local-lyric-line is-plain">

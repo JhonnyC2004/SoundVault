@@ -50,7 +50,7 @@ function renderShareCardBlob(
   const grad = ctx.createLinearGradient(0, 0, 1080, 1080);
   grad.addColorStop(0, palette.coverStart);
   grad.addColorStop(0.55, palette.primary);
-  grad.addColorStop(1, "#05070b");
+  grad.addColorStop(1, "#0c0d10");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1080, 1080);
 
@@ -88,7 +88,7 @@ function renderShareCardBlob(
     y += 18;
   }
 
-  ctx.fillStyle = "#1db954";
+  ctx.fillStyle = "#d4a359";
   ctx.beginPath();
   ctx.arc(116, 976, 16, 0, Math.PI * 2);
   ctx.fill();
@@ -228,7 +228,7 @@ export default function LyricsShareSheet({
         <div
           className="share-card-preview"
           style={{
-            background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.primary}, #05070b)`,
+            background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.primary}, #0c0d10)`,
           }}
         >
           <span className="share-card-track">{track.title}</span>

@@ -309,7 +309,7 @@ function LyricsViewContent({
             const isPast = parsed.synced && activeIndex >= 0 && index < activeIndex;
             const blurLevel = !parsed.synced || autoScrollPaused || distance === 0
               ? 0
-              : Math.min(2.6, distance * 0.85);
+              : Math.min(1.4, distance * 0.45);
 
             if (line.isInstrumental) {
               return (

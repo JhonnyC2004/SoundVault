@@ -14,11 +14,15 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background-image:
-    radial-gradient(ellipse 80% 50% at 15% -10%, rgb(29 185 84 / 9%), transparent 60%),
-    radial-gradient(ellipse 70% 45% at 90% 0%, rgb(56 112 220 / 8%), transparent 55%);
+  background-image: radial-gradient(ellipse 80% 42% at 50% -18%, rgb(212 163 89 / 4%), transparent 62%);
   background-attachment: fixed;
   color: var(--sv-text);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--sv-placeholder);
+  opacity: 1;
 }
 
 button,
@@ -100,7 +104,7 @@ a {
   height: 34px;
   place-items: center;
   border-radius: 10px;
-  box-shadow: 0 6px 18px var(--sv-accent-glow);
+  box-shadow: var(--sv-shadow-elev);
 }
 
 .nav-links {
@@ -233,9 +237,9 @@ a {
   justify-self: start;
   padding: 0 20px;
   background: var(--sv-accent);
-  color: #041108;
+  color: var(--sv-accent-ink);
   font-weight: 700;
-  box-shadow: 0 8px 22px var(--sv-accent-glow);
+  box-shadow: var(--sv-shadow-elev);
 }
 
 .button-primary:hover {
@@ -244,12 +248,12 @@ a {
 
 .button-danger {
   padding: 0 18px;
-  border: 1px solid rgb(255 107 117 / 55%);
+  border: 1px solid var(--sv-danger-border);
   color: var(--sv-danger);
 }
 
 .button-danger:hover {
-  background: rgb(255 107 117 / 12%);
+  background: var(--sv-danger-soft);
 }
 
 .button:disabled,
@@ -318,7 +322,7 @@ a {
 }
 
 .track-row.is-current {
-  border-color: rgb(29 185 84 / 35%);
+  border-color: var(--sv-accent-border);
   background: var(--sv-accent-soft);
 }
 
@@ -396,7 +400,7 @@ a {
 }
 
 .catalog-card.is-current {
-  border-color: rgb(29 185 84 / 45%);
+  border-color: var(--sv-accent-border);
 }
 
 .catalog-card-cover {
@@ -424,9 +428,9 @@ a {
   border: 0;
   border-radius: 999px;
   background: var(--sv-accent);
-  color: #041108;
+  color: var(--sv-accent-ink);
   cursor: pointer;
-  box-shadow: 0 8px 20px rgb(0 0 0 / 45%);
+  box-shadow: var(--sv-shadow-elev);
   transition: transform var(--sv-transition), background-color var(--sv-transition);
 }
 
@@ -672,7 +676,7 @@ a {
   height: 44px;
   background: var(--sv-text);
   color: var(--sv-bg);
-  box-shadow: 0 6px 18px rgb(255 255 255 / 16%);
+  box-shadow: var(--sv-shadow-elev);
 }
 
 .play-button:hover {
@@ -860,7 +864,7 @@ input[type="range"] {
   padding: 1px 5px;
   border-radius: 999px;
   background: var(--sv-accent);
-  color: #041108;
+  color: var(--sv-accent-ink);
   font-size: 9.5px;
   font-weight: 760;
   pointer-events: none;
@@ -1108,7 +1112,7 @@ input[type="range"] {
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: rgb(255 255 255 / 42%);
+  color: rgb(242 238 232 / 64%);
   text-align: left;
   font-size: clamp(21px, 4.5vw, 27px);
   font-weight: 760;
@@ -1126,21 +1130,20 @@ input[type="range"] {
 
 .lyric-line:hover {
   filter: none !important;
-  color: rgb(255 255 255 / 86%);
+  color: var(--sv-text);
 }
 
 .lyric-line.is-past {
-  color: rgb(255 255 255 / 32%);
+  color: rgb(242 238 232 / 54%);
 }
 
 .lyric-line.is-active {
-  color: #fff;
+  color: #f7f3ed;
   transform: scale(1);
-  text-shadow: 0 0 28px rgb(255 255 255 / 22%);
 }
 
 .lyric-line.is-plain {
-  color: rgb(255 255 255 / 84%);
+  color: rgb(242 238 232 / 86%);
   font-size: clamp(18px, 3.8vw, 22px);
   font-weight: 600;
   transform: none;
@@ -1458,10 +1461,10 @@ input[type="range"] {
   place-items: center;
   border: 0;
   border-radius: 999px;
-  background: #fff;
-  color: #05070b;
+  background: var(--sv-text);
+  color: var(--sv-accent-ink);
   cursor: pointer;
-  box-shadow: 0 12px 30px rgb(0 0 0 / 38%);
+  box-shadow: var(--sv-shadow-elev);
   transition: transform var(--sv-transition);
 }
 
@@ -1930,9 +1933,9 @@ input[type="range"] {
   border: 0;
   border-radius: 999px;
   background: var(--sv-accent);
-  color: #041108;
+  color: var(--sv-accent-ink);
   cursor: pointer;
-  box-shadow: 0 12px 28px var(--sv-accent-glow);
+  box-shadow: var(--sv-shadow-elev);
   transition: transform var(--sv-transition), background-color var(--sv-transition);
 }
 
@@ -2071,7 +2074,7 @@ input[type="range"] {
 }
 
 .import-result-row.is-matched {
-  border-color: rgb(29 185 84 / 35%);
+  border-color: rgb(125 184 146 / 38%);
 }
 
 .import-result-row > div {
@@ -2085,8 +2088,8 @@ input[type="range"] {
 }
 
 .import-badge-ok {
-  background: var(--sv-accent-soft) !important;
-  color: var(--sv-accent-bright) !important;
+  background: rgb(125 184 146 / 14%) !important;
+  color: var(--sv-success) !important;
 }
 
 .local-actions {
@@ -2098,7 +2101,7 @@ input[type="range"] {
   gap: 10px;
   padding: 16px 20px;
   margin-bottom: 20px;
-  border: 1px solid rgb(29 185 84 / 35%);
+  border: 1px solid var(--sv-accent-border);
   border-radius: var(--sv-radius-md);
   background: var(--sv-accent-soft);
 }
@@ -2145,8 +2148,8 @@ input[type="range"] {
 
 .source-tab.active {
   background: var(--sv-accent);
-  color: #041108;
-  box-shadow: 0 6px 16px var(--sv-accent-glow);
+  color: var(--sv-accent-ink);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
 }
 
 .downloadable-toggle {
@@ -2321,7 +2324,7 @@ input[type="range"] {
 
 .offline-badge,
 .playlist-download-status {
-  color: var(--sv-accent-bright);
+  color: var(--sv-success);
   font-size: 12px;
 }
 

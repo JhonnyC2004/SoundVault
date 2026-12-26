@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { getAudiusPlayer, type AudiusPlayerState } from "./audio/audius-player";
 import { getLocalFilePlayer, type LocalPlayerState } from "./audio/local-file-player";
@@ -750,9 +750,6 @@ function BottomPlayer({
     <footer
       className="bottom-player"
       aria-label="Reproductor"
-      style={{
-        "--player-accent": palette.accent,
-      } as CSSProperties}
     >
       <button
         type="button"
