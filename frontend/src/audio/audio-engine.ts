@@ -47,6 +47,7 @@ export class AudioEngine {
   private readonly listeners = new Set<AudioStateListener>();
   private state: AudioEngineState = { ...initialState };
   private pendingSeek = 0;
+  private fadeMultiplier = 1;
 
   constructor(audioFactory: AudioFactory = createBrowserAudio) {
     this.audio = audioFactory();
@@ -121,8 +122,14 @@ export class AudioEngine {
     if (!Number.isFinite(volume) || volume < 0 || volume > 1) {
       throw new RangeError("Volume must be between 0 and 1.");
     }
-    this.audio.volume = volume;
+    this.audio.volume = volume * this.fadeMultiplier;
     this.update({ volume });
+  }
+
+  setFadeMultiplier(multiplier: number): void {
+    const safe = Number.isFinite(multiplier) ? Math.max(0, Math.min(1, multiplier)) : 1;
+    this.fadeMultiplier = safe;
+    this.audio.volume = this.state.volume * safe;
   }
 
   private readonly onLoadedMetadata = (): void => {

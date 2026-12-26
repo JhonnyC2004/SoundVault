@@ -32,6 +32,7 @@ export class AudiusPlayerService {
   private audio: HTMLAudioElement | null = null;
   private readonly listeners = new Set<Listener>();
   private lastNonzeroVolume = 1;
+  private fadeMultiplier = 1;
   private state: AudiusPlayerState = {
     track: null,
     queue: [],
@@ -87,7 +88,7 @@ export class AudiusPlayerService {
       error: null,
     });
     audio.crossOrigin = "anonymous";
-    audio.volume = this.state.muted ? 0 : this.state.volume;
+    audio.volume = (this.state.muted ? 0 : this.state.volume) * this.fadeMultiplier;
     audio.src = getAudiusService().streamUrl(track.id);
     audio.load();
     const eq = getEqualizerService();
@@ -170,9 +171,17 @@ export class AudiusPlayerService {
       this.lastNonzeroVolume = safe;
     }
     if (this.audio) {
-      this.audio.volume = safe;
+      this.audio.volume = safe * this.fadeMultiplier;
     }
     this.update({ volume: safe, muted: safe === 0 });
+  }
+
+  setFadeMultiplier(multiplier: number): void {
+    const safe = Number.isFinite(multiplier) ? Math.max(0, Math.min(1, multiplier)) : 1;
+    this.fadeMultiplier = safe;
+    if (this.audio) {
+      this.audio.volume = (this.state.muted ? 0 : this.state.volume) * safe;
+    }
   }
 
   changeVolumeBy(amount: number): void {
@@ -221,12 +230,13 @@ export class AudiusPlayerService {
       const cf = loadCrossfadeSettings();
       if (cf.enabled && !this.state.muted && total > cf.durationSeconds * 2) {
         const remaining = total - time;
+        const baseVolume = this.state.volume * this.fadeMultiplier;
         if (time < cf.durationSeconds) {
-          audio.volume = this.state.volume * computeFadeInGain(time / cf.durationSeconds);
+          audio.volume = baseVolume * computeFadeInGain(time / cf.durationSeconds);
         } else if (remaining <= cf.durationSeconds && remaining >= 0) {
-          audio.volume = this.state.volume * computeFadeOutGain(1 - (remaining / cf.durationSeconds));
+          audio.volume = baseVolume * computeFadeOutGain(1 - (remaining / cf.durationSeconds));
         } else {
-          audio.volume = this.state.volume;
+          audio.volume = baseVolume;
         }
       }
       this.update({ currentTime: time });

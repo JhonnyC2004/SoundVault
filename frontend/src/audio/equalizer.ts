@@ -142,6 +142,7 @@ type EqualizerListener = (settings: EqualizerSettings) => void;
 export class EqualizerService {
   private settings: EqualizerSettings;
   private readonly listeners = new Set<EqualizerListener>();
+  private readonly sourceNodes = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
   private audioContext: AudioContext | null = null;
   private sourceNode: MediaElementAudioSourceNode | null = null;
   private filters: BiquadFilterNode[] = [];
@@ -169,27 +170,37 @@ export class EqualizerService {
     try {
       const context = this.audioContext ?? new AudioContext();
       this.audioContext = context;
+
+      if (this.filters.length === 0 || !this.preampNode) {
+        this.filters = EQ_BANDS.map((band) => {
+          const filter = context.createBiquadFilter();
+          filter.type = band.type;
+          filter.frequency.value = band.frequency;
+          filter.Q.value = band.type === "peaking" ? 1.1 : 0.7;
+          return filter;
+        });
+        this.preampNode = context.createGain();
+        let current: AudioNode = this.filters[0]!;
+        for (let index = 1; index < this.filters.length; index += 1) {
+          current.connect(this.filters[index]!);
+          current = this.filters[index]!;
+        }
+        current.connect(this.preampNode);
+        this.preampNode.connect(context.destination);
+      }
+
       if (this.sourceNode) {
         this.sourceNode.disconnect();
       }
-      this.sourceNode = context.createMediaElementSource(element);
-      this.attachedElement = element;
-      this.filters = EQ_BANDS.map((band) => {
-        const filter = context.createBiquadFilter();
-        filter.type = band.type;
-        filter.frequency.value = band.frequency;
-        filter.Q.value = band.type === "peaking" ? 1.1 : 0.7;
-        return filter;
-      });
-      this.preampNode = context.createGain();
 
-      let current: AudioNode = this.sourceNode;
-      for (const filter of this.filters) {
-        current.connect(filter);
-        current = filter;
+      let nextSource = this.sourceNodes.get(element);
+      if (!nextSource) {
+        nextSource = context.createMediaElementSource(element);
+        this.sourceNodes.set(element, nextSource);
       }
-      current.connect(this.preampNode);
-      this.preampNode.connect(context.destination);
+      nextSource.connect(this.filters[0]!);
+      this.sourceNode = nextSource;
+      this.attachedElement = element;
       this.applyGraph();
     } catch (error: unknown) {
       // Keep direct element playback working if Web Audio cannot attach.

@@ -180,7 +180,7 @@ export default function EqualizerSheet({
             </button>
           </div>
           <p className="field-hint">
-            Mezcla el final de cada pista con el inicio de la siguiente al reproducir.
+            Aplica un fundido de entrada y salida en pistas de Audius (no afecta al catálogo ni a archivos locales).
           </p>
           {crossfade.enabled && (
             <input

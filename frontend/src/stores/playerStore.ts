@@ -30,6 +30,9 @@ export const playerStore = {
   setVolume(volume: number): void {
     getPlayerService().setVolume(volume);
   },
+  setFadeMultiplier(multiplier: number): void {
+    getPlayerService().setFadeMultiplier(multiplier);
+  },
   togglePlayback(): void {
     getPlayerService().togglePlayback();
   },

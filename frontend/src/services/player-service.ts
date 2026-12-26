@@ -394,6 +394,10 @@ export class PlayerService {
     this.update({ muted: volume === 0 });
   }
 
+  setFadeMultiplier(multiplier: number): void {
+    this.engine.setFadeMultiplier(multiplier);
+  }
+
   changeVolumeBy(amount: number): void {
     this.setVolume(Math.max(0, Math.min(1, this.state.volume + amount)));
   }

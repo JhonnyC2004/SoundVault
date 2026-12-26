@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { getAudiusPlayer, type AudiusPlayerState } from "./audio/audius-player";
 import { getLocalFilePlayer, type LocalPlayerState } from "./audio/local-file-player";
@@ -960,7 +960,6 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const fadeStartVolumeRef = useRef<number | null>(null);
   const equalizer = useEqualizerStore();
   const offline = useOfflineStore();
   const auth = useAuthStore();
@@ -1019,6 +1018,11 @@ export default function App() {
       return undefined;
     }
     const FADE_WINDOW_MS = 10_000;
+    const resetFades = (): void => {
+      playerStore.setFadeMultiplier(1);
+      getAudiusPlayer().setFadeMultiplier(1);
+      getLocalFilePlayer().setFadeMultiplier(1);
+    };
     const timer = window.setInterval(() => {
       const current = Date.now();
       const remainingMs = sleepEndAt - current;
@@ -1027,45 +1031,89 @@ export default function App() {
         playerStore.pause();
         getAudiusPlayer().pause();
         getLocalFilePlayer().pause();
-        if (fadeStartVolumeRef.current !== null) {
-          playerStore.setVolume(fadeStartVolumeRef.current);
-          getAudiusPlayer().setVolume(fadeStartVolumeRef.current);
-          getLocalFilePlayer().setVolume(fadeStartVolumeRef.current);
-          fadeStartVolumeRef.current = null;
-        }
+        resetFades();
         setSleepEndAt(null);
       } else if (remainingMs <= FADE_WINDOW_MS) {
-        if (fadeStartVolumeRef.current === null) {
-          const source = getPlaybackCoordinator().getActiveSource();
-          if (source === "audius") {
-            fadeStartVolumeRef.current = getAudiusPlayer().getSnapshot().volume;
-          } else if (source === "local") {
-            fadeStartVolumeRef.current = getLocalFilePlayer().getSnapshot().volume;
-          } else {
-            fadeStartVolumeRef.current = playerStore.getSnapshot().volume;
-          }
-        }
         const ratio = Math.max(0, remainingMs / FADE_WINDOW_MS);
-        const nextVol = Number((fadeStartVolumeRef.current * ratio).toFixed(3));
-        playerStore.setVolume(nextVol);
-        getAudiusPlayer().setVolume(nextVol);
-        getLocalFilePlayer().setVolume(nextVol);
+        const source = getPlaybackCoordinator().getActiveSource();
+        if (source === "audius") {
+          getAudiusPlayer().setFadeMultiplier(ratio);
+        } else if (source === "local") {
+          getLocalFilePlayer().setFadeMultiplier(ratio);
+        } else {
+          playerStore.setFadeMultiplier(ratio);
+        }
       }
     }, 500);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      resetFades();
+    };
   }, [sleepEndAt]);
+
+  // Keep OS MediaSession controls and metadata aligned with Audius/Local sources.
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
+      return;
+    }
+    if (activeSource !== "audius" && activeSource !== "local") {
+      return;
+    }
+    const session = navigator.mediaSession;
+    const isAudiusActive = activeSource === "audius" && audiusState.track !== null;
+    const isLocalActive = activeSource === "local" && localState.track !== null;
+    if (!isAudiusActive && !isLocalActive) {
+      return;
+    }
+    const meta = isAudiusActive
+      ? {
+        title: audiusState.track!.title,
+        artist: audiusState.track!.artist,
+        album: audiusState.track!.genre ?? "Audius",
+        artwork: audiusState.track!.artworkUrl
+          ? [{ src: audiusState.track!.artworkUrl, sizes: "512x512" }]
+          : [],
+      }
+      : {
+        title: localState.track!.title,
+        artist: localState.track!.artist,
+        album: localState.track!.album ?? "Música local",
+        artwork: localState.track!.coverUrl
+          ? [{ src: localState.track!.coverUrl, sizes: "512x512" }]
+          : [],
+      };
+    if (typeof MediaMetadata !== "undefined") {
+      session.metadata = new MediaMetadata(meta);
+    }
+    const playing = isAudiusActive ? audiusState.isPlaying : localState.isPlaying;
+    session.playbackState = playing ? "playing" : "paused";
+    const coord = getPlaybackCoordinator();
+    const bind = (
+      action: MediaSessionAction,
+      handler: MediaSessionActionHandler,
+    ): void => {
+      try {
+        session.setActionHandler(action, handler);
+      } catch {
+        // Ignore unsupported actions in current browser.
+      }
+    };
+    bind("play", () => coord.togglePlayback());
+    bind("pause", () => coord.togglePlayback());
+    bind("previoustrack", () => coord.previousTrack());
+    bind("nexttrack", () => coord.nextTrack());
+    bind("seekbackward", (details) => coord.seekBy(-Math.abs(details.seekOffset ?? 5)));
+    bind("seekforward", (details) => coord.seekBy(Math.abs(details.seekOffset ?? 5)));
+  }, [activeSource, audiusState.track, audiusState.isPlaying, localState.track, localState.isPlaying]);
 
   const sleepRemainingSeconds = sleepEndAt === null
     ? null
     : Math.max(0, (sleepEndAt - nowMs) / 1000);
 
   const handleSetSleepTimer = (minutes: number): void => {
-    if (fadeStartVolumeRef.current !== null) {
-      playerStore.setVolume(fadeStartVolumeRef.current);
-      getAudiusPlayer().setVolume(fadeStartVolumeRef.current);
-      getLocalFilePlayer().setVolume(fadeStartVolumeRef.current);
-      fadeStartVolumeRef.current = null;
-    }
+    playerStore.setFadeMultiplier(1);
+    getAudiusPlayer().setFadeMultiplier(1);
+    getLocalFilePlayer().setFadeMultiplier(1);
     if (minutes <= 0) {
       setSleepEndAt(null);
       return;

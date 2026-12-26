@@ -13,9 +13,11 @@ import {
   type PlaylistTrack,
 } from "../schemas/playlist";
 import { ApiRequestError } from "../services/api-client";
+import { getAuthService } from "../services/auth-service";
 import { getCatalogService } from "../services/catalog-service";
 import { getPlaylistService } from "../services/playlist-service";
 import { persistPlaylistOrder } from "../services/playlist-order";
+import { useAuthStore } from "../stores/authStore";
 import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
 import { formatPlaylistRole } from "../utils/labels";
 
@@ -56,23 +58,35 @@ export function LibraryView({
 }: {
   navigate: (path: string) => void;
 }) {
+  const auth = useAuthStore();
   const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<"PRIVATE" | "PUBLIC">("PRIVATE");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(auth.status === "checking");
   const [creating, setCreating] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const createDialogRef = useAccessibleDialog({
     open: createOpen,
-    onClose: () => setCreateOpen(false),
+    onClose: () => {
+      setCreateOpen(false);
+      setCreateError(null);
+    },
   });
 
   useEffect(() => {
+    if (auth.status !== "authenticated") {
+      setPlaylists([]);
+      setNextCursor(null);
+      setLoading(auth.status === "checking");
+      setError(null);
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -82,26 +96,44 @@ export function LibraryView({
       setLoading(false);
     }).catch((requestError: unknown) => {
       if (!controller.signal.aborted) {
-        setError(messageFromError(requestError, "No se pudo cargar la biblioteca."));
+        if (requestError instanceof ApiRequestError && requestError.status === 401) {
+          getAuthService().markUnauthenticated();
+        } else {
+          setError(messageFromError(requestError, "No se pudo cargar la biblioteca."));
+        }
         setLoading(false);
       }
     });
     return () => controller.abort();
-  }, [retryKey]);
+  }, [auth.status, retryKey]);
+
+  const openCreateModal = (): void => {
+    setName("");
+    setDescription("");
+    setVisibility("PRIVATE");
+    setCreateError(null);
+    setCreateOpen(true);
+  };
 
   const createPlaylist = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     setCreating(true);
-    setError(null);
+    setCreateError(null);
     void getPlaylistService().create({
       name,
       description: description.trim() ? description : undefined,
       visibility,
     }).then((playlist) => {
       setCreateOpen(false);
+      setCreateError(null);
       navigate(`/playlists/${playlist.id}`);
     }).catch((requestError: unknown) => {
-      setError(messageFromError(requestError, "No se pudo crear la playlist."));
+      if (requestError instanceof ApiRequestError && requestError.status === 401) {
+        setCreateOpen(false);
+        getAuthService().markUnauthenticated();
+      } else {
+        setCreateError(messageFromError(requestError, "No se pudo crear la playlist."));
+      }
       setCreating(false);
     });
   };
@@ -126,14 +158,16 @@ export function LibraryView({
         <div>
           <h1 id="library-heading">Biblioteca</h1>
         </div>
-        <button
-          type="button"
-          className="button button-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          <IconPlus size={16} />
-          <span>Nueva playlist</span>
-        </button>
+        {auth.status === "authenticated" && (
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={openCreateModal}
+          >
+            <IconPlus size={16} />
+            <span>Nueva playlist</span>
+          </button>
+        )}
       </div>
       <p className="section-description">Organiza tus playlists, importa listas o abre archivos locales.</p>
       <div className="library-toolbar">
@@ -149,6 +183,24 @@ export function LibraryView({
           <span>Ver favoritos</span>
         </RouteLink>
       </div>
+      {auth.status === "anonymous" && (
+        <p className="empty-state">
+          Inicia sesión para crear y administrar tus playlists.{" "}
+          <RouteLink href="/login" navigate={navigate}>Iniciar sesión</RouteLink>
+        </p>
+      )}
+      {auth.status === "unavailable" && (
+        <div className="notice notice-error notice-with-action" role="alert">
+          <span>No se pudo verificar tu sesión. Comprueba la conexión e inténtalo de nuevo.</span>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => void getAuthService().refresh()}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
       {error && (
         <div className="notice notice-error notice-with-action" role="alert">
           <span>{error}</span>
@@ -162,12 +214,21 @@ export function LibraryView({
         </div>
       )}
 
-      <div className="collection-heading">
-        <h2>Playlists disponibles</h2>
-      </div>
-      {loading && <p role="status">Cargando playlists…</p>}
-      {!loading && !error && playlists.length === 0 && (
-        <p className="empty-state">Todavía no hay playlists en tu biblioteca. Pulsa «Nueva playlist» para empezar.</p>
+      {auth.status === "authenticated" && (
+        <>
+          <div className="collection-heading">
+            <h2>Playlists disponibles</h2>
+          </div>
+          {loading && (
+            <div className="skeleton-list" role="status" aria-label="Cargando playlists">
+              <div className="skeleton-row" />
+              <div className="skeleton-row" />
+            </div>
+          )}
+          {!loading && !error && playlists.length === 0 && (
+            <p className="empty-state">Todavía no hay playlists en tu biblioteca. Pulsa «Nueva playlist» para empezar.</p>
+          )}
+        </>
       )}
       {!loading && playlists.length > 0 && (
         <ul className="playlist-list">
@@ -256,11 +317,19 @@ export function LibraryView({
                   <option value="PUBLIC">Pública</option>
                 </select>
               </label>
+              {createError && <p className="notice notice-error" role="alert">{createError}</p>}
               <div className="form-actions">
                 <button type="submit" className="button button-primary" disabled={creating || !name.trim()}>
                   {creating ? "Creando…" : "Crear playlist"}
                 </button>
-                <button type="button" className="button button-secondary" onClick={() => setCreateOpen(false)}>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => {
+                    setCreateOpen(false);
+                    setCreateError(null);
+                  }}
+                >
                   Cancelar
                 </button>
               </div>

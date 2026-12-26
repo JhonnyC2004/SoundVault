@@ -8,7 +8,7 @@ import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { getAudiusService } from "../services/audius-service";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
-import { formatRepeatMode } from "../utils/labels";
+import { formatPlaybackError, formatRepeatMode } from "../utils/labels";
 import { handleTabListKeyDown } from "../utils/tablist";
 import {
   IconChevronDown,
@@ -192,6 +192,7 @@ export default function NowPlayingSheet({
       : (player.duration || (player.track?.durationMs ?? 0) / 1000);
   const volume = isAudius ? audius.volume : isLocal ? local.volume : player.volume;
   const muted = isAudius ? audius.muted : isLocal ? local.muted : player.muted;
+  const error = isAudius ? audius.error : isLocal ? local.error : player.error;
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   const seed = isAudius
@@ -580,6 +581,18 @@ export default function NowPlayingSheet({
           <span>{formatTime(currentTime)}</span>
           <span>{formatTime(duration)}</span>
         </div>
+        {error && (
+          <div className="player-error player-error-row" role="alert">
+            <span>{formatPlaybackError(error)}</span>
+            <button
+              type="button"
+              className="player-error-retry"
+              onClick={handleTogglePlay}
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="sheet-transport">

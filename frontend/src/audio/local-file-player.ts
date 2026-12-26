@@ -1,3 +1,4 @@
+import { getEqualizerService } from "./equalizer";
 import { getPlaybackCoordinator } from "./playback-coordinator";
 
 export interface LocalAudioTrack {
@@ -55,6 +56,7 @@ export class LocalFilePlayerService {
   private audio: HTMLAudioElement | null = null;
   private readonly listeners = new Set<Listener>();
   private lastNonzeroVolume = 1;
+  private fadeMultiplier = 1;
   private state: LocalPlayerState = {
     tracks: [],
     activeTrackId: null,
@@ -145,9 +147,12 @@ export class LocalFilePlayerService {
       duration: 0,
       error: null,
     });
-    audio.volume = this.state.muted ? 0 : this.state.volume;
+    audio.volume = (this.state.muted ? 0 : this.state.volume) * this.fadeMultiplier;
     audio.src = track.url;
     audio.load();
+    const eq = getEqualizerService();
+    eq.attachMediaElement(audio);
+    eq.resumeIfNeeded();
     void audio.play().catch(() => {
       this.update({ error: "El navegador no pudo decodificar este archivo de audio." });
     });
@@ -164,7 +169,10 @@ export class LocalFilePlayerService {
       return;
     }
     getPlaybackCoordinator().activate("local");
-    audio.volume = this.state.muted ? 0 : this.state.volume;
+    audio.volume = (this.state.muted ? 0 : this.state.volume) * this.fadeMultiplier;
+    const eq = getEqualizerService();
+    eq.attachMediaElement(audio);
+    eq.resumeIfNeeded();
     void audio.play().catch(() => {
       this.update({ error: "No se pudo reproducir el archivo local." });
     });
@@ -208,9 +216,17 @@ export class LocalFilePlayerService {
       this.lastNonzeroVolume = safe;
     }
     if (this.audio) {
-      this.audio.volume = safe;
+      this.audio.volume = safe * this.fadeMultiplier;
     }
     this.update({ volume: safe, muted: safe === 0 });
+  }
+
+  setFadeMultiplier(multiplier: number): void {
+    const safe = Number.isFinite(multiplier) ? Math.max(0, Math.min(1, multiplier)) : 1;
+    this.fadeMultiplier = safe;
+    if (this.audio) {
+      this.audio.volume = (this.state.muted ? 0 : this.state.volume) * safe;
+    }
   }
 
   changeVolumeBy(amount: number): void {
