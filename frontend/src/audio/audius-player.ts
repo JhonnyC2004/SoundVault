@@ -3,10 +3,10 @@ import {
   computeFadeOutGain,
   loadCrossfadeSettings,
 } from "./crossfade";
-import { getEqualizerService } from "../audio/equalizer";
+import { getEqualizerService } from "./equalizer";
+import { getPlaybackCoordinator } from "./playback-coordinator";
 import type { AudiusTrackItem } from "../schemas/audius";
 import { getAudiusService } from "../services/audius-service";
-import { playerStore } from "../stores/playerStore";
 
 export interface AudiusPlayerState {
   track: AudiusTrackItem | null;
@@ -25,14 +25,13 @@ type Listener = (state: AudiusPlayerState) => void;
 
 /**
  * Native client-side player singleton for open Audius tracks.
- * Drives SoundVault's main BottomPlayer and NowPlayingSheet directly
+ * Drives SoundVault's main BottomPlayer, NowPlayingSheet, and QueuePanel directly
  * while reusing the 5-band Web Audio Equalizer.
  */
 export class AudiusPlayerService {
   private audio: HTMLAudioElement | null = null;
   private readonly listeners = new Set<Listener>();
   private lastNonzeroVolume = 1;
-  private unsubscribedCatalog = false;
   private state: AudiusPlayerState = {
     track: null,
     queue: [],
@@ -49,7 +48,6 @@ export class AudiusPlayerService {
   getSnapshot = (): AudiusPlayerState => this.state;
 
   subscribe = (listener: Listener): (() => void) => {
-    this.ensureCatalogSync();
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
@@ -59,20 +57,17 @@ export class AudiusPlayerService {
     if (!target) {
       return;
     }
-    this.ensureCatalogSync();
     this.update({ queue: [...tracks], currentIndex: index });
     this.playTrack(target);
   }
 
   playTrack(track: AudiusTrackItem): void {
-    this.ensureCatalogSync();
-    playerStore.pause();
-    const audio = this.ensureAudio();
     if (this.state.track?.id === track.id) {
       this.togglePlayback();
       return;
     }
-
+    getPlaybackCoordinator().activate("audius");
+    const audio = this.ensureAudio();
     const indexInQueue = this.state.queue.findIndex((item) => item.id === track.id);
     this.update({
       track,
@@ -104,7 +99,7 @@ export class AudiusPlayerService {
     if (this.state.isPlaying) {
       audio.pause();
     } else {
-      playerStore.pause();
+      getPlaybackCoordinator().activate("audius");
       const eq = getEqualizerService();
       eq.attachMediaElement(audio);
       eq.resumeIfNeeded();
@@ -158,6 +153,10 @@ export class AudiusPlayerService {
     this.update({ currentTime: clamped });
   }
 
+  seekBy(seconds: number): void {
+    this.seek(Math.max(0, this.state.currentTime + seconds));
+  }
+
   setVolume(volume: number): void {
     const safe = Math.max(0, Math.min(1, volume));
     if (safe > 0) {
@@ -169,6 +168,10 @@ export class AudiusPlayerService {
     this.update({ volume: safe, muted: safe === 0 });
   }
 
+  changeVolumeBy(amount: number): void {
+    this.setVolume(Math.max(0, Math.min(1, this.state.volume + amount)));
+  }
+
   toggleMute(): void {
     this.setVolume(this.state.muted ? this.lastNonzeroVolume : 0);
   }
@@ -178,6 +181,7 @@ export class AudiusPlayerService {
       this.audio.pause();
       this.audio.src = "";
     }
+    getPlaybackCoordinator().clearIfActive("audius");
     this.update({
       track: null,
       currentIndex: -1,
@@ -186,18 +190,6 @@ export class AudiusPlayerService {
       currentTime: 0,
       duration: 0,
       error: null,
-    });
-  }
-
-  private ensureCatalogSync(): void {
-    if (this.unsubscribedCatalog) {
-      return;
-    }
-    this.unsubscribedCatalog = true;
-    playerStore.subscribe(() => {
-      if (playerStore.getSnapshot().isPlaying && this.state.track !== null) {
-        this.stop();
-      }
     });
   }
 
@@ -271,6 +263,18 @@ const GLOBAL_KEY = "__soundvaultAudiusPlayer";
 
 export function getAudiusPlayer(): AudiusPlayerService {
   const host = globalThis as typeof globalThis & { [GLOBAL_KEY]?: AudiusPlayerService };
-  host[GLOBAL_KEY] ??= new AudiusPlayerService();
+  if (!host[GLOBAL_KEY]) {
+    const instance = new AudiusPlayerService();
+    host[GLOBAL_KEY] = instance;
+    getPlaybackCoordinator().register("audius", {
+      pause: () => instance.pause(),
+      togglePlayback: () => instance.togglePlayback(),
+      seekBy: (seconds) => instance.seekBy(seconds),
+      changeVolumeBy: (amount) => instance.changeVolumeBy(amount),
+      toggleMute: () => instance.toggleMute(),
+      nextTrack: () => instance.nextTrack(),
+      previousTrack: () => instance.previousTrack(),
+    });
+  }
   return host[GLOBAL_KEY];
 }

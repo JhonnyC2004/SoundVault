@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
+import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import type { LyricsFormat, TrackLyrics } from "../schemas/lyrics";
 import type { PublicTrack } from "../schemas/track";
 import { ApiRequestError } from "../services/api-client";
@@ -26,18 +28,18 @@ export default function LyricsEditorSheet({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const dialogRef = useAccessibleDialog({ open, onClose });
+
   useEffect(() => {
-    if (!open) {
-      return undefined;
+    if (open) {
+      setFormat(initialLyrics?.format ?? "LRC");
+      setLanguage(initialLyrics?.language ?? "es");
+      setContent(initialLyrics?.content ?? "");
+      setSyncOffsetMs(initialLyrics?.syncOffsetMs ?? 0);
+      setError(null);
+      setSaving(false);
     }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open, initialLyrics]);
 
   if (!open) {
     return null;
@@ -68,89 +70,92 @@ export default function LyricsEditorSheet({
     }).finally(() => setSaving(false));
   };
 
-  return (
+  return createPortal(
     <div
       className="eq-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Editor de letras"
+      aria-labelledby="lyrics-editor-title"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
         }
       }}
     >
-      <form className="eq-sheet lyrics-editor-sheet" onSubmit={handleSubmit}>
-        <header className="eq-header">
-          <div>
-            <h2>Editar letras</h2>
-            <span className="eq-subtitle">{track.title} · {track.artist.name}</span>
-          </div>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Cerrar editor de letras"
-            onClick={onClose}
-          >
-            <IconX size={20} />
-          </button>
-        </header>
-
-        <div className="lyrics-editor-row">
-          <label className="filter-field">
-            Formato
-            <select
-              value={format}
-              onChange={(event) => setFormat(event.currentTarget.value as LyricsFormat)}
+      <div ref={dialogRef} tabIndex={-1} className="eq-sheet lyrics-editor-sheet">
+        <form onSubmit={handleSubmit}>
+          <header className="eq-header">
+            <div>
+              <h2 id="lyrics-editor-title">Editar letras</h2>
+              <span className="eq-subtitle">{track.title} · {track.artist.name}</span>
+            </div>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Cerrar editor de letras"
+              onClick={onClose}
             >
-              <option value="LRC">LRC (sincronizado)</option>
-              <option value="TTML">TTML (palabra/sílaba)</option>
-              <option value="PLAIN">Texto plano</option>
-            </select>
-          </label>
-          <label className="filter-field">
-            Idioma
-            <input
-              type="text"
-              maxLength={12}
-              value={language}
-              onChange={(event) => setLanguage(event.currentTarget.value)}
+              <IconX size={20} />
+            </button>
+          </header>
+
+          <div className="lyrics-editor-row">
+            <label className="filter-field">
+              Formato
+              <select
+                value={format}
+                onChange={(event) => setFormat(event.currentTarget.value as LyricsFormat)}
+              >
+                <option value="LRC">LRC (sincronizado)</option>
+                <option value="TTML">TTML (palabra/sílaba)</option>
+                <option value="PLAIN">Texto plano</option>
+              </select>
+            </label>
+            <label className="filter-field">
+              Idioma
+              <input
+                type="text"
+                maxLength={12}
+                value={language}
+                onChange={(event) => setLanguage(event.currentTarget.value)}
+              />
+            </label>
+            <label className="filter-field">
+              Offset (ms)
+              <input
+                type="number"
+                min={-10000}
+                max={10000}
+                step={50}
+                value={syncOffsetMs}
+                onChange={(event) => setSyncOffsetMs(Number(event.currentTarget.value) || 0)}
+              />
+            </label>
+          </div>
+
+          <label className="lyrics-editor-textarea-label">
+            Contenido
+            <textarea
+              rows={10}
+              placeholder={"[00:01.00] Escribe aquí tu primera línea\n[00:04.50] Segunda línea sincronizada"}
+              value={content}
+              onChange={(event) => setContent(event.currentTarget.value)}
             />
           </label>
-          <label className="filter-field">
-            Offset (ms)
-            <input
-              type="number"
-              min={-10000}
-              max={10000}
-              step={50}
-              value={syncOffsetMs}
-              onChange={(event) => setSyncOffsetMs(Number(event.currentTarget.value) || 0)}
-            />
-          </label>
-        </div>
 
-        <label className="lyrics-editor-textarea-label">
-          Contenido
-          <textarea
-            rows={10}
-            placeholder={"[00:01.00] Escribe aquí tu primera línea\n[00:04.50] Segunda línea sincronizada"}
-            value={content}
-            onChange={(event) => setContent(event.currentTarget.value)}
-          />
-        </label>
+          {error && <p className="notice notice-error" role="alert">{error}</p>}
 
-        {error && <p className="notice-error" role="alert">{error}</p>}
-
-        <div className="form-actions">
-          <button type="submit" className="button button-primary" disabled={saving}>
-            {saving ? "Guardando…" : "Guardar letras"}
-          </button>
-          <button type="button" className="button button-secondary" onClick={onClose}>
-            Cancelar
-          </button>
-        </div>
-      </form>
-    </div>
+          <div className="form-actions">
+            <button type="submit" className="button button-primary" disabled={saving}>
+              {saving ? "Guardando…" : "Guardar letras"}
+            </button>
+            <button type="button" className="button button-secondary" onClick={onClose}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
   );
 }

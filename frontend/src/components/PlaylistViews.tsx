@@ -60,9 +60,12 @@ export function LibraryView({
   const [creating, setCreating] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setError(null);
     void getPlaylistService().list(100, undefined, controller.signal).then((page) => {
       setPlaylists(page.items);
       setNextCursor(page.nextCursor);
@@ -74,7 +77,7 @@ export function LibraryView({
       }
     });
     return () => controller.abort();
-  }, []);
+  }, [retryKey]);
 
   const createPlaylist = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -111,7 +114,18 @@ export function LibraryView({
       <p className="eyebrow">Tu música</p>
       <h1 id="library-heading">Biblioteca</h1>
       <p className="section-description">Organiza y comparte playlists.</p>
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && (
+        <div className="notice notice-error notice-with-action" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setRetryKey((prev) => prev + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
 
       <form className="playlist-create-form" onSubmit={createPlaylist}>
         <h2>Crear playlist</h2>
@@ -214,9 +228,12 @@ export function PlaylistDetailView({
   const [downloadingPlaylist, setDownloadingPlaylist] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [detailRetryKey, setDetailRetryKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setError(null);
     const load = async (): Promise<void> => {
       try {
         const summary = await getPlaylistService().get(playlistId, controller.signal);
@@ -261,7 +278,7 @@ export function PlaylistDetailView({
     };
     void load();
     return () => controller.abort();
-  }, [playlistId]);
+  }, [playlistId, detailRetryKey]);
 
   const canEdit = playlist?.role === "OWNER" || playlist?.role === "EDITOR";
   const isOwner = playlist?.role === "OWNER";
@@ -437,7 +454,18 @@ export function PlaylistDetailView({
     <section aria-labelledby="playlist-heading">
       <RouteLink href="/library" navigate={navigate}>← Biblioteca</RouteLink>
       {loading && <p role="status">Cargando playlist…</p>}
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && (
+        <div className="notice notice-error notice-with-action" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setDetailRetryKey((prev) => prev + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
       {!loading && playlist && (
         <>
           <p className="eyebrow">{playlist.visibility === "PUBLIC" ? "Playlist pública" : "Playlist privada"}</p>

@@ -1,7 +1,5 @@
 import {
-  useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
   type ChangeEvent,
@@ -42,19 +40,10 @@ export default function LocalAudioView({
 }: {
   navigate: (path: string) => void;
 }) {
-  const [tracks, setTracks] = useState<LocalAudioTrack[]>([]);
   const [readingMeta, setReadingMeta] = useState(false);
-  const urlsRef = useRef<string[]>([]);
   const player = getLocalFilePlayer();
   const state = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
-
-  useEffect(() => {
-    const urls = urlsRef.current;
-    return () => {
-      player.stop();
-      urls.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [player]);
+  const tracks = state.tracks;
 
   const handleFiles = (event: ChangeEvent<HTMLInputElement>): void => {
     const files = Array.from(event.target.files ?? []);
@@ -83,12 +72,10 @@ export default function LocalAudioView({
       const added: LocalAudioTrack[] = [];
       for (const file of audioFiles) {
         const url = URL.createObjectURL(file);
-        urlsRef.current.push(url);
         const fallback = parseLocalFileName(file.name);
         let id3 = {};
         if (/\.mp3$/i.test(file.name) || file.type === "audio/mpeg") {
           try {
-            // Read the leading slice where ID3v2 tags live (up to 4 MB for high-res APIC covers).
             const slice = await file.slice(0, Math.min(file.size, 4 * 1024 * 1024)).arrayBuffer();
             id3 = parseId3v2Buffer(slice);
           } catch {
@@ -102,7 +89,6 @@ export default function LocalAudioView({
           copy.set(meta.coverBytes);
           const blob = new Blob([copy], { type: meta.coverMimeType });
           coverUrl = URL.createObjectURL(blob);
-          urlsRef.current.push(coverUrl);
         }
         const sidecarLyric = lyricMap.get(baseNameWithoutExt(file.name));
         const lyricsContent = sidecarLyric?.content ?? meta.lyrics;
@@ -124,22 +110,7 @@ export default function LocalAudioView({
         });
       }
 
-      setTracks((prev) => {
-        const updated = [...prev];
-        for (const [base, lyric] of lyricMap.entries()) {
-          for (let index = 0; index < updated.length; index += 1) {
-            if (baseNameWithoutExt(updated[index]!.fileName) === base) {
-              updated[index] = {
-                ...updated[index]!,
-                lyricsContent: lyric.content,
-                lyricsFormat: lyric.format,
-              };
-            }
-          }
-        }
-        const seen = new Set(updated.map((item) => item.id));
-        return [...updated, ...added.filter((item) => !seen.has(item.id))];
-      });
+      player.addTracks(added, lyricMap, baseNameWithoutExt);
     })().finally(() => setReadingMeta(false));
   };
 
@@ -154,23 +125,11 @@ export default function LocalAudioView({
       const format: "LRC" | "PLAIN" = /\.lrc$/i.test(file.name) || /\[\d{1,2}:\d{2}/.test(text)
         ? "LRC"
         : "PLAIN";
-      setTracks((prev) => prev.map((track) => (
-        track.id === targetId
-          ? { ...track, lyricsContent: text, lyricsFormat: format }
-          : track
-      )));
+      player.attachLyricToTrack(targetId, text, format);
     });
   };
 
-  const clearAll = (): void => {
-    player.stop();
-    urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    urlsRef.current = [];
-    setTracks([]);
-  };
-
-  const activeIndex = tracks.findIndex((track) => track.id === state.activeTrackId);
-  const activeTrack = activeIndex >= 0 ? tracks[activeIndex]! : null;
+  const activeTrack = state.track;
 
   const parsedLyrics = useMemo(() => (
     activeTrack?.lyricsContent
@@ -182,14 +141,6 @@ export default function LocalAudioView({
     ? findActiveLyricIndex(parsedLyrics.lines, state.currentTime * 1000)
     : -1;
 
-  const stepTrack = (delta: number): void => {
-    if (tracks.length === 0 || activeIndex < 0) {
-      return;
-    }
-    const nextIndex = (activeIndex + delta + tracks.length) % tracks.length;
-    player.playTrack(tracks[nextIndex]!);
-  };
-
   const palette = deriveAmbientPalette(activeTrack?.album ?? activeTrack?.artist ?? activeTrack?.title ?? "local");
 
   return (
@@ -198,7 +149,7 @@ export default function LocalAudioView({
       <h1 id="local-audio-heading">Música local</h1>
       <p className="section-description">
         Abre archivos de audio (MP3, FLAC, WAV, M4A, OGG) junto con archivos <code>.lrc</code> opcionales del mismo nombre.
-        SoundVault lee título, artista, álbum, portada embebida y letras sincronizadas sin subir nada al servidor.
+        La reproducción continúa aunque navegues por otras secciones de SoundVault.
       </p>
 
       <div className="form-actions local-actions">
@@ -226,7 +177,7 @@ export default function LocalAudioView({
           </label>
         )}
         {tracks.length > 0 && (
-          <button className="button button-secondary" onClick={clearAll}>
+          <button type="button" className="button button-secondary" onClick={() => player.clearAll()}>
             <IconX size={16} />
             <span>Limpiar lista</span>
           </button>
@@ -236,7 +187,7 @@ export default function LocalAudioView({
         </RouteLink>
       </div>
 
-      {state.error && <p className="notice-error" role="alert">{state.error}</p>}
+      {state.error && <p className="notice notice-error" role="alert">{state.error}</p>}
 
       {activeTrack && (
         <div
@@ -259,17 +210,28 @@ export default function LocalAudioView({
               {activeTrack.album ? ` · ${activeTrack.album}` : ""}
             </span>
             <div className="local-transport-row">
-              <button className="icon-button" aria-label="Pista local anterior" onClick={() => stepTrack(-1)}>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Pista local anterior"
+                onClick={() => player.previousTrack()}
+              >
                 <IconPrev size={18} />
               </button>
               <button
+                type="button"
                 className="play-button"
                 aria-label={state.isPlaying ? "Pausar pista local" : "Reproducir pista local"}
                 onClick={() => player.playTrack(activeTrack)}
               >
                 {state.isPlaying ? <IconPause size={18} /> : <IconPlay size={18} />}
               </button>
-              <button className="icon-button" aria-label="Pista local siguiente" onClick={() => stepTrack(1)}>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Pista local siguiente"
+                onClick={() => player.nextTrack()}
+              >
                 <IconNext size={18} />
               </button>
             </div>
@@ -300,17 +262,20 @@ export default function LocalAudioView({
             const blurLevel = !parsedLyrics.synced || distance === 0
               ? 0
               : Math.min(2.2, distance * 0.75);
+            if (!parsedLyrics.synced) {
+              return (
+                <p key={line.id} className="lyric-line local-lyric-line is-plain">
+                  {line.text}
+                </p>
+              );
+            }
             return (
               <button
                 type="button"
                 key={line.id}
-                className={[
-                  "lyric-line local-lyric-line",
-                  isActive ? "is-active" : "",
-                  !parsedLyrics.synced ? "is-plain" : "",
-                ].filter(Boolean).join(" ")}
+                className={isActive ? "lyric-line local-lyric-line is-active" : "lyric-line local-lyric-line"}
                 style={blurLevel > 0 ? { filter: `blur(${blurLevel}px)` } : undefined}
-                onClick={() => parsedLyrics.synced && player.seek(line.startMs / 1000)}
+                onClick={() => player.seek(line.startMs / 1000)}
               >
                 {line.text}
               </button>
@@ -334,6 +299,7 @@ export default function LocalAudioView({
                 className={isCurrent ? "track-row is-current" : "track-row"}
               >
                 <button
+                  type="button"
                   className="track-play local-track-thumb"
                   aria-label={isPlayingCurrent ? `Pausar ${track.title}` : `Reproducir ${track.title}`}
                   onClick={() => player.playTrack(track)}

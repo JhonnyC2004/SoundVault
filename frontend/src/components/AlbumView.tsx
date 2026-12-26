@@ -26,9 +26,12 @@ function AlbumViewContent({
   const [loading, setLoading] = useState(true);
   const [offlineMode, setOfflineMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setError(null);
     void getCatalogService().getAlbumTracks(albumId, controller.signal).then((items) => {
       if (controller.signal.aborted) {
         return;
@@ -54,17 +57,15 @@ function AlbumViewContent({
       setLoading(false);
     });
     return () => controller.abort();
-  }, [albumId]);
+  }, [albumId, retryKey]);
 
   const playAll = (): void => {
-    const [first, ...rest] = tracks;
-    if (!first) {
+    if (tracks.length === 0) {
       return;
     }
-    void playerStore.play(first).catch((playError: unknown) => {
+    void playerStore.setQueue(tracks, 0).catch((playError: unknown) => {
       console.error("Album playback failed.", playError);
     });
-    rest.forEach((track) => playerStore.addToQueue(track));
   };
 
   if (loading) {
@@ -83,7 +84,16 @@ function AlbumViewContent({
       <section>
         <p className="eyebrow">Álbum</p>
         <h1>No disponible</h1>
-        <p className="notice notice-error" role="alert">{error ?? "Álbum vacío o no encontrado."}</p>
+        <div className="notice notice-error notice-with-action" role="alert">
+          <span>{error ?? "Álbum vacío o no encontrado."}</span>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setRetryKey((prev) => prev + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
         <RouteLink href="/" navigate={navigate}>Volver al inicio</RouteLink>
       </section>
     );

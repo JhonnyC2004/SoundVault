@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
-import { getAudiusPlayer } from "./audio/audius-player";
+import { getAudiusPlayer, type AudiusPlayerState } from "./audio/audius-player";
+import { getLocalFilePlayer, type LocalPlayerState } from "./audio/local-file-player";
+import {
+  getPlaybackCoordinator,
+  type ActivePlaybackSource,
+} from "./audio/playback-coordinator";
 import AlbumView from "./components/AlbumView";
 import ArtistView from "./components/ArtistView";
 import DiscoverSection from "./components/DiscoverSection";
-import EqualizerSheet from "./components/EqualizerSheet";
-import FeedbackModal from "./components/FeedbackModal";
-import FavoritesView from "./components/FavoritesView";
 import DownloadsView from "./components/DownloadsView";
+import EqualizerSheet from "./components/EqualizerSheet";
+import FavoritesView from "./components/FavoritesView";
+import FeedbackModal from "./components/FeedbackModal";
 import {
   IconChevronDown,
   IconChevronUp,
@@ -40,8 +45,9 @@ import {
   SoundVaultLogo,
 } from "./components/Icons";
 import LocalAudioView from "./components/LocalAudioView";
-import NowPlayingSheet from "./components/NowPlayingSheet";
+import LoginView from "./components/LoginView";
 import LyricsView from "./components/LyricsView";
+import NowPlayingSheet from "./components/NowPlayingSheet";
 import PlaylistImportView from "./components/PlaylistImportView";
 import { LibraryView, PlaylistDetailView } from "./components/PlaylistViews";
 import RecentHistory from "./components/RecentHistory";
@@ -49,14 +55,17 @@ import RouteLink from "./components/RouteLink";
 import SearchView from "./components/SearchView";
 import TrackRow from "./components/TrackRow";
 import type { PublicTrack } from "./schemas/track";
+import { getAuthService } from "./services/auth-service";
 import { getCatalogService } from "./services/catalog-service";
 import { installPlayerShortcuts } from "./services/keyboard-shortcuts";
-import { getAuthService } from "./services/auth-service";
-import { playerStore, usePlayerStore } from "./stores/playerStore";
+import { useAuthStore } from "./stores/authStore";
 import { useEqualizerStore } from "./stores/equalizerStore";
+import { getFavoritesStore } from "./stores/favoritesStore";
 import { getOfflineStore, useOfflineStore } from "./stores/offlineStore";
+import { playerStore, usePlayerStore } from "./stores/playerStore";
 import { deriveAmbientPalette } from "./utils/artwork-palette";
 import { groupOfflineTracksByAlbum } from "./utils/offline-albums";
+import { handleTabListKeyDown } from "./utils/tablist";
 
 const navigation = [
   { href: "/", label: "Inicio", Icon: IconHome },
@@ -66,11 +75,17 @@ const navigation = [
   { href: "/downloads", label: "Descargas", Icon: IconDownload },
 ];
 
+type SidePanelTab = "queue" | "lyrics";
+const PANEL_TABS: readonly SidePanelTab[] = ["queue", "lyrics"];
+
 function usePathname(): [string, (path: string) => void] {
   const [pathname, setPathname] = useState(window.location.pathname);
 
   useEffect(() => {
-    const handlePopState = (): void => setPathname(window.location.pathname);
+    const handlePopState = (): void => {
+      setPathname(window.location.pathname);
+      window.scrollTo({ top: 0, behavior: "auto" });
+    };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
@@ -79,6 +94,7 @@ function usePathname(): [string, (path: string) => void] {
     if (path !== window.location.pathname) {
       window.history.pushState(null, "", path);
       setPathname(path);
+      window.scrollTo({ top: 0, behavior: "auto" });
     }
   };
   return [pathname, navigate];
@@ -87,6 +103,33 @@ function usePathname(): [string, (path: string) => void] {
 function formatTime(seconds: number): string {
   const safeSeconds = Math.max(0, Math.floor(seconds));
   return `${Math.floor(safeSeconds / 60)}:${String(safeSeconds % 60).padStart(2, "0")}`;
+}
+
+function resolveActiveSource(
+  activeSource: ActivePlaybackSource | null,
+  hasCatalog: boolean,
+  hasAudius: boolean,
+  hasLocal: boolean,
+): ActivePlaybackSource | "none" {
+  if (activeSource === "audius" && hasAudius) {
+    return "audius";
+  }
+  if (activeSource === "local" && hasLocal) {
+    return "local";
+  }
+  if (activeSource === "catalog" && hasCatalog) {
+    return "catalog";
+  }
+  if (hasCatalog) {
+    return "catalog";
+  }
+  if (hasAudius) {
+    return "audius";
+  }
+  if (hasLocal) {
+    return "local";
+  }
+  return "none";
 }
 
 function TrackCatalog({
@@ -99,10 +142,13 @@ function TrackCatalog({
   const [error, setError] = useState<string | null>(null);
   const [usingOfflineCatalog, setUsingOfflineCatalog] = useState(false);
   const [layout, setLayout] = useState<"list" | "grid">("list");
+  const [retryKey, setRetryKey] = useState(0);
   const player = usePlayerStore();
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError(null);
     void getCatalogService().listTracks().then((items) => {
       if (active) {
         setTracks(items);
@@ -128,7 +174,7 @@ function TrackCatalog({
     return () => {
       active = false;
     };
-  }, []);
+  }, [retryKey]);
 
   return (
     <section aria-labelledby="catalog-heading">
@@ -140,6 +186,7 @@ function TrackCatalog({
         <div className="heading-actions">
           <div className="layout-toggle" role="group" aria-label="Vista del catálogo">
             <button
+              type="button"
               className={layout === "list" ? "layout-toggle-btn active" : "layout-toggle-btn"}
               aria-label="Vista de lista"
               aria-pressed={layout === "list"}
@@ -148,6 +195,7 @@ function TrackCatalog({
               <IconList size={17} />
             </button>
             <button
+              type="button"
               className={layout === "grid" ? "layout-toggle-btn active" : "layout-toggle-btn"}
               aria-label="Vista de cuadrícula"
               aria-pressed={layout === "grid"}
@@ -156,7 +204,11 @@ function TrackCatalog({
               <IconGrid size={17} />
             </button>
           </div>
-          <button className="button button-secondary" onClick={() => onNavigate("/search")}>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => onNavigate("/search")}
+          >
             Explorar
           </button>
         </div>
@@ -172,7 +224,18 @@ function TrackCatalog({
           <div className="skeleton-row" />
         </div>
       )}
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && (
+        <div className="notice notice-error notice-with-action" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setRetryKey((prev) => prev + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
       {usingOfflineCatalog && (
         <>
           <p className="notice" role="status">Sin conexión: se muestran solo las pistas verificadas que descargaste.</p>
@@ -224,6 +287,7 @@ function TrackCatalog({
               track={track}
               actions={(
                 <button
+                  type="button"
                   className="icon-button"
                   aria-label={`Añadir ${track.title} a la cola`}
                   onClick={() => playerStore.addToQueue(track)}
@@ -254,6 +318,7 @@ function TrackCatalog({
                 >
                   <IconDisc size={44} className="catalog-card-disc" />
                   <button
+                    type="button"
                     className="catalog-card-play"
                     aria-label={isPlayingCurrent ? `Pausar ${track.title}` : `Reproducir ${track.title}`}
                     onClick={() => {
@@ -330,13 +395,10 @@ function MainRoute({
   if (pathname === "/downloads") {
     return <DownloadsView />;
   }
+  if (pathname === "/login") {
+    return <LoginView navigate={navigate} />;
+  }
 
-  const routeLabels: Record<string, string> = {
-    "/library": "Biblioteca",
-    "/favorites": "Favoritos",
-    "/downloads": "Descargas",
-    "/login": "Iniciar sesión",
-  };
   const playlistMatch = pathname.match(/^\/playlists\/([^/]+)$/);
   const artistMatch = pathname.match(/^\/artists\/([^/]+)$/);
   const albumMatch = pathname.match(/^\/albums\/([^/]+)$/);
@@ -349,108 +411,226 @@ function MainRoute({
   if (albumMatch?.[1]) {
     return <AlbumView albumId={albumMatch[1]} navigate={navigate} />;
   }
-  const title = routeLabels[pathname]
-    ?? (playlistMatch ? "Playlist" : artistMatch ? "Artista" : albumMatch ? "Álbum" : "Página no encontrada");
 
   return (
     <section>
-      <p className="eyebrow">SoundVault</p>
-      <h1>{title}</h1>
+      <h1>Página no encontrada</h1>
       <p className="section-description">
-        Esta sección aún no está disponible en esta fase.
+        La ruta solicitada no existe o fue movida.
       </p>
-      <RouteLink href="/" navigate={navigate}>Volver al inicio</RouteLink>
+      <RouteLink href="/" navigate={navigate} className="button button-secondary">
+        Volver al inicio
+      </RouteLink>
     </section>
   );
 }
 
-function QueuePanel({ onClose }: { onClose: () => void }) {
+function QueuePanel({
+  onClose,
+  onNavigate,
+  activeSource,
+  audiusState: audius,
+  localState: local,
+}: {
+  onClose: () => void;
+  onNavigate: (path: string) => void;
+  activeSource: ActivePlaybackSource | null;
+  audiusState: AudiusPlayerState;
+  localState: LocalPlayerState;
+}) {
   const player = usePlayerStore();
-  const [tab, setTab] = useState<"queue" | "lyrics">("queue");
+  const audiusPlayer = getAudiusPlayer();
+  const localPlayer = getLocalFilePlayer();
+  const [tab, setTab] = useState<SidePanelTab>("queue");
+
+  const resolvedSource = resolveActiveSource(
+    activeSource,
+    player.track !== null,
+    audius.track !== null,
+    local.track !== null,
+  );
+  const isAudius = resolvedSource === "audius";
+  const isLocal = resolvedSource === "local";
 
   return (
     <aside className="side-panel" aria-label="Panel del reproductor">
       <div className="panel-heading">
-        <div className="panel-tabs" role="tablist" aria-label="Panel lateral">
+        <div
+          className="panel-tabs"
+          role="tablist"
+          aria-label="Panel lateral"
+          onKeyDown={(event) => handleTabListKeyDown(event, PANEL_TABS, tab, setTab)}
+        >
           <button
+            type="button"
+            id="panel-tab-queue"
             role="tab"
             aria-selected={tab === "queue"}
+            aria-controls="panel-content-queue"
+            tabIndex={tab === "queue" ? 0 : -1}
             className={tab === "queue" ? "panel-tab active" : "panel-tab"}
             onClick={() => setTab("queue")}
           >
             Cola
           </button>
           <button
+            type="button"
+            id="panel-tab-lyrics"
             role="tab"
             aria-selected={tab === "lyrics"}
+            aria-controls="panel-content-lyrics"
+            tabIndex={tab === "lyrics" ? 0 : -1}
             className={tab === "lyrics" ? "panel-tab active" : "panel-tab"}
             onClick={() => setTab("lyrics")}
           >
             Letras
           </button>
         </div>
-        <button className="icon-button" aria-label="Cerrar panel" onClick={onClose}>
+        <button type="button" className="icon-button" aria-label="Cerrar panel" onClick={onClose}>
           <IconX size={18} />
         </button>
       </div>
       {tab === "queue" ? (
-        <div className="queue-content">
-          <h2>Siguiente en la cola</h2>
-          {player.queue.length === 0 && <p className="empty-state">La cola está vacía.</p>}
-          <ol className="queue-list">
-            {player.queue.map((entry, index) => (
-              <li
-                className={entry.entryId === player.currentEntryId ? "queue-entry current" : "queue-entry"}
-                key={entry.entryId}
-              >
-                <button
-                  className="queue-track"
-                  aria-current={entry.entryId === player.currentEntryId ? "true" : undefined}
-                  onClick={() => {
-                    void playerStore.playEntry(entry.entryId).catch((error: unknown) => {
-                      console.error("Queue playback failed.", error);
-                    });
-                  }}
-                >
-                  <strong>{entry.track.title}</strong>
-                  <span>{entry.track.artist.name}</span>
-                </button>
-                <div className="queue-actions">
-                  <button
-                    className="icon-button"
-                    aria-label={`Mover ${entry.track.title} arriba`}
-                    disabled={index === 0}
-                    onClick={() => playerStore.moveQueueEntry(entry.entryId, index - 1)}
+        <div
+          id="panel-content-queue"
+          role="tabpanel"
+          aria-labelledby="panel-tab-queue"
+          className="queue-content"
+        >
+          {isAudius ? (
+            <>
+              <h2>Siguiente en Audius ({audius.queue.length})</h2>
+              {audius.queue.length === 0 && <p className="empty-state">La cola está vacía.</p>}
+              <ol className="queue-list">
+                {audius.queue.map((item, index) => (
+                  <li
+                    className={index === audius.currentIndex ? "queue-entry current" : "queue-entry"}
+                    key={item.id}
                   >
-                    <IconChevronUp size={16} />
-                  </button>
-                  <button
-                    className="icon-button"
-                    aria-label={`Mover ${entry.track.title} abajo`}
-                    disabled={index === player.queue.length - 1}
-                    onClick={() => playerStore.moveQueueEntry(entry.entryId, index + 1)}
+                    <button
+                      type="button"
+                      className="queue-track"
+                      aria-current={index === audius.currentIndex ? "true" : undefined}
+                      onClick={() => audiusPlayer.playFromQueue(audius.queue, index)}
+                    >
+                      <strong>{item.title}</strong>
+                      <span>{item.artist}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : isLocal ? (
+            <>
+              <h2>Lista local ({local.tracks.length})</h2>
+              {local.tracks.length === 0 && <p className="empty-state">La lista local está vacía.</p>}
+              <ol className="queue-list">
+                {local.tracks.map((item) => (
+                  <li
+                    className={item.id === local.activeTrackId ? "queue-entry current" : "queue-entry"}
+                    key={item.id}
                   >
-                    <IconChevronDown size={16} />
-                  </button>
-                  <button
-                    className="icon-button"
-                    aria-label={`Quitar ${entry.track.title} de la cola`}
-                    onClick={() => {
-                      void playerStore.removeFromQueue(entry.entryId).catch((error: unknown) => {
-                        console.error("Queue update failed.", error);
-                      });
-                    }}
+                    <button
+                      type="button"
+                      className="queue-track"
+                      aria-current={item.id === local.activeTrackId ? "true" : undefined}
+                      onClick={() => localPlayer.playTrack(item)}
+                    >
+                      <strong>{item.title}</strong>
+                      <span>{item.artist}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : (
+            <>
+              <h2>Siguiente en la cola</h2>
+              {player.queue.length === 0 && <p className="empty-state">La cola está vacía.</p>}
+              <ol className="queue-list">
+                {player.queue.map((entry, index) => (
+                  <li
+                    className={entry.entryId === player.currentEntryId ? "queue-entry current" : "queue-entry"}
+                    key={entry.entryId}
                   >
-                    <IconX size={16} />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
+                    <button
+                      type="button"
+                      className="queue-track"
+                      aria-current={entry.entryId === player.currentEntryId ? "true" : undefined}
+                      onClick={() => {
+                        void playerStore.playEntry(entry.entryId).catch((error: unknown) => {
+                          console.error("Queue playback failed.", error);
+                        });
+                      }}
+                    >
+                      <strong>{entry.track.title}</strong>
+                      <span>{entry.track.artist.name}</span>
+                    </button>
+                    <div className="queue-actions">
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Mover ${entry.track.title} arriba`}
+                        disabled={index === 0}
+                        onClick={() => playerStore.moveQueueEntry(entry.entryId, index - 1)}
+                      >
+                        <IconChevronUp size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Mover ${entry.track.title} abajo`}
+                        disabled={index === player.queue.length - 1}
+                        onClick={() => playerStore.moveQueueEntry(entry.entryId, index + 1)}
+                      >
+                        <IconChevronDown size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Quitar ${entry.track.title} de la cola`}
+                        onClick={() => {
+                          void playerStore.removeFromQueue(entry.entryId).catch((error: unknown) => {
+                            console.error("Queue update failed.", error);
+                          });
+                        }}
+                      >
+                        <IconX size={16} />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
         </div>
       ) : (
-        <div className="queue-content side-lyrics-content">
-          <LyricsView track={player.track} compact />
+        <div
+          id="panel-content-lyrics"
+          role="tabpanel"
+          aria-labelledby="panel-tab-lyrics"
+          className="queue-content side-lyrics-content"
+        >
+          {isAudius ? (
+            <div className="lyrics-empty">
+              <h3>Letras no disponibles</h3>
+              <p>Las letras sincronizadas aplican a pistas del catálogo y archivos locales con <code>.lrc</code>.</p>
+            </div>
+          ) : isLocal ? (
+            <div className="lyrics-empty">
+              <h3>{local.track?.lyricsContent ? "Letras en Música local" : "Sin letras cargadas"}</h3>
+              <p>Abre Música local para seguir o adjuntar un archivo <code>.lrc</code>.</p>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => onNavigate("/local")}
+              >
+                Abrir Música local
+              </button>
+            </div>
+          ) : (
+            <LyricsView track={player.track} compact />
+          )}
         </div>
       )}
     </aside>
@@ -461,36 +641,109 @@ function BottomPlayer({
   onTogglePanel,
   onOpenExpanded,
   onOpenEqualizer,
+  onCancelSleepTimer,
   equalizerEnabled,
   sleepRemainingSeconds,
+  activeSource,
   audius,
+  local,
 }: {
   onTogglePanel: () => void;
   onOpenExpanded: () => void;
   onOpenEqualizer: () => void;
+  onCancelSleepTimer: () => void;
   equalizerEnabled: boolean;
   sleepRemainingSeconds: number | null;
-  audius: ReturnType<ReturnType<typeof getAudiusPlayer>["getSnapshot"]>;
+  activeSource: ActivePlaybackSource | null;
+  audius: AudiusPlayerState;
+  local: LocalPlayerState;
 }) {
   const player = usePlayerStore();
   const audiusPlayer = getAudiusPlayer();
-  const isAudius = audius.track !== null;
-  const title = isAudius ? audius.track!.title : (player.track?.title ?? "Selecciona una pista");
-  const artist = isAudius ? audius.track!.artist : (player.track?.artist.name ?? "SoundVault");
-  const coverUrl = isAudius ? audius.track!.artworkUrl : (player.track?.coverUrl ?? null);
-  const isPlaying = isAudius ? audius.isPlaying : player.isPlaying;
-  const currentTime = isAudius ? audius.currentTime : player.currentTime;
+  const localPlayer = getLocalFilePlayer();
+
+  const resolvedSource = resolveActiveSource(
+    activeSource,
+    player.track !== null,
+    audius.track !== null,
+    local.track !== null,
+  );
+  const isAudius = resolvedSource === "audius";
+  const isLocal = resolvedSource === "local";
+  const isCatalog = resolvedSource === "catalog";
+
+  const title = isAudius
+    ? audius.track!.title
+    : isLocal
+      ? local.track!.title
+      : (player.track?.title ?? "Selecciona una pista");
+  const artist = isAudius
+    ? audius.track!.artist
+    : isLocal
+      ? local.track!.artist
+      : (player.track?.artist.name ?? "SoundVault");
+  const coverUrl = isAudius
+    ? audius.track!.artworkUrl
+    : isLocal
+      ? (local.track!.coverUrl ?? null)
+      : (player.track?.coverUrl ?? null);
+  const isPlaying = isAudius ? audius.isPlaying : isLocal ? local.isPlaying : player.isPlaying;
+  const currentTime = isAudius ? audius.currentTime : isLocal ? local.currentTime : player.currentTime;
   const duration = isAudius
     ? (audius.duration || audius.track!.durationSeconds)
-    : (player.duration || (player.track?.durationMs ?? 0) / 1000);
-  const volume = isAudius ? audius.volume : player.volume;
-  const muted = isAudius ? audius.muted : player.muted;
-  const error = isAudius ? audius.error : player.error;
+    : isLocal
+      ? local.duration
+      : (player.duration || (player.track?.durationMs ?? 0) / 1000);
+  const volume = isAudius ? audius.volume : isLocal ? local.volume : player.volume;
+  const muted = isAudius ? audius.muted : isLocal ? local.muted : player.muted;
+  const error = isAudius ? audius.error : isLocal ? local.error : player.error;
   const seed = isAudius
     ? (audius.track!.artist || audius.track!.title)
-    : (player.track?.album?.title ?? player.track?.artist.name ?? player.track?.title ?? "soundvault");
+    : isLocal
+      ? (local.track!.album ?? local.track!.artist ?? local.track!.title)
+      : (player.track?.album?.title ?? player.track?.artist.name ?? player.track?.title ?? "soundvault");
   const palette = deriveAmbientPalette(seed);
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+
+  const handleTogglePlay = (): void => {
+    if (isAudius) {
+      audiusPlayer.togglePlayback();
+    } else if (isLocal) {
+      localPlayer.togglePlayback();
+    } else {
+      playerStore.togglePlayback();
+    }
+  };
+
+  const handlePrev = (): void => {
+    if (isAudius) {
+      audiusPlayer.previousTrack();
+    } else if (isLocal) {
+      localPlayer.previousTrack();
+    } else {
+      playerStore.previousTrack();
+    }
+  };
+
+  const handleNext = (): void => {
+    if (isAudius) {
+      audiusPlayer.nextTrack();
+    } else if (isLocal) {
+      localPlayer.nextTrack();
+    } else {
+      playerStore.nextTrack();
+    }
+  };
+
+  const handleRetryPlayback = (): void => {
+    if (isAudius && audius.track) {
+      audiusPlayer.togglePlayback();
+    } else if (isLocal && local.track) {
+      localPlayer.togglePlayback();
+    } else if (player.track) {
+      void playerStore.play(player.track).catch(() => undefined);
+    }
+  };
 
   return (
     <footer
@@ -522,45 +775,53 @@ function BottomPlayer({
         <div className="now-playing-info" aria-live="polite">
           <strong>{title}</strong>
           <span>{artist}</span>
-          {!isAudius && player.sourceKind === "offline" && <span className="offline-badge">Disponible sin conexión</span>}
+          {isCatalog && player.sourceKind === "offline" && (
+            <span className="offline-badge">Disponible sin conexión</span>
+          )}
+          {isLocal && <span className="offline-badge">Archivo local</span>}
         </div>
       </button>
       <div className="player-controls">
         <div className="control-buttons">
           <button
-            className={!isAudius && player.shuffle ? "icon-button active-control" : "icon-button"}
+            type="button"
+            className={isCatalog && player.shuffle ? "icon-button active-control" : "icon-button"}
             aria-label="Alternar reproducción aleatoria"
-            aria-pressed={!isAudius && player.shuffle}
-            disabled={isAudius}
+            aria-pressed={isCatalog && player.shuffle}
+            disabled={!isCatalog}
             onClick={() => playerStore.setShuffle(!player.shuffle)}
           >
             <IconShuffle size={18} />
           </button>
           <button
+            type="button"
             className="icon-button"
             aria-label="Pista anterior"
-            onClick={() => (isAudius ? audiusPlayer.previousTrack() : playerStore.previousTrack())}
+            onClick={handlePrev}
           >
             <IconPrev size={20} />
           </button>
           <button
+            type="button"
             className="play-button"
             aria-label={isPlaying ? "Pausar" : "Reproducir"}
-            onClick={() => (isAudius ? audiusPlayer.togglePlayback() : playerStore.togglePlayback())}
+            onClick={handleTogglePlay}
           >
             {isPlaying ? <IconPause size={20} /> : <IconPlay size={20} />}
           </button>
           <button
+            type="button"
             className="icon-button"
             aria-label="Pista siguiente"
-            onClick={() => (isAudius ? audiusPlayer.nextTrack() : playerStore.nextTrack())}
+            onClick={handleNext}
           >
             <IconNext size={20} />
           </button>
           <button
-            className={!isAudius && player.repeatMode !== "off" ? "icon-button active-control" : "icon-button"}
+            type="button"
+            className={isCatalog && player.repeatMode !== "off" ? "icon-button active-control" : "icon-button"}
             aria-label={`Repetir: ${player.repeatMode}`}
-            disabled={isAudius}
+            disabled={!isCatalog}
             onClick={() => playerStore.cycleRepeatMode()}
           >
             {player.repeatMode === "one" ? <IconRepeatOne size={18} /> : <IconRepeat size={18} />}
@@ -582,6 +843,8 @@ function BottomPlayer({
               const nextTime = Number(event.currentTarget.value);
               if (isAudius) {
                 audiusPlayer.seek(nextTime);
+              } else if (isLocal) {
+                localPlayer.seek(nextTime);
               } else {
                 playerStore.seek(nextTime);
               }
@@ -590,13 +853,22 @@ function BottomPlayer({
           <span>{formatTime(duration)}</span>
         </div>
         {error && (
-          <span className="player-error" role="alert">
-            {error === "OFFLINE_TRACK_UNAVAILABLE"
-              ? "Esta pista no está descargada y no hay conexión. Mantuvimos tu cola."
-              : "No se pudo reproducir la pista. Puedes volver a intentarlo."}
+          <span className="player-error player-error-row" role="alert">
+            <span>
+              {error === "OFFLINE_TRACK_UNAVAILABLE"
+                ? "Esta pista no está descargada y no hay conexión. Mantuvimos tu cola."
+                : "No se pudo reproducir la pista."}
+            </span>
+            <button
+              type="button"
+              className="player-error-retry"
+              onClick={handleRetryPlayback}
+            >
+              Reintentar
+            </button>
           </span>
         )}
-        {!error && !isAudius && player.storageError && (
+        {!error && isCatalog && player.storageError && (
           <span className="player-error" role="status">
             No se pudo restaurar todo el estado offline. Revisa las descargas.
           </span>
@@ -604,28 +876,46 @@ function BottomPlayer({
       </div>
       <div className="player-extras">
         {sleepRemainingSeconds !== null && (
-          <span className="sleep-pill" aria-live="polite" title="Temporizador de apagado activo">
+          <button
+            type="button"
+            className="sleep-pill"
+            aria-live="polite"
+            aria-label={`Temporizador activo (${Math.ceil(sleepRemainingSeconds / 60)} min). Clic para cancelar`}
+            title="Cancelar temporizador de apagado"
+            onClick={onCancelSleepTimer}
+          >
             <IconTimer size={14} />
             {Math.ceil(sleepRemainingSeconds / 60)}m
-          </span>
+            <IconX size={12} />
+          </button>
         )}
         <button
+          type="button"
           className={equalizerEnabled ? "icon-button active-control" : "icon-button"}
           aria-label="Abrir ecualizador"
           onClick={onOpenEqualizer}
         >
           <IconSliders size={18} />
         </button>
-        <button className="icon-button" aria-label="Expandir reproductor" onClick={onOpenExpanded}>
+        <button type="button" className="icon-button" aria-label="Expandir reproductor" onClick={onOpenExpanded}>
           <IconExpand size={17} />
         </button>
-        <button className="icon-button queue-toggle" aria-label="Mostrar cola y letras" onClick={onTogglePanel}>
+        <button type="button" className="icon-button queue-toggle" aria-label="Mostrar cola y letras" onClick={onTogglePanel}>
           <IconQueue size={19} />
         </button>
         <button
+          type="button"
           className="icon-button"
           aria-label={muted ? "Activar sonido" : "Silenciar"}
-          onClick={() => (isAudius ? audiusPlayer.toggleMute() : playerStore.toggleMute())}
+          onClick={() => {
+            if (isAudius) {
+              audiusPlayer.toggleMute();
+            } else if (isLocal) {
+              localPlayer.toggleMute();
+            } else {
+              playerStore.toggleMute();
+            }
+          }}
         >
           {muted || volume === 0 ? <IconVolumeMute size={18} /> : <IconVolume size={18} />}
         </button>
@@ -641,6 +931,8 @@ function BottomPlayer({
             const nextVol = Number(event.currentTarget.value);
             if (isAudius) {
               audiusPlayer.setVolume(nextVol);
+            } else if (isLocal) {
+              localPlayer.setVolume(nextVol);
             } else {
               playerStore.setVolume(nextVol);
             }
@@ -662,23 +954,39 @@ export default function App() {
   const fadeStartVolumeRef = useRef<number | null>(null);
   const equalizer = useEqualizerStore();
   const offline = useOfflineStore();
+  const auth = useAuthStore();
   const audiusPlayer = getAudiusPlayer();
+  const localPlayer = getLocalFilePlayer();
+  const coordinator = getPlaybackCoordinator();
+
   const audiusState = useSyncExternalStore(
     audiusPlayer.subscribe,
     audiusPlayer.getSnapshot,
     audiusPlayer.getSnapshot,
   );
+  const localState = useSyncExternalStore(
+    localPlayer.subscribe,
+    localPlayer.getSnapshot,
+    localPlayer.getSnapshot,
+  );
+  const activeSource = useSyncExternalStore(
+    coordinator.subscribe,
+    coordinator.getActiveSource,
+    coordinator.getActiveSource,
+  );
 
   useEffect(() => {
-    void getAuthService().initialize();
+    void getAuthService().initialize().then(() => {
+      void getFavoritesStore().hydrate();
+    });
   }, []);
 
   useEffect(() => installPlayerShortcuts(window, {
-    togglePlayback: () => playerStore.togglePlayback(),
-    seekBy: (seconds) => playerStore.seekBy(seconds),
-    changeVolumeBy: (amount) => playerStore.changeVolumeBy(amount),
-    toggleMute: () => playerStore.toggleMute(),
-    cycleRepeatMode: () => playerStore.cycleRepeatMode(),
+    togglePlayback: () => getPlaybackCoordinator().togglePlayback(),
+    seekBy: (seconds) => getPlaybackCoordinator().seekBy(seconds),
+    changeVolumeBy: (amount) => getPlaybackCoordinator().changeVolumeBy(amount),
+    toggleMute: () => getPlaybackCoordinator().toggleMute(),
+    cycleRepeatMode: () => getPlaybackCoordinator().cycleRepeatMode(),
   }), []);
 
   useEffect(() => {
@@ -693,21 +1001,30 @@ export default function App() {
       if (remainingMs <= 0) {
         playerStore.pause();
         getAudiusPlayer().pause();
+        getLocalFilePlayer().pause();
         if (fadeStartVolumeRef.current !== null) {
           playerStore.setVolume(fadeStartVolumeRef.current);
           getAudiusPlayer().setVolume(fadeStartVolumeRef.current);
+          getLocalFilePlayer().setVolume(fadeStartVolumeRef.current);
           fadeStartVolumeRef.current = null;
         }
         setSleepEndAt(null);
       } else if (remainingMs <= FADE_WINDOW_MS) {
         if (fadeStartVolumeRef.current === null) {
-          const audiusSnap = getAudiusPlayer().getSnapshot();
-          fadeStartVolumeRef.current = audiusSnap.track ? audiusSnap.volume : playerStore.getSnapshot().volume;
+          const source = getPlaybackCoordinator().getActiveSource();
+          if (source === "audius") {
+            fadeStartVolumeRef.current = getAudiusPlayer().getSnapshot().volume;
+          } else if (source === "local") {
+            fadeStartVolumeRef.current = getLocalFilePlayer().getSnapshot().volume;
+          } else {
+            fadeStartVolumeRef.current = playerStore.getSnapshot().volume;
+          }
         }
         const ratio = Math.max(0, remainingMs / FADE_WINDOW_MS);
         const nextVol = Number((fadeStartVolumeRef.current * ratio).toFixed(3));
         playerStore.setVolume(nextVol);
         getAudiusPlayer().setVolume(nextVol);
+        getLocalFilePlayer().setVolume(nextVol);
       }
     }, 500);
     return () => window.clearInterval(timer);
@@ -720,6 +1037,8 @@ export default function App() {
   const handleSetSleepTimer = (minutes: number): void => {
     if (fadeStartVolumeRef.current !== null) {
       playerStore.setVolume(fadeStartVolumeRef.current);
+      getAudiusPlayer().setVolume(fadeStartVolumeRef.current);
+      getLocalFilePlayer().setVolume(fadeStartVolumeRef.current);
       fadeStartVolumeRef.current = null;
     }
     if (minutes <= 0) {
@@ -732,57 +1051,86 @@ export default function App() {
   };
 
   return (
-    <div className={panelOpen ? "app-shell panel-visible" : "app-shell"}>
-      <nav className="sidebar" aria-label="Navegación principal">
-        <RouteLink href="/" navigate={navigate}>
-          <span className="brand-mark" aria-hidden="true">
-            <SoundVaultLogo size={34} />
-          </span>
-          <span className="brand-name">SoundVault</span>
-        </RouteLink>
-        <div className="nav-links">
-          {navigation.map(({ href, label, Icon }) => {
-            const isActive = pathname === href;
-            return (
-              <RouteLink
-                href={href}
-                navigate={navigate}
-                key={href}
-              >
-                <span className={isActive ? "nav-item is-active" : "nav-item"} aria-current={isActive ? "page" : undefined}>
-                  <Icon size={20} />
-                  <span className="nav-label">{label}</span>
-                </span>
-              </RouteLink>
-            );
-          })}
-        </div>
-        <button
-          type="button"
-          className="sidebar-feedback-btn"
-          onClick={() => setFeedbackOpen(true)}
-        >
-          Feedback y soporte
-        </button>
-      </nav>
-      <main className={panelOpen ? "main-content with-panel" : "main-content"}>
-        {!offline.isOnline && (
-          <p className="network-banner" role="status">
-            <IconWifiOff size={16} />
-            <span>Sin conexión. Las pistas descargadas y verificadas siguen disponibles.</span>
-          </p>
+    <>
+      <div
+        className={panelOpen ? "app-shell panel-visible" : "app-shell"}
+        data-modal-inert-root=""
+      >
+        <nav className="sidebar" aria-label="Navegación principal">
+          <RouteLink href="/" navigate={navigate}>
+            <span className="brand-mark" aria-hidden="true">
+              <SoundVaultLogo size={34} />
+            </span>
+            <span className="brand-name">SoundVault</span>
+          </RouteLink>
+          <div className="nav-links">
+            {navigation.map(({ href, label, Icon }) => {
+              const isActive = pathname === href;
+              return (
+                <RouteLink
+                  href={href}
+                  navigate={navigate}
+                  key={href}
+                  ariaCurrent={isActive ? "page" : undefined}
+                >
+                  <span className={isActive ? "nav-item is-active" : "nav-item"}>
+                    <Icon size={20} />
+                    <span className="nav-label">{label}</span>
+                  </span>
+                </RouteLink>
+              );
+            })}
+          </div>
+          <div className="sidebar-footer-actions">
+            <RouteLink
+              href="/login"
+              navigate={navigate}
+              ariaCurrent={pathname === "/login" ? "page" : undefined}
+              className="sidebar-feedback-btn sidebar-account-link"
+            >
+              {auth.status === "authenticated" && auth.user
+                ? auth.user.displayName
+                : "Iniciar sesión"}
+            </RouteLink>
+            <button
+              type="button"
+              className="sidebar-feedback-btn"
+              onClick={() => setFeedbackOpen(true)}
+            >
+              Feedback y soporte
+            </button>
+          </div>
+        </nav>
+        <main className={panelOpen ? "main-content with-panel" : "main-content"}>
+          {!offline.isOnline && (
+            <p className="network-banner" role="status">
+              <IconWifiOff size={16} />
+              <span>Sin conexión. Las pistas descargadas y verificadas siguen disponibles.</span>
+            </p>
+          )}
+          <MainRoute pathname={pathname} navigate={navigate} />
+        </main>
+        {panelOpen && (
+          <QueuePanel
+            onClose={() => setPanelOpen(false)}
+            onNavigate={navigate}
+            activeSource={activeSource}
+            audiusState={audiusState}
+            localState={localState}
+          />
         )}
-        <MainRoute pathname={pathname} navigate={navigate} />
-      </main>
-      {panelOpen && <QueuePanel onClose={() => setPanelOpen(false)} />}
-      <BottomPlayer
-        onTogglePanel={() => setPanelOpen((open) => !open)}
-        onOpenExpanded={() => setExpandedOpen(true)}
-        onOpenEqualizer={() => setEqualizerOpen(true)}
-        equalizerEnabled={equalizer.enabled}
-        sleepRemainingSeconds={sleepRemainingSeconds}
-        audius={audiusState}
-      />
+        <BottomPlayer
+          onTogglePanel={() => setPanelOpen((open) => !open)}
+          onOpenExpanded={() => setExpandedOpen(true)}
+          onOpenEqualizer={() => setEqualizerOpen(true)}
+          onCancelSleepTimer={() => handleSetSleepTimer(0)}
+          equalizerEnabled={equalizer.enabled}
+          sleepRemainingSeconds={sleepRemainingSeconds}
+          activeSource={activeSource}
+          audius={audiusState}
+          local={localState}
+        />
+      </div>
       <NowPlayingSheet
         open={expandedOpen}
         onClose={() => setExpandedOpen(false)}
@@ -791,7 +1139,9 @@ export default function App() {
         onSetSleepTimer={handleSetSleepTimer}
         onOpenEqualizer={() => setEqualizerOpen(true)}
         equalizerEnabled={equalizer.enabled}
+        activeSource={activeSource}
         audiusState={audiusState}
+        localState={localState}
       />
       <EqualizerSheet
         open={equalizerOpen}
@@ -801,6 +1151,6 @@ export default function App() {
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
       />
-    </div>
+    </>
   );
 }

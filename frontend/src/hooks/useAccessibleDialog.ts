@@ -1,0 +1,131 @@
+import { useEffect, useId, useRef, type RefObject } from "react";
+
+import {
+  isTopModalLayer,
+  popModalLayer,
+  pushModalLayer,
+} from "../utils/modal-manager";
+
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+    .filter((element) => (
+      !element.hasAttribute("inert")
+      && element.getAttribute("aria-hidden") !== "true"
+      && element.offsetParent !== null
+    ));
+}
+
+export interface AccessibleDialogOptions {
+  open: boolean;
+  onClose: () => void;
+  /**
+   * Optional interceptor run before closing on Escape (e.g., to close an inner popover menu first).
+   * Return true if the Escape key was consumed and the dialog should remain open.
+   */
+  onEscapeIntercept?: () => boolean;
+}
+
+/**
+ * Manages modal layer stacking, single-layer Escape handling, background `inert`,
+ * Tab focus trapping, initial focus placement, and focus restoration on close.
+ */
+export function useAccessibleDialog({
+  open,
+  onClose,
+  onEscapeIntercept,
+}: AccessibleDialogOptions): RefObject<HTMLDivElement | null> {
+  const modalId = useId();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const interceptRef = useRef(onEscapeIntercept);
+  onCloseRef.current = onClose;
+  interceptRef.current = onEscapeIntercept;
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+
+    pushModalLayer(modalId);
+
+    const frame = window.requestAnimationFrame(() => {
+      const container = containerRef.current;
+      if (!container) {
+        return;
+      }
+      if (container.contains(document.activeElement)) {
+        return;
+      }
+      const focusable = getFocusableElements(container);
+      (focusable[0] ?? container).focus();
+    });
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (!isTopModalLayer(modalId)) {
+        return;
+      }
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (interceptRef.current?.()) {
+          return;
+        }
+        onCloseRef.current();
+        return;
+      }
+
+      if (event.key === "Tab") {
+        const container = containerRef.current;
+        if (!container) {
+          return;
+        }
+        const focusable = getFocusableElements(container);
+        if (focusable.length === 0) {
+          event.preventDefault();
+          container.focus();
+          return;
+        }
+        const first = focusable[0]!;
+        const last = focusable[focusable.length - 1]!;
+        const active = document.activeElement;
+
+        if (event.shiftKey) {
+          if (active === first || !container.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !container.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown, true);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", handleKeyDown, true);
+      popModalLayer(modalId);
+      if (previousFocus && document.body.contains(previousFocus)) {
+        previousFocus.focus();
+      }
+    };
+  }, [open, modalId]);
+
+  return containerRef;
+}

@@ -1,0 +1,256 @@
+import { useState, type FormEvent } from "react";
+
+import { ApiRequestError } from "../services/api-client";
+import { getAuthService } from "../services/auth-service";
+import { useAuthStore } from "../stores/authStore";
+import { getFavoritesStore } from "../stores/favoritesStore";
+import { handleTabListKeyDown } from "../utils/tablist";
+import RouteLink from "./RouteLink";
+
+type AuthMode = "login" | "register";
+const AUTH_TABS: readonly AuthMode[] = ["login", "register"];
+
+function resolveAuthErrorMessage(error: unknown, mode: AuthMode): string {
+  if (error instanceof ApiRequestError) {
+    if (error.status === 401) {
+      return "Correo o contraseña incorrectos. Verifica tus datos e inténtalo de nuevo.";
+    }
+    if (error.status === 409) {
+      return "Ya existe una cuenta registrada con ese correo.";
+    }
+    if (error.status === 429) {
+      return "Demasiados intentos en poco tiempo. Espera unos minutos antes de reintentar.";
+    }
+    if (error.status === 400) {
+      return error.message || "Revisa que el correo y la contraseña (mínimo 12 caracteres) sean válidos.";
+    }
+    return error.message;
+  }
+  return mode === "login"
+    ? "No se pudo conectar para iniciar sesión. Comprueba tu conexión e inténtalo de nuevo."
+    : "No se pudo crear la cuenta. Comprueba tu conexión e inténtalo de nuevo.";
+}
+
+export default function LoginView({
+  navigate,
+}: {
+  navigate: (path: string) => void;
+}) {
+  const auth = useAuthStore();
+  const [mode, setMode] = useState<AuthMode>("login");
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  const handleLogout = (): void => {
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    void getAuthService().logout().then(() => {
+      getFavoritesStore().clear();
+      setStatus("Sesión cerrada correctamente.");
+    }).catch((logoutError: unknown) => {
+      setError(resolveAuthErrorMessage(logoutError, "login"));
+    }).finally(() => setBusy(false));
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const trimmedEmail = email.trim();
+    const trimmedName = displayName.trim();
+
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setError("Introduce un correo electrónico válido.");
+      return;
+    }
+    if (password.length < 12) {
+      setError("La contraseña debe tener al menos 12 caracteres.");
+      return;
+    }
+    if (mode === "register" && trimmedName.length === 0) {
+      setError("Introduce un nombre visible para tu perfil.");
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+
+    const request = mode === "login"
+      ? getAuthService().login({ email: trimmedEmail, password })
+      : getAuthService().register({
+        email: trimmedEmail,
+        password,
+        displayName: trimmedName,
+      });
+
+    void request.then(() => {
+      setPassword("");
+      void getFavoritesStore().hydrate(true);
+      navigate("/");
+    }).catch((requestError: unknown) => {
+      setError(resolveAuthErrorMessage(requestError, mode));
+    }).finally(() => setBusy(false));
+  };
+
+  if (auth.status === "authenticated" && auth.user) {
+    return (
+      <section className="auth-view" aria-labelledby="account-heading">
+        <h1 id="account-heading">Tu cuenta</h1>
+        <p className="section-description">
+          Has iniciado sesión como <strong>{auth.user.displayName}</strong> ({auth.user.email}).
+        </p>
+        {status && <p className="notice" role="status">{status}</p>}
+        {error && <p className="notice notice-error" role="alert">{error}</p>}
+        <div className="form-actions">
+          <RouteLink href="/library" navigate={navigate} className="button button-primary">
+            Ir a Biblioteca
+          </RouteLink>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={busy}
+            onClick={handleLogout}
+          >
+            {busy ? "Cerrando…" : "Cerrar sesión"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="auth-view" aria-labelledby="auth-heading">
+      <h1 id="auth-heading">{mode === "login" ? "Iniciar sesión" : "Crear cuenta"}</h1>
+      <p className="section-description">
+        Sincroniza favoritos, historial de escucha, playlists colaborativas y letras personalizadas.
+      </p>
+
+      {auth.status === "unavailable" && (
+        <div className="notice notice-error notice-with-action" role="alert">
+          <span>No se pudo conectar con el servidor de autenticación. Comprueba tu conexión.</span>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => void getAuthService().refresh()}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      <div
+        className="search-source-tabs auth-mode-tabs"
+        role="tablist"
+        aria-label="Opciones de acceso"
+        onKeyDown={(event) => handleTabListKeyDown(event, AUTH_TABS, mode, (next) => {
+          setMode(next);
+          setError(null);
+        })}
+      >
+        <button
+          type="button"
+          id="auth-tab-login"
+          role="tab"
+          aria-selected={mode === "login"}
+          aria-controls="auth-panel-form"
+          tabIndex={mode === "login" ? 0 : -1}
+          className={mode === "login" ? "source-tab active" : "source-tab"}
+          onClick={() => {
+            setMode("login");
+            setError(null);
+          }}
+        >
+          Iniciar sesión
+        </button>
+        <button
+          type="button"
+          id="auth-tab-register"
+          role="tab"
+          aria-selected={mode === "register"}
+          aria-controls="auth-panel-form"
+          tabIndex={mode === "register" ? 0 : -1}
+          className={mode === "register" ? "source-tab active" : "source-tab"}
+          onClick={() => {
+            setMode("register");
+            setError(null);
+          }}
+        >
+          Crear cuenta
+        </button>
+      </div>
+
+      <div
+        id="auth-panel-form"
+        role="tabpanel"
+        aria-labelledby={mode === "login" ? "auth-tab-login" : "auth-tab-register"}
+      >
+        <form className="playlist-create-form auth-form" onSubmit={handleSubmit} noValidate>
+          {mode === "register" && (
+            <label htmlFor="auth-display-name">
+              Nombre visible
+              <input
+                id="auth-display-name"
+                type="text"
+                autoComplete="name"
+                maxLength={80}
+                required
+                placeholder="Cómo aparecerás en playlists"
+                value={displayName}
+                onChange={(event) => setDisplayName(event.currentTarget.value)}
+              />
+            </label>
+          )}
+          <label htmlFor="auth-email">
+            Correo electrónico
+            <input
+              id="auth-email"
+              type="email"
+              autoComplete="email"
+              maxLength={254}
+              required
+              placeholder="tu@correo.com"
+              value={email}
+              onChange={(event) => setEmail(event.currentTarget.value)}
+            />
+          </label>
+          <label htmlFor="auth-password">
+            Contraseña
+            <input
+              id="auth-password"
+              type="password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              minLength={12}
+              maxLength={128}
+              required
+              aria-describedby="auth-password-hint"
+              placeholder="Mínimo 12 caracteres"
+              value={password}
+              onChange={(event) => setPassword(event.currentTarget.value)}
+            />
+            <small id="auth-password-hint" className="field-hint">
+              Usa al menos 12 caracteres.
+            </small>
+          </label>
+
+          {status && <p className="notice" role="status">{status}</p>}
+          {error && <p className="notice notice-error" role="alert">{error}</p>}
+
+          <div className="form-actions">
+            <button type="submit" className="button button-primary" disabled={busy}>
+              {busy
+                ? (mode === "login" ? "Entrando…" : "Creando cuenta…")
+                : (mode === "login" ? "Entrar" : "Crear cuenta")}
+            </button>
+            <RouteLink href="/" navigate={navigate} className="button button-secondary">
+              Volver al inicio
+            </RouteLink>
+          </div>
+        </form>
+      </div>
+    </section>
+  );
+}

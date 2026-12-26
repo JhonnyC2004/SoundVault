@@ -18,6 +18,9 @@ export const playerStore = {
   play(track: PublicTrack): Promise<void> {
     return getPlayerService().play(track);
   },
+  setQueue(tracks: readonly PublicTrack[], startIndex = 0): Promise<void> {
+    return getPlayerService().setQueue(tracks, startIndex);
+  },
   pause(): void {
     getPlayerService().pause();
   },

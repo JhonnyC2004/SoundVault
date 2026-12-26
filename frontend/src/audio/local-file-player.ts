@@ -1,3 +1,5 @@
+import { getPlaybackCoordinator } from "./playback-coordinator";
+
 export interface LocalAudioTrack {
   id: string;
   fileName: string;
@@ -13,10 +15,14 @@ export interface LocalAudioTrack {
 }
 
 export interface LocalPlayerState {
+  tracks: LocalAudioTrack[];
   activeTrackId: string | null;
+  track: LocalAudioTrack | null;
   isPlaying: boolean;
   currentTime: number;
   duration: number;
+  volume: number;
+  muted: boolean;
   error: string | null;
 }
 
@@ -34,18 +40,30 @@ export function parseLocalFileName(fileName: string): { artist: string; title: s
   return { artist: "Archivo local", title: withoutExt || "Pista local" };
 }
 
+function revokeTrackUrls(track: LocalAudioTrack): void {
+  URL.revokeObjectURL(track.url);
+  if (track.coverUrl) {
+    URL.revokeObjectURL(track.coverUrl);
+  }
+}
+
 /**
- * Self-contained client-side player for user-selected local files.
- * Keeps HTMLAudioElement encapsulated outside React components and never uploads audio.
+ * Self-contained client-side player singleton for user-selected local files.
+ * Persists playback and Object URLs across route navigation until explicitly cleared.
  */
 export class LocalFilePlayerService {
   private audio: HTMLAudioElement | null = null;
   private readonly listeners = new Set<Listener>();
+  private lastNonzeroVolume = 1;
   private state: LocalPlayerState = {
+    tracks: [],
     activeTrackId: null,
+    track: null,
     isPlaying: false,
     currentTime: 0,
     duration: 0,
+    volume: 1,
+    muted: false,
     error: null,
   };
 
@@ -56,24 +74,78 @@ export class LocalFilePlayerService {
     return () => this.listeners.delete(listener);
   };
 
-  playTrack(track: LocalAudioTrack): void {
-    const audio = this.ensureAudio();
-    if (this.state.activeTrackId === track.id) {
-      if (this.state.isPlaying) {
-        audio.pause();
-      } else {
-        void audio.play().catch(() => {
-          this.update({ error: "No se pudo reproducir el archivo local." });
-        });
+  addTracks(
+    added: LocalAudioTrack[],
+    sidecarLyrics: Map<string, { content: string; format: "LRC" | "PLAIN" }>,
+    getBaseName: (fileName: string) => string,
+  ): void {
+    const updated = [...this.state.tracks];
+    for (const [base, lyric] of sidecarLyrics.entries()) {
+      for (let index = 0; index < updated.length; index += 1) {
+        if (getBaseName(updated[index]!.fileName) === base) {
+          updated[index] = {
+            ...updated[index]!,
+            lyricsContent: lyric.content,
+            lyricsFormat: lyric.format,
+          };
+        }
       }
-      return;
     }
+    const seen = new Set(updated.map((item) => item.id));
+    for (const item of added) {
+      if (seen.has(item.id)) {
+        revokeTrackUrls(item);
+      } else {
+        updated.push(item);
+      }
+    }
+    const activeTrack = updated.find((item) => item.id === this.state.activeTrackId) ?? null;
+    this.update({ tracks: updated, track: activeTrack });
+  }
+
+  attachLyricToTrack(trackId: string, content: string, format: "LRC" | "PLAIN"): void {
+    const tracks = this.state.tracks.map((item) => (
+      item.id === trackId
+        ? { ...item, lyricsContent: content, lyricsFormat: format }
+        : item
+    ));
+    const activeTrack = tracks.find((item) => item.id === this.state.activeTrackId) ?? null;
+    this.update({ tracks, track: activeTrack });
+  }
+
+  clearAll(): void {
+    if (this.audio) {
+      this.audio.pause();
+      this.audio.src = "";
+    }
+    this.state.tracks.forEach(revokeTrackUrls);
+    getPlaybackCoordinator().clearIfActive("local");
     this.update({
-      activeTrackId: track.id,
+      tracks: [],
+      activeTrackId: null,
+      track: null,
+      isPlaying: false,
       currentTime: 0,
       duration: 0,
       error: null,
     });
+  }
+
+  playTrack(track: LocalAudioTrack): void {
+    const audio = this.ensureAudio();
+    if (this.state.activeTrackId === track.id) {
+      this.togglePlayback();
+      return;
+    }
+    getPlaybackCoordinator().activate("local");
+    this.update({
+      activeTrackId: track.id,
+      track,
+      currentTime: 0,
+      duration: 0,
+      error: null,
+    });
+    audio.volume = this.state.muted ? 0 : this.state.volume;
     audio.src = track.url;
     audio.load();
     void audio.play().catch(() => {
@@ -81,12 +153,72 @@ export class LocalFilePlayerService {
     });
   }
 
+  togglePlayback(): void {
+    const track = this.state.track;
+    if (!track) {
+      return;
+    }
+    const audio = this.ensureAudio();
+    if (this.state.isPlaying) {
+      audio.pause();
+      return;
+    }
+    getPlaybackCoordinator().activate("local");
+    audio.volume = this.state.muted ? 0 : this.state.volume;
+    void audio.play().catch(() => {
+      this.update({ error: "No se pudo reproducir el archivo local." });
+    });
+  }
+
+  pause(): void {
+    if (this.audio) {
+      this.audio.pause();
+    }
+  }
+
+  nextTrack(): void {
+    this.stepTrack(1);
+  }
+
+  previousTrack(): void {
+    if (this.state.currentTime > 3) {
+      this.seek(0);
+      return;
+    }
+    this.stepTrack(-1);
+  }
+
   seek(seconds: number): void {
     if (!this.audio || !Number.isFinite(seconds) || seconds < 0) {
       return;
     }
-    this.audio.currentTime = seconds;
-    this.update({ currentTime: seconds });
+    const max = this.state.duration > 0 ? this.state.duration : seconds;
+    const clamped = Math.min(seconds, max);
+    this.audio.currentTime = clamped;
+    this.update({ currentTime: clamped });
+  }
+
+  seekBy(seconds: number): void {
+    this.seek(Math.max(0, this.state.currentTime + seconds));
+  }
+
+  setVolume(volume: number): void {
+    const safe = Math.max(0, Math.min(1, volume));
+    if (safe > 0) {
+      this.lastNonzeroVolume = safe;
+    }
+    if (this.audio) {
+      this.audio.volume = safe;
+    }
+    this.update({ volume: safe, muted: safe === 0 });
+  }
+
+  changeVolumeBy(amount: number): void {
+    this.setVolume(Math.max(0, Math.min(1, this.state.volume + amount)));
+  }
+
+  toggleMute(): void {
+    this.setVolume(this.state.muted ? this.lastNonzeroVolume : 0);
   }
 
   stop(): void {
@@ -94,7 +226,30 @@ export class LocalFilePlayerService {
       this.audio.pause();
       this.audio.src = "";
     }
-    this.update({ activeTrackId: null, isPlaying: false, currentTime: 0, duration: 0, error: null });
+    getPlaybackCoordinator().clearIfActive("local");
+    this.update({
+      activeTrackId: null,
+      track: null,
+      isPlaying: false,
+      currentTime: 0,
+      duration: 0,
+      error: null,
+    });
+  }
+
+  private stepTrack(delta: number): void {
+    if (this.state.tracks.length === 0) {
+      return;
+    }
+    const currentIndex = this.state.tracks.findIndex((item) => item.id === this.state.activeTrackId);
+    if (currentIndex < 0) {
+      return;
+    }
+    const nextIndex = (currentIndex + delta + this.state.tracks.length) % this.state.tracks.length;
+    const target = this.state.tracks[nextIndex];
+    if (target) {
+      this.playTrack(target);
+    }
   }
 
   private ensureAudio(): HTMLAudioElement {
@@ -115,7 +270,11 @@ export class LocalFilePlayerService {
       this.update({ isPlaying: false });
     });
     audio.addEventListener("ended", () => {
-      this.update({ isPlaying: false });
+      if (this.state.tracks.length > 1) {
+        this.stepTrack(1);
+      } else {
+        this.update({ isPlaying: false });
+      }
     });
     audio.addEventListener("error", () => {
       this.update({ isPlaying: false, error: "Error al leer el archivo local." });
@@ -132,9 +291,22 @@ export class LocalFilePlayerService {
   }
 }
 
-let singleton: LocalFilePlayerService | undefined;
+const GLOBAL_KEY = "__soundvaultLocalPlayer";
 
 export function getLocalFilePlayer(): LocalFilePlayerService {
-  singleton ??= new LocalFilePlayerService();
-  return singleton;
+  const host = globalThis as typeof globalThis & { [GLOBAL_KEY]?: LocalFilePlayerService };
+  if (!host[GLOBAL_KEY]) {
+    const instance = new LocalFilePlayerService();
+    host[GLOBAL_KEY] = instance;
+    getPlaybackCoordinator().register("local", {
+      pause: () => instance.pause(),
+      togglePlayback: () => instance.togglePlayback(),
+      seekBy: (seconds) => instance.seekBy(seconds),
+      changeVolumeBy: (amount) => instance.changeVolumeBy(amount),
+      toggleMute: () => instance.toggleMute(),
+      nextTrack: () => instance.nextTrack(),
+      previousTrack: () => instance.previousTrack(),
+    });
+  }
+  return host[GLOBAL_KEY];
 }

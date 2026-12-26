@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useState } from "react";
+import { createPortal } from "react-dom";
 
 import {
   EQUALIZER_PRESETS,
@@ -13,7 +14,7 @@ import {
   saveCrossfadeSettings,
   type CrossfadeSettings,
 } from "../audio/crossfade";
-import { useState } from "react";
+import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { equalizerStore, useEqualizerStore } from "../stores/equalizerStore";
 import { IconRotateCcw, IconSliders, IconX } from "./Icons";
 
@@ -31,52 +32,41 @@ export default function EqualizerSheet({
 }) {
   const eq = useEqualizerStore();
   const [crossfade, setCrossfade] = useState<CrossfadeSettings>(() => loadCrossfadeSettings());
+  const dialogRef = useAccessibleDialog({ open, onClose });
 
   const updateCrossfade = (next: CrossfadeSettings): void => {
     setCrossfade(next);
     saveCrossfadeSettings(next);
   };
 
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
   if (!open) {
     return null;
   }
 
-  return (
+  return createPortal(
     <div
       className="eq-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Ecualizador de audio"
+      aria-labelledby="eq-dialog-title"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
         }
       }}
     >
-      <div className="eq-sheet">
+      <div ref={dialogRef} tabIndex={-1} className="eq-sheet">
         <header className="eq-header">
           <div className="eq-title-group">
             <IconSliders size={20} className="active-control" />
             <div>
-              <h2>Ecualizador</h2>
+              <h2 id="eq-dialog-title">Ecualizador</h2>
               <span className="eq-subtitle">Web Audio API · 5 bandas</span>
             </div>
           </div>
           <div className="eq-header-actions">
             <button
+              type="button"
               className="icon-button"
               aria-label="Restablecer ecualizador"
               onClick={() => equalizerStore.reset()}
@@ -84,6 +74,7 @@ export default function EqualizerSheet({
               <IconRotateCcw size={18} />
             </button>
             <button
+              type="button"
               className="icon-button"
               aria-label="Cerrar ecualizador"
               onClick={onClose}
@@ -98,6 +89,7 @@ export default function EqualizerSheet({
             {eq.enabled ? "Ecualización activa" : "Bypass (sin modificar)"}
           </span>
           <button
+            type="button"
             role="switch"
             aria-checked={eq.enabled}
             aria-label="Activar ecualizador"
@@ -111,6 +103,7 @@ export default function EqualizerSheet({
         <div className="eq-presets" role="group" aria-label="Presets de ecualización">
           {EQUALIZER_PRESETS.map((preset) => (
             <button
+              type="button"
               key={preset.id}
               className={eq.presetId === preset.id && eq.enabled ? "eq-preset-pill active" : "eq-preset-pill"}
               aria-pressed={eq.presetId === preset.id && eq.enabled}
@@ -121,7 +114,12 @@ export default function EqualizerSheet({
           ))}
         </div>
 
-        <div className="eq-bands" aria-label="Bandas de frecuencia">
+        <div
+          className={eq.enabled ? "eq-bands" : "eq-bands is-bypassed"}
+          role="group"
+          aria-label="Bandas de frecuencia"
+          aria-disabled={!eq.enabled}
+        >
           {EQ_BANDS.map((band, index) => {
             const gain = eq.gains[index] ?? 0;
             return (
@@ -132,6 +130,8 @@ export default function EqualizerSheet({
                     className="eq-vertical-slider"
                     type="range"
                     aria-label={`Banda ${band.label}`}
+                    aria-orientation="vertical"
+                    disabled={!eq.enabled}
                     min={EQ_MIN_GAIN_DB}
                     max={EQ_MAX_GAIN_DB}
                     step="0.5"
@@ -145,7 +145,7 @@ export default function EqualizerSheet({
           })}
         </div>
 
-        <div className="eq-preamp">
+        <div className={eq.enabled ? "eq-preamp" : "eq-preamp is-bypassed"}>
           <div className="eq-preamp-header">
             <label htmlFor="eq-preamp-slider">Preamplificación / ganancia</label>
             <span>{formatDb(eq.preampDb)}</span>
@@ -153,6 +153,7 @@ export default function EqualizerSheet({
           <input
             id="eq-preamp-slider"
             type="range"
+            disabled={!eq.enabled}
             min={EQ_MIN_PREAMP_DB}
             max={EQ_MAX_PREAMP_DB}
             step="0.5"
@@ -167,6 +168,7 @@ export default function EqualizerSheet({
               Crossfade ({crossfade.enabled ? `${crossfade.durationSeconds}s` : "desactivado"})
             </span>
             <button
+              type="button"
               role="switch"
               aria-checked={crossfade.enabled}
               aria-label="Activar crossfade"
@@ -192,6 +194,7 @@ export default function EqualizerSheet({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

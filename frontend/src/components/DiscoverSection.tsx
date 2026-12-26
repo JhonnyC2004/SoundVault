@@ -23,14 +23,12 @@ function MixRow({
   }
 
   const playMix = (): void => {
-    const [first, ...rest] = tracks;
-    if (!first) {
+    if (tracks.length === 0) {
       return;
     }
-    void playerStore.play(first).catch((error: unknown) => {
+    void playerStore.setQueue(tracks, 0).catch((error: unknown) => {
       console.error("Mix playback failed.", error);
     });
-    rest.forEach((track) => playerStore.addToQueue(track));
   };
 
   return (
@@ -112,8 +110,7 @@ export default function DiscoverSection({
     }
     setRadioStatus("Creando radio…");
     void getCatalogService().getRadio(seed.id).then((radio) => {
-      void playerStore.play(seed).catch(() => undefined);
-      radio.items.forEach((track) => playerStore.addToQueue(track));
+      void playerStore.setQueue([seed, ...radio.items], 0).catch(() => undefined);
       setRadioStatus(`Radio iniciada (${radio.items.length + 1} pistas)`);
     }).catch(() => {
       setRadioStatus("No se pudo iniciar la radio.");

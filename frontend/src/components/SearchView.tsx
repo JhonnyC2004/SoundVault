@@ -14,8 +14,9 @@ import { getAudiusService } from "../services/audius-service";
 import { DebouncedSearch } from "../services/debounced-search";
 import { searchOfflineTracks } from "../services/offline-search";
 import { getSearchService } from "../services/search-service";
-import { getOfflineStore } from "../stores/offlineStore";
+import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
+import { handleTabListKeyDown } from "../utils/tablist";
 import {
   addSearchHistory,
   clearSearchHistory,
@@ -27,6 +28,7 @@ import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 
 type SearchSource = "audius" | "catalog";
+const SEARCH_TABS: readonly SearchSource[] = ["audius", "catalog"];
 
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -70,10 +72,15 @@ export default function SearchView({
 }: {
   navigate: (path: string) => void;
 }) {
-  const [source, setSource] = useState<SearchSource>("audius");
+  const offline = useOfflineStore();
+  const [source, setSource] = useState<SearchSource>(() => (
+    getOfflineStore().getSnapshot().isOnline ? "audius" : "catalog"
+  ));
   const [queryInput, setQueryInput] = useState("");
   const [type, setType] = useState<SearchType>("all");
   const [onlyDownloadable, setOnlyDownloadable] = useState(false);
+  const [audiusRetryKey, setAudiusRetryKey] = useState(0);
+  const [catalogRetryKey, setCatalogRetryKey] = useState(0);
 
   const [catalogItems, setCatalogItems] = useState<SearchPage["items"]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -170,7 +177,14 @@ export default function SearchView({
       return;
     }
     debouncer.current?.search(query, type);
-  }, [queryInput, source, type]);
+  }, [queryInput, source, type, catalogRetryKey]);
+
+  // Switch automatically to local catalog search if connection drops while on Audius without results.
+  useEffect(() => {
+    if (!offline.isOnline && source === "audius" && audiusItems.length === 0 && !audiusLoading) {
+      setSource("catalog");
+    }
+  }, [offline.isOnline, source, audiusItems.length, audiusLoading]);
 
   // Audius live search & trending effect.
   useEffect(() => {
@@ -219,7 +233,7 @@ export default function SearchView({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [source, queryInput, onlyDownloadable]);
+  }, [source, queryInput, onlyDownloadable, audiusRetryKey]);
 
   const loadMore = (): void => {
     const query = queryInput.trim();
@@ -259,18 +273,31 @@ export default function SearchView({
       <p className="eyebrow">Música gratis · Streaming y descarga</p>
       <h1 id="search-heading">Buscar</h1>
 
-      <div className="search-source-tabs" role="tablist" aria-label="Fuente de búsqueda">
+      <div
+        className="search-source-tabs"
+        role="tablist"
+        aria-label="Fuente de búsqueda"
+        onKeyDown={(event) => handleTabListKeyDown(event, SEARCH_TABS, source, setSource)}
+      >
         <button
+          type="button"
+          id="search-tab-audius"
           role="tab"
           aria-selected={source === "audius"}
+          aria-controls="search-panel-audius"
+          tabIndex={source === "audius" ? 0 : -1}
           className={source === "audius" ? "source-tab active" : "source-tab"}
           onClick={() => setSource("audius")}
         >
           Audius · Gratis y descarga
         </button>
         <button
+          type="button"
+          id="search-tab-catalog"
           role="tab"
           aria-selected={source === "catalog"}
+          aria-controls="search-panel-catalog"
+          tabIndex={source === "catalog" ? 0 : -1}
           className={source === "catalog" ? "source-tab active" : "source-tab"}
           onClick={() => setSource("catalog")}
         >
@@ -358,7 +385,12 @@ export default function SearchView({
       )}
 
       {source === "audius" && (
-        <div className="audius-results-block">
+        <div
+          id="search-panel-audius"
+          role="tabpanel"
+          aria-labelledby="search-tab-audius"
+          className="audius-results-block"
+        >
           <div className="collection-heading">
             <h2>{query.length >= 2 ? `Resultados para "${query}"` : "Tendencias en Audius"}</h2>
             {onlyDownloadable && <span className="playlist-badge import-badge-ok">MP3 permitidos</span>}
@@ -370,7 +402,18 @@ export default function SearchView({
               <div className="skeleton-row" />
             </div>
           )}
-          {audiusError && <p className="notice notice-error" role="alert">{audiusError}</p>}
+          {audiusError && (
+            <div className="notice notice-error notice-with-action" role="alert">
+              <span>{audiusError}</span>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setAudiusRetryKey((prev) => prev + 1)}
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
           {!audiusLoading && !audiusError && audiusItems.length === 0 && (
             <p className="empty-state">
               {onlyDownloadable
@@ -445,12 +488,27 @@ export default function SearchView({
       )}
 
       {source === "catalog" && (
-        <>
+        <div
+          id="search-panel-catalog"
+          role="tabpanel"
+          aria-labelledby="search-tab-catalog"
+        >
           {query.length < 2 && (
             <p className="section-description">Escribe al menos dos caracteres para buscar en tu catálogo.</p>
           )}
           {catalogLoading && <p role="status">Buscando…</p>}
-          {catalogError && <p className="notice notice-error" role="alert">{catalogError}</p>}
+          {catalogError && (
+            <div className="notice notice-error notice-with-action" role="alert">
+              <span>{catalogError}</span>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setCatalogRetryKey((prev) => prev + 1)}
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
           {usingOfflineResults && (
             <p className="notice" role="status">Sin conexión: resultados limitados a pistas descargadas.</p>
           )}
@@ -473,7 +531,7 @@ export default function SearchView({
               {loadingMore ? "Cargando…" : "Cargar más"}
             </button>
           )}
-        </>
+        </div>
       )}
     </section>
   );

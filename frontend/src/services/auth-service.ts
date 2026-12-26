@@ -8,6 +8,15 @@ export interface AuthState {
   user: AuthUser | null;
 }
 
+export interface LoginCredentials {
+  email: string;
+  password: string;
+}
+
+export interface RegisterCredentials extends LoginCredentials {
+  displayName: string;
+}
+
 const initialState: AuthState = {
   status: "checking",
   user: null,
@@ -51,6 +60,49 @@ export class AuthService {
     this.initialization = null;
     this.update(initialState);
     await this.initialize();
+  }
+
+  async login(credentials: LoginCredentials): Promise<AuthUser> {
+    const response = await getApiClient().postJson(
+      "/auth/login",
+      credentials,
+      AuthMeResponseSchema,
+    );
+    this.initialization = Promise.resolve();
+    this.update({ status: "authenticated", user: response.user });
+    return response.user;
+  }
+
+  async register(credentials: RegisterCredentials): Promise<AuthUser> {
+    const response = await getApiClient().postJson(
+      "/auth/register",
+      credentials,
+      AuthMeResponseSchema,
+    );
+    this.initialization = Promise.resolve();
+    this.update({ status: "authenticated", user: response.user });
+    return response.user;
+  }
+
+  async logout(): Promise<void> {
+    try {
+      await getApiClient().postJson(
+        "/auth/logout",
+        {},
+        AuthMeResponseSchema.partial(),
+      );
+    } catch (error: unknown) {
+      // /auth/logout returns 204 No Content (INVALID_RESPONSE from postJson) or 401 when already expired.
+      if (
+        error instanceof ApiRequestError
+        && (error.status === 204 || error.status === 401 || error.code === "INVALID_RESPONSE")
+      ) {
+        // Expected when server returns 204 with empty body or session already expired.
+      } else {
+        throw error;
+      }
+    }
+    this.markUnauthenticated();
   }
 
   markUnauthenticated(): void {

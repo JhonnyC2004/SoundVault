@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 
 import { getAudiusPlayer, type AudiusPlayerState } from "../audio/audius-player";
+import { getLocalFilePlayer, type LocalPlayerState } from "../audio/local-file-player";
+import type { ActivePlaybackSource } from "../audio/playback-coordinator";
+import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { getAudiusService } from "../services/audius-service";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
+import { handleTabListKeyDown } from "../utils/tablist";
 import {
   IconChevronDown,
   IconChevronUp,
@@ -27,7 +32,7 @@ import {
 import LyricsView from "./LyricsView";
 
 type SheetTab = "artwork" | "lyrics" | "queue";
-
+const SHEET_TABS: readonly SheetTab[] = ["artwork", "lyrics", "queue"];
 const SLEEP_OPTIONS = [0, 5, 15, 30, 45, 60] as const;
 
 function formatTime(seconds: number): string {
@@ -50,7 +55,9 @@ export interface NowPlayingSheetProps {
   onSetSleepTimer: (minutes: number) => void;
   onOpenEqualizer: () => void;
   equalizerEnabled: boolean;
+  activeSource: ActivePlaybackSource | null;
   audiusState: AudiusPlayerState;
+  localState: LocalPlayerState;
 }
 
 export default function NowPlayingSheet({
@@ -61,55 +68,111 @@ export default function NowPlayingSheet({
   onSetSleepTimer,
   onOpenEqualizer,
   equalizerEnabled,
+  activeSource,
   audiusState: audius,
+  localState: local,
 }: NowPlayingSheetProps) {
   const player = usePlayerStore();
   const audiusPlayer = getAudiusPlayer();
+  const localPlayer = getLocalFilePlayer();
   const [tab, setTab] = useState<SheetTab>("artwork");
   const [sleepMenuOpen, setSleepMenuOpen] = useState(false);
   const touchStartY = useRef<number | null>(null);
   const touchStartX = useRef<number | null>(null);
+  const timerWrapRef = useRef<HTMLDivElement | null>(null);
+  const timerMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const dialogRef = useAccessibleDialog({
+    open,
+    onClose,
+    onEscapeIntercept: () => {
+      if (sleepMenuOpen) {
+        setSleepMenuOpen(false);
+        return true;
+      }
+      return false;
+    },
+  });
 
   useEffect(() => {
     if (!open) {
+      setSleepMenuOpen(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!sleepMenuOpen) {
       return undefined;
     }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
+    const handlePointerDown = (event: MouseEvent): void => {
+      if (timerWrapRef.current && !timerWrapRef.current.contains(event.target as Node)) {
+        setSleepMenuOpen(false);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+    document.addEventListener("mousedown", handlePointerDown);
+    const firstOption = timerMenuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']");
+    firstOption?.focus();
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, [sleepMenuOpen]);
 
   if (!open) {
     return null;
   }
 
-  const isAudius = audius.track !== null;
-  const title = isAudius ? audius.track!.title : (player.track?.title ?? "Selecciona una pista");
+  const resolvedSource: ActivePlaybackSource | "none" = activeSource === "audius" && audius.track
+    ? "audius"
+    : activeSource === "local" && local.track
+      ? "local"
+      : player.track
+        ? "catalog"
+        : audius.track
+          ? "audius"
+          : local.track
+            ? "local"
+            : "none";
+
+  const isAudius = resolvedSource === "audius";
+  const isLocal = resolvedSource === "local";
+  const isCatalog = resolvedSource === "catalog";
+
+  const title = isAudius
+    ? audius.track!.title
+    : isLocal
+      ? local.track!.title
+      : (player.track?.title ?? "Selecciona una pista");
   const subtitle = isAudius
     ? audius.track!.artist
-    : player.track
-      ? `${player.track.artist.name}${player.track.album ? ` · ${player.track.album.title}` : ""}`
-      : "SoundVault";
+    : isLocal
+      ? `${local.track!.artist}${local.track!.album ? ` · ${local.track!.album}` : ""}`
+      : player.track
+        ? `${player.track.artist.name}${player.track.album ? ` · ${player.track.album.title}` : ""}`
+        : "SoundVault";
   const contextTitle = isAudius
     ? (audius.track!.genre ?? "Audius")
-    : (player.track?.album?.title ?? "SoundVault");
-  const coverUrl = isAudius ? audius.track!.artworkUrl : (player.track?.coverUrl ?? null);
-  const isPlaying = isAudius ? audius.isPlaying : player.isPlaying;
-  const currentTime = isAudius ? audius.currentTime : player.currentTime;
+    : isLocal
+      ? (local.track!.album ?? "Música local")
+      : (player.track?.album?.title ?? "SoundVault");
+  const coverUrl = isAudius
+    ? audius.track!.artworkUrl
+    : isLocal
+      ? (local.track!.coverUrl ?? null)
+      : (player.track?.coverUrl ?? null);
+  const isPlaying = isAudius ? audius.isPlaying : isLocal ? local.isPlaying : player.isPlaying;
+  const currentTime = isAudius ? audius.currentTime : isLocal ? local.currentTime : player.currentTime;
   const duration = isAudius
     ? (audius.duration || audius.track!.durationSeconds)
-    : (player.duration || (player.track?.durationMs ?? 0) / 1000);
-  const volume = isAudius ? audius.volume : player.volume;
-  const muted = isAudius ? audius.muted : player.muted;
+    : isLocal
+      ? local.duration
+      : (player.duration || (player.track?.durationMs ?? 0) / 1000);
+  const volume = isAudius ? audius.volume : isLocal ? local.volume : player.volume;
+  const muted = isAudius ? audius.muted : isLocal ? local.muted : player.muted;
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   const seed = isAudius
     ? (audius.track!.artist || audius.track!.title)
-    : (player.track?.album?.title ?? player.track?.artist.name ?? player.track?.title ?? "soundvault");
+    : isLocal
+      ? (local.track!.album ?? local.track!.artist ?? local.track!.title)
+      : (player.track?.album?.title ?? player.track?.artist.name ?? player.track?.title ?? "soundvault");
   const palette = deriveAmbientPalette(seed);
   const sheetStyle = {
     "--np-primary": palette.primary,
@@ -122,6 +185,8 @@ export default function NowPlayingSheet({
   const handleTogglePlay = (): void => {
     if (isAudius) {
       audiusPlayer.togglePlayback();
+    } else if (isLocal) {
+      localPlayer.togglePlayback();
     } else {
       playerStore.togglePlayback();
     }
@@ -130,6 +195,8 @@ export default function NowPlayingSheet({
   const handlePrev = (): void => {
     if (isAudius) {
       audiusPlayer.previousTrack();
+    } else if (isLocal) {
+      localPlayer.previousTrack();
     } else {
       playerStore.previousTrack();
     }
@@ -138,6 +205,8 @@ export default function NowPlayingSheet({
   const handleNext = (): void => {
     if (isAudius) {
       audiusPlayer.nextTrack();
+    } else if (isLocal) {
+      localPlayer.nextTrack();
     } else {
       playerStore.nextTrack();
     }
@@ -146,6 +215,8 @@ export default function NowPlayingSheet({
   const handleSeek = (value: number): void => {
     if (isAudius) {
       audiusPlayer.seek(value);
+    } else if (isLocal) {
+      localPlayer.seek(value);
     } else {
       playerStore.seek(value);
     }
@@ -154,6 +225,8 @@ export default function NowPlayingSheet({
   const handleVolume = (value: number): void => {
     if (isAudius) {
       audiusPlayer.setVolume(value);
+    } else if (isLocal) {
+      localPlayer.setVolume(value);
     } else {
       playerStore.setVolume(value);
     }
@@ -162,8 +235,33 @@ export default function NowPlayingSheet({
   const handleMute = (): void => {
     if (isAudius) {
       audiusPlayer.toggleMute();
+    } else if (isLocal) {
+      localPlayer.toggleMute();
     } else {
       playerStore.toggleMute();
+    }
+  };
+
+  const handleSleepMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>("[role='menuitem']"),
+    );
+    if (items.length === 0) {
+      return;
+    }
+    const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(currentIndex + 1) % items.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(currentIndex - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
     }
   };
 
@@ -206,16 +304,21 @@ export default function NowPlayingSheet({
     onNavigate(path);
   };
 
-  return (
+  const tabId = (value: SheetTab): string => `sheet-tab-${value}`;
+  const panelId = (value: SheetTab): string => `sheet-panel-${value}`;
+
+  return createPortal(
     <div
       className="now-playing-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Reproductor a pantalla completa"
+      aria-labelledby="now-playing-title"
       style={sheetStyle}
     >
       <div className="now-playing-ambient" aria-hidden="true" />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="now-playing-sheet"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -223,6 +326,7 @@ export default function NowPlayingSheet({
         <div className="sheet-grab-bar" aria-hidden="true" />
         <header className="sheet-header">
           <button
+            type="button"
             className="icon-button sheet-icon-btn"
             aria-label="Minimizar reproductor"
             onClick={onClose}
@@ -235,17 +339,20 @@ export default function NowPlayingSheet({
           </div>
           <div className="sheet-header-actions">
             <button
+              type="button"
               className={equalizerEnabled ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
               aria-label="Abrir ecualizador"
               onClick={onOpenEqualizer}
             >
               <IconSliders size={19} />
             </button>
-            <div className="sheet-timer-wrap">
+            <div className="sheet-timer-wrap" ref={timerWrapRef}>
               <button
+                type="button"
                 className={sleepRemainingSeconds !== null ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
                 aria-label="Temporizador de apagado"
                 aria-expanded={sleepMenuOpen}
+                aria-haspopup="menu"
                 onClick={() => setSleepMenuOpen((prev) => !prev)}
               >
                 <IconTimer size={20} />
@@ -256,10 +363,17 @@ export default function NowPlayingSheet({
                 </span>
               )}
               {sleepMenuOpen && (
-                <div className="sleep-menu" role="menu" aria-label="Opciones del temporizador">
+                <div
+                  ref={timerMenuRef}
+                  className="sleep-menu"
+                  role="menu"
+                  aria-label="Opciones del temporizador"
+                  onKeyDown={handleSleepMenuKeyDown}
+                >
                   <p className="sleep-menu-title">Apagar en…</p>
                   {SLEEP_OPTIONS.map((minutes) => (
                     <button
+                      type="button"
                       key={minutes}
                       role="menuitem"
                       className="sleep-menu-option"
@@ -279,7 +393,12 @@ export default function NowPlayingSheet({
 
         <div className="sheet-body">
           {tab === "artwork" && (
-            <div className="sheet-artwork-stage">
+            <div
+              id={panelId("artwork")}
+              role="tabpanel"
+              aria-labelledby={tabId("artwork")}
+              className="sheet-artwork-stage"
+            >
               <div className={isPlaying ? "sheet-artwork-card is-playing" : "sheet-artwork-card"}>
                 <div className="sheet-artwork-glow" aria-hidden="true" />
                 {coverUrl ? (
@@ -293,21 +412,62 @@ export default function NowPlayingSheet({
                     <IconDisc size={86} />
                   </div>
                 )}
-                {!isAudius && player.sourceKind === "offline" && (
+                {isCatalog && player.sourceKind === "offline" && (
                   <span className="sheet-offline-pill">Offline verificado</span>
+                )}
+                {isLocal && (
+                  <span className="sheet-offline-pill">Archivo local</span>
                 )}
               </div>
             </div>
           )}
 
           {tab === "lyrics" && (
-            <div className="sheet-lyrics-stage" aria-live="polite">
-              <LyricsView track={isAudius ? null : player.track} />
+            <div
+              id={panelId("lyrics")}
+              role="tabpanel"
+              aria-labelledby={tabId("lyrics")}
+              className="sheet-lyrics-stage"
+              aria-live="polite"
+            >
+              {isAudius ? (
+                <div className="lyrics-empty">
+                  <IconLyrics size={32} />
+                  <h3>Letras no disponibles para Audius</h3>
+                  <p>
+                    Las letras sincronizadas están disponibles para pistas del catálogo y archivos locales con <code>.lrc</code>.
+                  </p>
+                </div>
+              ) : isLocal ? (
+                <div className="lyrics-empty">
+                  <IconLyrics size={32} />
+                  <h3>{local.track!.lyricsContent ? "Letras cargadas en Música local" : "Sin letras para este archivo"}</h3>
+                  <p>
+                    {local.track!.lyricsContent
+                      ? "Abre la vista de Música local para ver y seguir la letra sincronizada."
+                      : "Puedes adjuntar un archivo .lrc desde Música local."}
+                  </p>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => navigateFromSheet("/local")}
+                  >
+                    Ir a Música local
+                  </button>
+                </div>
+              ) : (
+                <LyricsView track={player.track} />
+              )}
             </div>
           )}
 
           {tab === "queue" && (
-            <div className="sheet-queue-stage">
+            <div
+              id={panelId("queue")}
+              role="tabpanel"
+              aria-labelledby={tabId("queue")}
+              className="sheet-queue-stage"
+            >
               {isAudius ? (
                 <>
                   <h2>A continuación ({audius.queue.length})</h2>
@@ -318,6 +478,7 @@ export default function NowPlayingSheet({
                         key={item.id}
                       >
                         <button
+                          type="button"
                           className="queue-track"
                           aria-current={index === audius.currentIndex ? "true" : undefined}
                           onClick={() => audiusPlayer.playFromQueue(audius.queue, index)}
@@ -330,11 +491,33 @@ export default function NowPlayingSheet({
                             className="icon-button"
                             href={getAudiusService().downloadUrl(item.id)}
                             download
-                            aria-label={`Descargar MP3 de ${item.title}`}
+                            aria-label={`Guardar archivo MP3 de ${item.title}`}
                           >
                             <IconDownload size={16} />
                           </a>
                         )}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : isLocal ? (
+                <>
+                  <h2>Lista local ({local.tracks.length})</h2>
+                  <ol className="queue-list sheet-queue-list">
+                    {local.tracks.map((item) => (
+                      <li
+                        className={item.id === local.activeTrackId ? "queue-entry current" : "queue-entry"}
+                        key={item.id}
+                      >
+                        <button
+                          type="button"
+                          className="queue-track"
+                          aria-current={item.id === local.activeTrackId ? "true" : undefined}
+                          onClick={() => localPlayer.playTrack(item)}
+                        >
+                          <strong>{item.title}</strong>
+                          <span>{item.artist}</span>
+                        </button>
                       </li>
                     ))}
                   </ol>
@@ -352,6 +535,7 @@ export default function NowPlayingSheet({
                           key={entry.entryId}
                         >
                           <button
+                            type="button"
                             className="queue-track"
                             aria-current={entry.entryId === player.currentEntryId ? "true" : undefined}
                             onClick={() => {
@@ -365,6 +549,7 @@ export default function NowPlayingSheet({
                           </button>
                           <div className="queue-actions">
                             <button
+                              type="button"
                               className="icon-button"
                               aria-label={`Mover ${entry.track.title} arriba`}
                               disabled={index === 0}
@@ -373,6 +558,7 @@ export default function NowPlayingSheet({
                               <IconChevronUp size={16} />
                             </button>
                             <button
+                              type="button"
                               className="icon-button"
                               aria-label={`Mover ${entry.track.title} abajo`}
                               disabled={index === player.queue.length - 1}
@@ -381,6 +567,7 @@ export default function NowPlayingSheet({
                               <IconChevronDown size={16} />
                             </button>
                             <button
+                              type="button"
                               className="icon-button"
                               aria-label={`Quitar ${entry.track.title} de la cola`}
                               onClick={() => {
@@ -405,9 +592,10 @@ export default function NowPlayingSheet({
         <footer className="sheet-footer">
           <div className="sheet-track-meta-row">
             <div className="sheet-track-meta">
-              <h1 className="sheet-track-title">{title}</h1>
-              {!isAudius && player.track ? (
+              <h2 id="now-playing-title" className="sheet-track-title">{title}</h2>
+              {isCatalog && player.track ? (
                 <button
+                  type="button"
                   className="sheet-artist-link"
                   onClick={() => navigateFromSheet(`/artists/${player.track!.artist.id}`)}
                 >
@@ -422,10 +610,10 @@ export default function NowPlayingSheet({
                 className="button button-secondary audius-dl-btn"
                 href={getAudiusService().downloadUrl(audius.track!.id)}
                 download
-                aria-label={`Descargar MP3 de ${title}`}
+                aria-label={`Guardar archivo MP3 de ${title}`}
               >
                 <IconDownload size={16} />
-                <span>MP3</span>
+                <span>Guardar MP3</span>
               </a>
             )}
           </div>
@@ -451,15 +639,17 @@ export default function NowPlayingSheet({
 
           <div className="sheet-transport">
             <button
-              className={!isAudius && player.shuffle ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
+              type="button"
+              className={isCatalog && player.shuffle ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
               aria-label="Alternar reproducción aleatoria"
-              aria-pressed={!isAudius && player.shuffle}
-              disabled={isAudius}
+              aria-pressed={isCatalog && player.shuffle}
+              disabled={!isCatalog}
               onClick={() => playerStore.setShuffle(!player.shuffle)}
             >
               <IconShuffle size={20} />
             </button>
             <button
+              type="button"
               className="icon-button sheet-icon-btn"
               aria-label="Pista anterior"
               onClick={handlePrev}
@@ -467,6 +657,7 @@ export default function NowPlayingSheet({
               <IconPrev size={28} />
             </button>
             <button
+              type="button"
               className="sheet-play-btn"
               aria-label={isPlaying ? "Pausar" : "Reproducir"}
               onClick={handleTogglePlay}
@@ -474,6 +665,7 @@ export default function NowPlayingSheet({
               {isPlaying ? <IconPause size={30} /> : <IconPlay size={30} />}
             </button>
             <button
+              type="button"
               className="icon-button sheet-icon-btn"
               aria-label="Pista siguiente"
               onClick={handleNext}
@@ -481,9 +673,10 @@ export default function NowPlayingSheet({
               <IconNext size={28} />
             </button>
             <button
-              className={!isAudius && player.repeatMode !== "off" ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
+              type="button"
+              className={isCatalog && player.repeatMode !== "off" ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
               aria-label={`Repetir: ${player.repeatMode}`}
-              disabled={isAudius}
+              disabled={!isCatalog}
               onClick={() => playerStore.cycleRepeatMode()}
             >
               {player.repeatMode === "one" ? <IconRepeatOne size={20} /> : <IconRepeat size={20} />}
@@ -492,6 +685,7 @@ export default function NowPlayingSheet({
 
           <div className="sheet-volume">
             <button
+              type="button"
               className="icon-button sheet-icon-btn"
               aria-label={muted ? "Activar sonido" : "Silenciar"}
               onClick={handleMute}
@@ -509,10 +703,19 @@ export default function NowPlayingSheet({
             />
           </div>
 
-          <div className="sheet-mode-tabs" role="tablist" aria-label="Modo del reproductor">
+          <div
+            className="sheet-mode-tabs"
+            role="tablist"
+            aria-label="Modo del reproductor"
+            onKeyDown={(event) => handleTabListKeyDown(event, SHEET_TABS, tab, setTab)}
+          >
             <button
+              type="button"
+              id={tabId("artwork")}
               role="tab"
               aria-selected={tab === "artwork"}
+              aria-controls={panelId("artwork")}
+              tabIndex={tab === "artwork" ? 0 : -1}
               className={tab === "artwork" ? "sheet-mode-tab active" : "sheet-mode-tab"}
               onClick={() => setTab("artwork")}
             >
@@ -520,8 +723,12 @@ export default function NowPlayingSheet({
               <span>Portada</span>
             </button>
             <button
+              type="button"
+              id={tabId("lyrics")}
               role="tab"
               aria-selected={tab === "lyrics"}
+              aria-controls={panelId("lyrics")}
+              tabIndex={tab === "lyrics" ? 0 : -1}
               className={tab === "lyrics" ? "sheet-mode-tab active" : "sheet-mode-tab"}
               onClick={() => setTab("lyrics")}
             >
@@ -529,8 +736,12 @@ export default function NowPlayingSheet({
               <span>Letras</span>
             </button>
             <button
+              type="button"
+              id={tabId("queue")}
               role="tab"
               aria-selected={tab === "queue"}
+              aria-controls={panelId("queue")}
+              tabIndex={tab === "queue" ? 0 : -1}
               className={tab === "queue" ? "sheet-mode-tab active" : "sheet-mode-tab"}
               onClick={() => setTab("queue")}
             >
@@ -540,6 +751,7 @@ export default function NowPlayingSheet({
           </div>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

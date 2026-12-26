@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { z } from "zod";
 
+import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { ApiRequestError, getApiClient } from "../services/api-client";
 import { IconCheck, IconX } from "./Icons";
 
@@ -8,6 +10,11 @@ const FeedbackResponseSchema = z.object({
   ticketId: z.string().uuid(),
   status: z.literal("received"),
 }).strict();
+
+const APP_VERSION = typeof import.meta.env.VITE_APP_VERSION === "string"
+  && import.meta.env.VITE_APP_VERSION.trim().length > 0
+  ? import.meta.env.VITE_APP_VERSION.trim()
+  : "0.1.0";
 
 export default function FeedbackModal({
   open,
@@ -23,18 +30,22 @@ export default function FeedbackModal({
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const handleClose = (): void => {
+    setTicketId(null);
+    setError(null);
+    setSending(false);
+    onClose();
+  };
+
+  const dialogRef = useAccessibleDialog({ open, onClose: handleClose });
+
   useEffect(() => {
     if (!open) {
-      return undefined;
+      setTicketId(null);
+      setError(null);
+      setSending(false);
     }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) {
     return null;
@@ -54,7 +65,7 @@ export default function FeedbackModal({
         category,
         message: message.trim(),
         ...(email.trim() ? { email: email.trim() } : {}),
-        appVersion: "0.1.0",
+        appVersion: APP_VERSION,
       },
       FeedbackResponseSchema,
     ).then((res) => {
@@ -69,25 +80,30 @@ export default function FeedbackModal({
     }).finally(() => setSending(false));
   };
 
-  return (
+  return createPortal(
     <div
       className="eq-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Soporte y sugerencias"
+      aria-labelledby="feedback-dialog-title"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
-          onClose();
+          handleClose();
         }
       }}
     >
-      <div className="eq-sheet feedback-sheet">
+      <div ref={dialogRef} tabIndex={-1} className="eq-sheet feedback-sheet">
         <header className="eq-header">
           <div>
-            <h2>Feedback y Soporte</h2>
+            <h2 id="feedback-dialog-title">Feedback y Soporte</h2>
             <span className="eq-subtitle">Ayúdanos a mejorar SoundVault</span>
           </div>
-          <button type="button" className="icon-button" aria-label="Cerrar feedback" onClick={onClose}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Cerrar feedback"
+            onClick={handleClose}
+          >
             <IconX size={20} />
           </button>
         </header>
@@ -100,10 +116,7 @@ export default function FeedbackModal({
             <button
               type="button"
               className="button button-primary"
-              onClick={() => {
-                setTicketId(null);
-                onClose();
-              }}
+              onClick={handleClose}
             >
               Cerrar
             </button>
@@ -139,18 +152,19 @@ export default function FeedbackModal({
                 onChange={(event) => setMessage(event.currentTarget.value)}
               />
             </label>
-            {error && <p className="notice-error" role="alert">{error}</p>}
+            {error && <p className="notice notice-error" role="alert">{error}</p>}
             <div className="form-actions">
               <button type="submit" className="button button-primary" disabled={sending}>
                 {sending ? "Enviando…" : "Enviar"}
               </button>
-              <button type="button" className="button button-secondary" onClick={onClose}>
+              <button type="button" className="button button-secondary" onClick={handleClose}>
                 Cancelar
               </button>
             </div>
           </form>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

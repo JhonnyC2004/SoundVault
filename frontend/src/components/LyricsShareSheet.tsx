@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
+import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import type { PublicTrack } from "../schemas/track";
 import type { LyricLine } from "../services/lyrics-parser";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
@@ -52,14 +54,12 @@ function renderShareCardBlob(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1080, 1080);
 
-  // Subtle ambient glow circle
   const glow = ctx.createRadialGradient(840, 220, 40, 840, 220, 520);
   glow.addColorStop(0, `${palette.accent}44`);
   glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 1080, 1080);
 
-  // Header metadata
   ctx.fillStyle = "rgba(244,247,251,0.94)";
   ctx.font = "700 42px Inter, system-ui, sans-serif";
   ctx.fillText(track.title, 96, 148, 888);
@@ -73,7 +73,6 @@ function renderShareCardBlob(
     888,
   );
 
-  // Quoted lyric lines
   ctx.fillStyle = "#ffffff";
   ctx.font = "750 58px Inter, system-ui, sans-serif";
   let y = 340;
@@ -89,7 +88,6 @@ function renderShareCardBlob(
     y += 18;
   }
 
-  // Brand footer
   ctx.fillStyle = "#1db954";
   ctx.beginPath();
   ctx.arc(116, 976, 16, 0, Math.PI * 2);
@@ -120,18 +118,14 @@ export default function LyricsShareSheet({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const dialogRef = useAccessibleDialog({ open, onClose });
+
   useEffect(() => {
     if (!open) {
-      return undefined;
+      setFeedback(null);
+      setBusy(false);
     }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) {
     return null;
@@ -203,25 +197,30 @@ export default function LyricsShareSheet({
     }).finally(() => setBusy(false));
   };
 
-  return (
+  return createPortal(
     <div
       className="eq-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Compartir tarjeta de letras"
+      aria-labelledby="lyrics-share-title"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
         }
       }}
     >
-      <div className="eq-sheet lyrics-share-sheet">
+      <div ref={dialogRef} tabIndex={-1} className="eq-sheet lyrics-share-sheet">
         <header className="eq-header">
           <div>
-            <h2>Compartir verso</h2>
+            <h2 id="lyrics-share-title">Compartir verso</h2>
             <span className="eq-subtitle">Elige hasta {MAX_SHARED_LINES} líneas</span>
           </div>
-          <button className="icon-button" aria-label="Cerrar compartir letras" onClick={onClose}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Cerrar compartir letras"
+            onClick={onClose}
+          >
             <IconX size={20} />
           </button>
         </header>
@@ -266,6 +265,7 @@ export default function LyricsShareSheet({
 
         <div className="form-actions">
           <button
+            type="button"
             className="button button-primary"
             disabled={busy || selectedTexts.length === 0}
             onClick={handleNativeShare}
@@ -274,6 +274,7 @@ export default function LyricsShareSheet({
             <span>Compartir</span>
           </button>
           <button
+            type="button"
             className="button button-secondary"
             disabled={busy || selectedTexts.length === 0}
             onClick={handleDownload}
@@ -283,6 +284,7 @@ export default function LyricsShareSheet({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

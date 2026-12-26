@@ -7,6 +7,7 @@ import { ApiRequestError } from "../services/api-client";
 import { getAuthService } from "../services/auth-service";
 import { getFavoriteService } from "../services/favorite-service";
 import { useAuthStore } from "../stores/authStore";
+import { getFavoritesStore } from "../stores/favoritesStore";
 
 export default function FavoritesView({
   navigate,
@@ -19,6 +20,7 @@ export default function FavoritesView({
   const [loading, setLoading] = useState(auth.status === "checking");
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     if (auth.status !== "authenticated") {
@@ -50,11 +52,12 @@ export default function FavoritesView({
       setLoading(false);
     });
     return () => controller.abort();
-  }, [auth.status]);
+  }, [auth.status, retryKey]);
 
   const removeFavorite = (trackId: string): void => {
     setError(null);
     void getFavoriteService().remove(trackId).then(() => {
+      getFavoritesStore().markRemoved(trackId);
       setTracks((current) => current.filter((track) => track.id !== trackId));
     }).catch((requestError: unknown) => {
       if (requestError instanceof ApiRequestError && requestError.status === 401) {
@@ -99,9 +102,10 @@ export default function FavoritesView({
         </p>
       )}
       {auth.status === "unavailable" && (
-        <div className="notice notice-error" role="alert">
-          <p>No se pudo verificar tu sesión. Comprueba la conexión e inténtalo de nuevo.</p>
+        <div className="notice notice-error notice-with-action" role="alert">
+          <span>No se pudo verificar tu sesión. Comprueba la conexión e inténtalo de nuevo.</span>
           <button
+            type="button"
             className="button button-secondary"
             onClick={() => void getAuthService().refresh()}
           >
@@ -109,7 +113,18 @@ export default function FavoritesView({
           </button>
         </div>
       )}
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && (
+        <div className="notice notice-error notice-with-action" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setRetryKey((prev) => prev + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
       {auth.status === "checking" && <p role="status">Comprobando sesión…</p>}
       {auth.status === "authenticated" && loading && <p role="status">Cargando favoritos…</p>}
       {auth.status === "authenticated" && !loading && !error && tracks.length === 0 && (

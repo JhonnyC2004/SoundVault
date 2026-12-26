@@ -40,6 +40,7 @@ export default function DownloadsView() {
   const [catalogTracks, setCatalogTracks] = useState<PublicTrack[]>([]);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [persistenceMessage, setPersistenceMessage] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,7 +59,7 @@ export default function DownloadsView() {
       }
     });
     return () => controller.abort();
-  }, [offline.initialized, offline.isOnline]);
+  }, [offline.initialized, offline.isOnline, retryKey]);
 
   const requestPersistence = (): void => {
     setPersistenceMessage(null);
@@ -91,7 +92,18 @@ export default function DownloadsView() {
       )}
       {offline.isCheckingConnection && <p role="status">Verificando conexión…</p>}
       {offline.error && <p className="notice notice-error" role="alert">{offline.error}</p>}
-      {catalogError && <p className="notice notice-error" role="alert">{catalogError}</p>}
+      {catalogError && (
+        <div className="notice notice-error notice-with-action" role="alert">
+          <span>{catalogError}</span>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setRetryKey((prev) => prev + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
 
       <section className="storage-summary" aria-labelledby="storage-heading">
         <div>

@@ -1,5 +1,6 @@
 import type { AudioEngine, AudioEngineState } from "../audio/audio-engine";
 import { getAudioEngine } from "../audio/audio-engine";
+import { getPlaybackCoordinator } from "../audio/playback-coordinator";
 import {
   PlayerStateRecordSchema,
   type PlayerStateRecord,
@@ -150,6 +151,43 @@ export class PlayerService {
     await this.playEntry(entry.entryId);
   }
 
+  async setQueue(tracksInput: readonly PublicTrack[], startIndex = 0): Promise<void> {
+    if (this.persistence) {
+      await this.readyPromise;
+    }
+    const parsedTracks = tracksInput.map((item) => PublicTrackSchema.parse(item));
+    if (parsedTracks.length === 0) {
+      this.engine.pause();
+      this.currentSource?.release?.();
+      this.currentSource = null;
+      this.queueOrder = [];
+      this.update({
+        queue: [],
+        currentEntryId: null,
+        track: null,
+        sourceKind: null,
+        currentTime: 0,
+        duration: 0,
+        isPlaying: false,
+        isLoading: false,
+        error: null,
+      });
+      return;
+    }
+    const safeIndex = Math.max(0, Math.min(startIndex, parsedTracks.length - 1));
+    const entries: QueueEntry[] = parsedTracks.map((track) => ({
+      entryId: crypto.randomUUID(),
+      track,
+    }));
+    this.queueOrder = entries.map(({ entryId }) => entryId);
+    this.update({ queue: entries });
+    if (this.state.shuffle) {
+      this.update({ currentEntryId: entries[safeIndex]!.entryId });
+      this.setShuffleOrder();
+    }
+    await this.playEntry(entries[safeIndex]!.entryId);
+  }
+
   addToQueue(trackInput: PublicTrack): QueueEntry {
     const track = PublicTrackSchema.parse(trackInput);
     const entry = { entryId: crypto.randomUUID(), track };
@@ -233,6 +271,7 @@ export class PlayerService {
 
     const requestId = ++this.requestId;
     this.clearStreamRetry();
+    getPlaybackCoordinator().activate("catalog");
     const sameTrack = this.state.track?.id === entry.track.id;
     const shouldRecordHistory = !sameTrack
       || this.state.ended
@@ -804,13 +843,26 @@ export class PlayerService {
 let singleton: PlayerService | undefined;
 
 export function getPlayerService(): PlayerService {
-  singleton ??= new PlayerService(
-    getAudioEngine(),
-    new AudioSourceResolver(import.meta.env.VITE_API_BASE_URL, getOfflineStorage()),
-    undefined,
-    Math.random,
-    undefined,
-    getOfflineStorage(),
-  );
+  if (!singleton) {
+    const instance = new PlayerService(
+      getAudioEngine(),
+      new AudioSourceResolver(import.meta.env.VITE_API_BASE_URL, getOfflineStorage()),
+      undefined,
+      Math.random,
+      undefined,
+      getOfflineStorage(),
+    );
+    singleton = instance;
+    getPlaybackCoordinator().register("catalog", {
+      pause: () => instance.pause(),
+      togglePlayback: () => instance.togglePlayback(),
+      seekBy: (seconds) => instance.seekBy(seconds),
+      changeVolumeBy: (amount) => instance.changeVolumeBy(amount),
+      toggleMute: () => instance.toggleMute(),
+      cycleRepeatMode: () => instance.cycleRepeatMode(),
+      nextTrack: () => instance.nextTrack(),
+      previousTrack: () => instance.previousTrack(),
+    });
+  }
   return singleton;
 }

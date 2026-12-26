@@ -67,9 +67,10 @@ export default function RecentHistory({
         </p>
       )}
       {auth.status === "unavailable" && (
-        <div className="notice notice-error" role="alert">
+        <div className="notice notice-error notice-with-action" role="alert">
           <span>No se pudo verificar tu sesión. Comprueba la conexión e inténtalo de nuevo.</span>
           <button
+            type="button"
             className="button button-secondary"
             onClick={() => void getAuthService().refresh()}
           >

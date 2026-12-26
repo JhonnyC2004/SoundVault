@@ -45,7 +45,7 @@ function LyricsViewContent({
   const [translating, setTranslating] = useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const lineRefs = useRef(new Map<number, HTMLButtonElement | HTMLDivElement>());
+  const lineRefs = useRef(new Map<number, HTMLElement>());
   const wordRefs = useRef(new Map<string, HTMLSpanElement>());
   const clockRef = useRef({ baseTimeSec: 0, baseWallMs: 0, isPlaying: false });
   const manualScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -332,6 +332,33 @@ function LyricsViewContent({
               );
             }
 
+            if (!parsed.synced) {
+              return (
+                <p
+                  key={line.id}
+                  ref={(node) => {
+                    if (node) {
+                      lineRefs.current.set(index, node);
+                    } else {
+                      lineRefs.current.delete(index);
+                    }
+                  }}
+                  className="lyric-line is-plain"
+                >
+                  {line.text}
+                  {translatedLines && (() => {
+                    const textIndex = parsed.lines
+                      .slice(0, index)
+                      .filter((item) => !item.isInstrumental).length;
+                    const translation = translatedLines[textIndex];
+                    return translation ? (
+                      <span className="lyric-translation">{translation}</span>
+                    ) : null;
+                  })()}
+                </p>
+              );
+            }
+
             return (
               <button
                 type="button"
@@ -347,10 +374,9 @@ function LyricsViewContent({
                   "lyric-line",
                   isActive ? "is-active" : "",
                   isPast ? "is-past" : "",
-                  !parsed.synced ? "is-plain" : "",
                 ].filter(Boolean).join(" ")}
                 style={blurLevel > 0 ? { filter: `blur(${blurLevel}px)` } : undefined}
-                onClick={() => parsed.synced && handleSeekLine(line.startMs)}
+                onClick={() => handleSeekLine(line.startMs)}
               >
                 {line.words && line.words.length > 0 ? (
                   <span className="lyric-words">
@@ -403,6 +429,8 @@ function LyricsViewContent({
         onClose={() => setEditorOpen(false)}
         onSaved={(saved) => {
           setLyrics(saved);
+          setTranslateLang("");
+          setTranslatedLines(null);
           setError(null);
         }}
       />

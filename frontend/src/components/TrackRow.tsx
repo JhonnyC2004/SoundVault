@@ -6,9 +6,8 @@ import {
 
 import type { PublicTrack } from "../schemas/track";
 import { ApiRequestError } from "../services/api-client";
-import { getAuthService } from "../services/auth-service";
-import { getFavoriteService } from "../services/favorite-service";
 import { useAuthStore } from "../stores/authStore";
+import { getFavoritesStore, useFavoritesStore } from "../stores/favoritesStore";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { IconHeart, IconHeartFilled, IconPause, IconPlay } from "./Icons";
@@ -21,27 +20,20 @@ function formatDuration(durationMs: number): string {
 
 function FavoriteAction({ track }: { track: PublicTrack }) {
   const auth = useAuthStore();
-  const [isFavorite, setIsFavorite] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const favorites = useFavoritesStore();
   const [error, setError] = useState<string | null>(null);
+  const isFavorite = favorites.ids.has(track.id);
+  const saving = favorites.pendingIds.has(track.id);
 
   const save = (): void => {
-    setSaving(true);
     setError(null);
-    const request = isFavorite
-      ? getFavoriteService().remove(track.id)
-      : getFavoriteService().add(track.id);
-    void request.then(() => {
-      setIsFavorite(!isFavorite);
-    }).catch((requestError: unknown) => {
-      if (requestError instanceof ApiRequestError && requestError.status === 401) {
-        getAuthService().markUnauthenticated();
-      } else {
+    void getFavoritesStore().toggle(track.id).catch((requestError: unknown) => {
+      if (!(requestError instanceof ApiRequestError && requestError.status === 401)) {
         setError(requestError instanceof ApiRequestError
           ? requestError.message
           : "No se pudo actualizar el favorito.");
       }
-    }).finally(() => setSaving(false));
+    });
   };
 
   if (auth.status !== "authenticated") {
