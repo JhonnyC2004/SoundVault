@@ -181,7 +181,6 @@ function TrackCatalog({
     <section aria-labelledby="catalog-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Tu música, a tu manera</p>
           <h1 id="catalog-heading">Catálogo</h1>
         </div>
         <div className="heading-actions">

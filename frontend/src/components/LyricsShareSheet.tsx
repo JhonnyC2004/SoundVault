@@ -60,12 +60,12 @@ function renderShareCardBlob(
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 1080, 1080);
 
-  ctx.fillStyle = "rgba(244,247,251,0.94)";
-  ctx.font = "700 42px Inter, system-ui, sans-serif";
+  ctx.fillStyle = "rgba(242,238,232,0.95)";
+  ctx.font = "600 44px Newsreader, Georgia, serif";
   ctx.fillText(track.title, 96, 148, 888);
 
-  ctx.fillStyle = "rgba(244,247,251,0.68)";
-  ctx.font = "500 30px Inter, system-ui, sans-serif";
+  ctx.fillStyle = "rgba(242,238,232,0.72)";
+  ctx.font = "500 28px 'IBM Plex Sans', system-ui, sans-serif";
   ctx.fillText(
     track.album ? `${track.artist.name} · ${track.album.title}` : track.artist.name,
     96,
@@ -73,8 +73,8 @@ function renderShareCardBlob(
     888,
   );
 
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "750 58px Inter, system-ui, sans-serif";
+  ctx.fillStyle = "#f2eee8";
+  ctx.font = "600 58px Newsreader, Georgia, serif";
   let y = 340;
   for (const rawLine of selectedLines) {
     const wrapped = wrapCanvasText(ctx, rawLine, 888);
@@ -93,8 +93,8 @@ function renderShareCardBlob(
   ctx.arc(116, 976, 16, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "rgba(244,247,251,0.85)";
-  ctx.font = "700 28px Inter, system-ui, sans-serif";
+  ctx.fillStyle = "rgba(242,238,232,0.88)";
+  ctx.font = "600 28px 'IBM Plex Sans', system-ui, sans-serif";
   ctx.fillText("SoundVault", 148, 986);
 
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
