@@ -85,6 +85,8 @@ export interface NowPlayingSheetProps {
   onOpenEqualizer: () => void;
   equalizerEnabled: boolean;
   activeSource: ActivePlaybackSource | null;
+  clearedSource?: ActivePlaybackSource | null;
+  onQueueCleared?: (source: ActivePlaybackSource) => void;
   audiusState: AudiusPlayerState;
   localState: LocalPlayerState;
 }
@@ -98,6 +100,8 @@ export default function NowPlayingSheet({
   onOpenEqualizer,
   equalizerEnabled,
   activeSource,
+  clearedSource = null,
+  onQueueCleared,
   audiusState: audius,
   localState: local,
 }: NowPlayingSheetProps) {
@@ -156,17 +160,22 @@ export default function NowPlayingSheet({
     ? "audius"
     : activeSource === "local" && local.track
       ? "local"
-      : player.track
+      : activeSource === "catalog" && player.track
         ? "catalog"
-        : audius.track
-          ? "audius"
-          : local.track
-            ? "local"
-            : "none";
+        : clearedSource !== null
+          ? clearedSource
+          : player.track
+            ? "catalog"
+            : audius.track
+              ? "audius"
+              : local.track
+                ? "local"
+                : "none";
 
-  const isAudius = resolvedSource === "audius";
-  const isLocal = resolvedSource === "local";
-  const isCatalog = resolvedSource === "catalog";
+  const isAudius = resolvedSource === "audius" && audius.track !== null;
+  const isLocal = resolvedSource === "local" && local.track !== null;
+  const isCatalog = resolvedSource === "catalog" && player.track !== null;
+  const queueSource = resolvedSource;
 
   const title = isAudius
     ? audius.track!.title
@@ -420,7 +429,7 @@ export default function NowPlayingSheet({
       aria-labelledby={tabId("queue")}
       className="sheet-queue-stage"
     >
-      {isAudius ? (
+      {queueSource === "audius" ? (
         <>
           <div className="queue-panel-header">
             <h2>A continuación ({audius.queue.length})</h2>
@@ -430,6 +439,7 @@ export default function NowPlayingSheet({
                 className="button button-ghost button-sm"
                 onClick={() => {
                   audiusPlayer.clearQueue();
+                  onQueueCleared?.("audius");
                   showToast("Cola de Audius vaciada.");
                 }}
               >
@@ -498,7 +508,7 @@ export default function NowPlayingSheet({
             </ol>
           )}
         </>
-      ) : isLocal ? (
+      ) : queueSource === "local" ? (
         <>
           <div className="queue-panel-header">
             <h2>Lista local ({local.tracks.length})</h2>
@@ -508,6 +518,7 @@ export default function NowPlayingSheet({
                 className="button button-ghost button-sm"
                 onClick={() => {
                   localPlayer.clearQueue();
+                  onQueueCleared?.("local");
                   showToast("Lista local vaciada.");
                 }}
               >
@@ -576,6 +587,7 @@ export default function NowPlayingSheet({
                 className="button button-ghost button-sm"
                 onClick={() => {
                   playerStore.clearQueue();
+                  onQueueCleared?.("catalog");
                   showToast("Cola vaciada.");
                 }}
               >

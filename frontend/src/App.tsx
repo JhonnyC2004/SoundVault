@@ -112,6 +112,7 @@ function resolveActiveSource(
   hasCatalog: boolean,
   hasAudius: boolean,
   hasLocal: boolean,
+  clearedSource: ActivePlaybackSource | null = null,
 ): ActivePlaybackSource | "none" {
   if (activeSource === "audius" && hasAudius) {
     return "audius";
@@ -121,6 +122,9 @@ function resolveActiveSource(
   }
   if (activeSource === "catalog" && hasCatalog) {
     return "catalog";
+  }
+  if (clearedSource !== null) {
+    return clearedSource;
   }
   if (hasCatalog) {
     return "catalog";
@@ -445,12 +449,16 @@ function QueuePanel({
   onClose,
   onNavigate,
   activeSource,
+  clearedSource,
+  onQueueCleared,
   audiusState: audius,
   localState: local,
 }: {
   onClose: () => void;
   onNavigate: (path: string) => void;
   activeSource: ActivePlaybackSource | null;
+  clearedSource: ActivePlaybackSource | null;
+  onQueueCleared: (source: ActivePlaybackSource) => void;
   audiusState: AudiusPlayerState;
   localState: LocalPlayerState;
 }) {
@@ -464,6 +472,7 @@ function QueuePanel({
     player.track !== null,
     audius.track !== null,
     local.track !== null,
+    clearedSource,
   );
   const isAudius = resolvedSource === "audius";
   const isLocal = resolvedSource === "local";
@@ -523,6 +532,7 @@ function QueuePanel({
                     className="button button-ghost button-sm"
                     onClick={() => {
                       audiusPlayer.clearQueue();
+                      onQueueCleared("audius");
                       showToast("Cola de Audius vaciada.");
                     }}
                   >
@@ -588,6 +598,7 @@ function QueuePanel({
                     className="button button-ghost button-sm"
                     onClick={() => {
                       localPlayer.clearQueue();
+                      onQueueCleared("local");
                       showToast("Lista local vaciada.");
                     }}
                   >
@@ -653,6 +664,7 @@ function QueuePanel({
                     className="button button-ghost button-sm"
                     onClick={() => {
                       playerStore.clearQueue();
+                      onQueueCleared("catalog");
                       showToast("Cola vaciada.");
                     }}
                   >
@@ -760,6 +772,7 @@ function BottomPlayer({
   equalizerEnabled,
   sleepRemainingSeconds,
   activeSource,
+  clearedSource,
   audius,
   local,
 }: {
@@ -771,6 +784,7 @@ function BottomPlayer({
   equalizerEnabled: boolean;
   sleepRemainingSeconds: number | null;
   activeSource: ActivePlaybackSource | null;
+  clearedSource: ActivePlaybackSource | null;
   audius: AudiusPlayerState;
   local: LocalPlayerState;
 }) {
@@ -785,11 +799,12 @@ function BottomPlayer({
     player.track !== null,
     audius.track !== null,
     local.track !== null,
+    clearedSource,
   );
-  const isAudius = resolvedSource === "audius";
-  const isLocal = resolvedSource === "local";
-  const isCatalog = resolvedSource === "catalog";
-  const hasActiveTrack = resolvedSource !== "none";
+  const isAudius = resolvedSource === "audius" && audius.track !== null;
+  const isLocal = resolvedSource === "local" && local.track !== null;
+  const isCatalog = resolvedSource === "catalog" && player.track !== null;
+  const hasActiveTrack = isAudius || isLocal || isCatalog;
 
   const title = isAudius
     ? audius.track!.title
@@ -1117,6 +1132,13 @@ export default function App() {
     coordinator.getActiveSource,
     coordinator.getActiveSource,
   );
+  const [clearedSource, setClearedSource] = useState<ActivePlaybackSource | null>(null);
+
+  useEffect(() => {
+    if (activeSource !== null && clearedSource !== null) {
+      setClearedSource(null);
+    }
+  }, [activeSource, clearedSource]);
 
   useEffect(() => {
     void getAuthService().initialize().then(() => {
@@ -1356,6 +1378,8 @@ export default function App() {
             onClose={() => setPanelOpen(false)}
             onNavigate={navigate}
             activeSource={activeSource}
+            clearedSource={clearedSource}
+            onQueueCleared={setClearedSource}
             audiusState={audiusState}
             localState={localState}
           />
@@ -1369,6 +1393,7 @@ export default function App() {
           equalizerEnabled={equalizer.enabled}
           sleepRemainingSeconds={sleepRemainingSeconds}
           activeSource={activeSource}
+          clearedSource={clearedSource}
           audius={audiusState}
           local={localState}
         />
@@ -1382,6 +1407,8 @@ export default function App() {
         onOpenEqualizer={() => setEqualizerOpen(true)}
         equalizerEnabled={equalizer.enabled}
         activeSource={activeSource}
+        clearedSource={clearedSource}
+        onQueueCleared={setClearedSource}
         audiusState={audiusState}
         localState={localState}
       />
