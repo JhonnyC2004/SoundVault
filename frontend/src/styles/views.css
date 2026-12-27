@@ -970,7 +970,7 @@ button.sleep-pill {
   text-decoration: none;
 }
 
-.auth-view {
+.main-content section.auth-view {
   max-width: 480px;
   margin: 12px auto 0;
 }
