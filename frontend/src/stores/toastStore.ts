@@ -45,6 +45,20 @@ export class ToastStore {
     return id;
   };
 
+  pauseToast = (id: string): void => {
+    if (!id) {
+      return;
+    }
+    this.clearTimer(id);
+  };
+
+  resumeToast = (id: string, durationMs = DEFAULT_TOAST_DURATION_MS): void => {
+    if (!id || !this.items.some((item) => item.id === id)) {
+      return;
+    }
+    this.scheduleDismiss(id, durationMs);
+  };
+
   dismissToast = (id: string): void => {
     if (!id) {
       return;
@@ -105,6 +119,14 @@ export function showToast(message: string, durationMs = DEFAULT_TOAST_DURATION_M
 
 export function dismissToast(id: string): void {
   toastStore.dismissToast(id);
+}
+
+export function pauseToast(id: string): void {
+  toastStore.pauseToast(id);
+}
+
+export function resumeToast(id: string, durationMs = DEFAULT_TOAST_DURATION_MS): void {
+  toastStore.resumeToast(id, durationMs);
 }
 
 export function useToastStore(): ToastItem[] {

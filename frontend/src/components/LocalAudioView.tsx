@@ -1,7 +1,4 @@
 import {
-  useEffect,
-  useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
   type ChangeEvent,
@@ -12,9 +9,10 @@ import {
   parseLocalFileName,
   type LocalAudioTrack,
 } from "../audio/local-file-player";
-import { findActiveLyricIndex, parseLyrics } from "../services/lyrics-parser";
+import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { baseNameWithoutExt, parseId3v2Buffer } from "../utils/local-metadata";
+import ConfirmDialog from "./ConfirmDialog";
 import {
   IconDisc,
   IconFolder,
@@ -24,6 +22,7 @@ import {
   IconX,
 } from "./Icons";
 import RouteLink from "./RouteLink";
+import SyncedLyricsPanel from "./SyncedLyricsPanel";
 
 function formatSize(bytes: number): string {
   const mb = bytes / (1024 * 1024);
@@ -36,8 +35,7 @@ export default function LocalAudioView({
   navigate: (path: string) => void;
 }) {
   const [readingMeta, setReadingMeta] = useState(false);
-  const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
-  const lyricLineRefs = useRef(new Map<number, HTMLElement>());
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const player = getLocalFilePlayer();
   const state = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
   const tracks = state.tracks;
@@ -128,30 +126,13 @@ export default function LocalAudioView({
 
   const activeTrack = state.track;
 
-  const parsedLyrics = useMemo(() => (
-    activeTrack?.lyricsContent
-      ? parseLyrics(activeTrack.lyricsContent, activeTrack.lyricsFormat ?? "PLAIN")
-      : null
-  ), [activeTrack]);
-
-  const activeLyricIdx = parsedLyrics?.synced
-    ? findActiveLyricIndex(parsedLyrics.lines, state.currentTime * 1000)
-    : -1;
-
-  useEffect(() => {
-    if (activeLyricIdx < 0) {
-      return;
-    }
-    const element = lyricLineRefs.current.get(activeLyricIdx);
-    const container = lyricsContainerRef.current;
-    if (!element || !container) {
-      return;
-    }
-    const targetTop = element.offsetTop - container.clientHeight * 0.34;
-    container.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
-  }, [activeLyricIdx]);
-
   const palette = deriveAmbientPalette(activeTrack?.album ?? activeTrack?.artist ?? activeTrack?.title ?? "local");
+
+  const clearLocalList = (): void => {
+    player.clearAll();
+    setConfirmClearOpen(false);
+    showToast("Lista local vaciada.");
+  };
 
   return (
     <section aria-labelledby="local-audio-heading">
@@ -186,7 +167,17 @@ export default function LocalAudioView({
           </label>
         )}
         {tracks.length > 0 && (
-          <button type="button" className="button button-secondary" onClick={() => player.clearAll()}>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => {
+              if (tracks.length >= 2) {
+                setConfirmClearOpen(true);
+              } else {
+                clearLocalList();
+              }
+            }}
+          >
             <IconX size={16} />
             <span>Limpiar lista</span>
           </button>
@@ -223,47 +214,14 @@ export default function LocalAudioView({
         </div>
       )}
 
-      {parsedLyrics && parsedLyrics.lines.length > 0 && (
-        <div
-          ref={lyricsContainerRef}
-          className="local-lyrics-card"
-          aria-label="Letras de la pista local"
-        >
-          {parsedLyrics.lines.map((line, index) => {
-            const isActive = parsedLyrics.synced && index === activeLyricIdx;
-            const distance = parsedLyrics.synced && activeLyricIdx >= 0
-              ? Math.abs(index - activeLyricIdx)
-              : 0;
-            const blurLevel = !parsedLyrics.synced || distance === 0
-              ? 0
-              : Math.min(1.2, distance * 0.4);
-            if (!parsedLyrics.synced) {
-              return (
-                <p key={line.id} className="lyric-line local-lyric-line is-plain">
-                  {line.text}
-                </p>
-              );
-            }
-            return (
-              <button
-                type="button"
-                key={line.id}
-                ref={(node) => {
-                  if (node) {
-                    lyricLineRefs.current.set(index, node);
-                  } else {
-                    lyricLineRefs.current.delete(index);
-                  }
-                }}
-                className={isActive ? "lyric-line local-lyric-line is-active" : "lyric-line local-lyric-line"}
-                style={blurLevel > 0 ? { filter: `blur(${blurLevel}px)` } : undefined}
-                onClick={() => player.seek(line.startMs / 1000)}
-              >
-                {line.text}
-              </button>
-            );
-          })}
-        </div>
+      {activeTrack?.lyricsContent && (
+        <SyncedLyricsPanel
+          content={activeTrack.lyricsContent}
+          format={activeTrack.lyricsFormat ?? "PLAIN"}
+          currentTime={state.currentTime}
+          onSeek={(sec) => player.seek(sec)}
+          ariaLabel="Letras de la pista local"
+        />
       )}
 
       {tracks.length === 0 ? (
@@ -313,6 +271,15 @@ export default function LocalAudioView({
           })}
         </ul>
       )}
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title="¿Limpiar la lista local?"
+        message={`Se quitarán las ${tracks.length} pistas locales cargadas en esta pestaña y se detendrá la reproducción.`}
+        confirmLabel="Limpiar lista"
+        danger
+        onConfirm={clearLocalList}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
     </section>
   );
 }

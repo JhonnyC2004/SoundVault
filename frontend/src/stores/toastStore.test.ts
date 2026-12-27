@@ -56,6 +56,24 @@ describe("ToastStore", () => {
     expect(store.getSnapshot()[0]?.message).toBe("Guardado");
   });
 
+  it("pauses auto-dismiss while hovered or focused and resumes afterward", () => {
+    const store = new ToastStore();
+    const id = store.showToast("Identificador copiado.");
+
+    vi.advanceTimersByTime(1500);
+    store.pauseToast(id);
+
+    vi.advanceTimersByTime(DEFAULT_TOAST_DURATION_MS * 2);
+    expect(store.getSnapshot()).toHaveLength(1);
+
+    store.resumeToast(id, 1200);
+    vi.advanceTimersByTime(1199);
+    expect(store.getSnapshot()).toHaveLength(1);
+
+    vi.advanceTimersByTime(1);
+    expect(store.getSnapshot()).toHaveLength(0);
+  });
+
   it("caps visible toasts at 3 and clears timers on clearAll", () => {
     const store = new ToastStore();
     store.showToast("Uno");

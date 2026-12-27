@@ -4,7 +4,9 @@ import { ApiRequestError } from "../services/api-client";
 import { getAuthService } from "../services/auth-service";
 import { useAuthStore } from "../stores/authStore";
 import { getFavoritesStore } from "../stores/favoritesStore";
+import { showToast } from "../stores/toastStore";
 import { handleTabListKeyDown } from "../utils/tablist";
+import { SoundVaultLogo } from "./Icons";
 import RouteLink from "./RouteLink";
 
 type AuthMode = "login" | "register";
@@ -67,8 +69,12 @@ export default function LoginView({
       setError("Introduce un correo electrónico válido.");
       return;
     }
-    if (password.length < 12) {
+    if (mode === "register" && password.length < 12) {
       setError("La contraseña debe tener al menos 12 caracteres.");
+      return;
+    }
+    if (mode === "login" && password.length === 0) {
+      setError("Introduce tu contraseña.");
       return;
     }
     if (mode === "register" && trimmedName.length === 0) {
@@ -97,13 +103,49 @@ export default function LoginView({
     }).finally(() => setBusy(false));
   };
 
+  const handleCopyUserId = (): void => {
+    const id = auth.user?.id;
+    if (!id) {
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(id).then(() => {
+        showToast("Identificador copiado.");
+      }).catch(() => {
+        setError("No se pudo copiar automáticamente. Selecciona el identificador y cópialo manualmente.");
+      });
+      return;
+    }
+    setError("Tu navegador no permite copiar automáticamente. Selecciona el identificador y cópialo manualmente.");
+  };
+
   if (auth.status === "authenticated" && auth.user) {
     return (
       <section className="auth-view" aria-labelledby="account-heading">
+        <div className="auth-brand-header">
+          <SoundVaultLogo size={40} />
+          <span>SoundVault</span>
+        </div>
         <h1 id="account-heading">Tu cuenta</h1>
         <p className="section-description">
           Has iniciado sesión como <strong>{auth.user.displayName}</strong> ({auth.user.email}).
         </p>
+        <div className="account-id-card">
+          <span className="account-id-label">ID de usuario (UUID)</span>
+          <div className="account-id-row">
+            <code className="account-id-value">{auth.user.id}</code>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={handleCopyUserId}
+            >
+              Copiar ID
+            </button>
+          </div>
+          <small className="field-hint">
+            Comparte este identificador para que te inviten a playlists colaborativas.
+          </small>
+        </div>
         {status && <p className="notice" role="status">{status}</p>}
         {error && <p className="notice notice-error" role="alert">{error}</p>}
         <div className="form-actions">
@@ -125,6 +167,10 @@ export default function LoginView({
 
   return (
     <section className="auth-view" aria-labelledby="auth-heading">
+      <div className="auth-brand-header">
+        <SoundVaultLogo size={40} />
+        <span>SoundVault</span>
+      </div>
       <h1 id="auth-heading">{mode === "login" ? "Iniciar sesión" : "Crear cuenta"}</h1>
       <p className="section-description">
         Sincroniza favoritos, historial de escucha, playlists colaborativas y letras personalizadas.
@@ -225,11 +271,11 @@ export default function LoginView({
                 id="auth-password"
                 type={showPassword ? "text" : "password"}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
-                minLength={12}
+                minLength={mode === "register" ? 12 : undefined}
                 maxLength={128}
                 required
-                aria-describedby="auth-password-hint"
-                placeholder="Mínimo 12 caracteres"
+                aria-describedby={mode === "register" ? "auth-password-hint" : undefined}
+                placeholder={mode === "register" ? "Mínimo 12 caracteres" : "Tu contraseña"}
                 value={password}
                 onChange={(event) => setPassword(event.currentTarget.value)}
               />
@@ -243,16 +289,22 @@ export default function LoginView({
                 {showPassword ? "Ocultar" : "Mostrar"}
               </button>
             </div>
-            <small id="auth-password-hint" className="field-hint">
-              Usa al menos 12 caracteres.
-            </small>
+            {mode === "register" && (
+              <small id="auth-password-hint" className="field-hint">
+                Usa al menos 12 caracteres.
+              </small>
+            )}
           </label>
 
           {status && <p className="notice" role="status">{status}</p>}
           {error && <p className="notice notice-error" role="alert">{error}</p>}
 
           <div className="form-actions">
-            <button type="submit" className="button button-primary" disabled={busy}>
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={busy || auth.status === "unavailable"}
+            >
               {busy
                 ? (mode === "login" ? "Entrando…" : "Creando cuenta…")
                 : (mode === "login" ? "Entrar" : "Crear cuenta")}

@@ -13,6 +13,7 @@ import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { formatPlaybackError, formatRepeatMode } from "../utils/labels";
 import { handleTabListKeyDown } from "../utils/tablist";
+import ConfirmDialog from "./ConfirmDialog";
 import {
   IconChevronDown,
   IconChevronUp,
@@ -36,6 +37,7 @@ import {
   IconX,
 } from "./Icons";
 import LyricsView from "./LyricsView";
+import SyncedLyricsPanel from "./SyncedLyricsPanel";
 
 type SheetTab = "artwork" | "lyrics" | "queue";
 type RightPanelTab = "lyrics" | "queue";
@@ -114,6 +116,7 @@ export default function NowPlayingSheet({
   const [tab, setTab] = useState<SheetTab>("artwork");
   const [rightTab, setRightTab] = useState<RightPanelTab>("lyrics");
   const [sleepMenuOpen, setSleepMenuOpen] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const touchStartY = useRef<number | null>(null);
   const touchStartX = useRef<number | null>(null);
   const timerWrapRef = useRef<HTMLDivElement | null>(null);
@@ -175,7 +178,49 @@ export default function NowPlayingSheet({
   const isAudius = resolvedSource === "audius" && audius.track !== null;
   const isLocal = resolvedSource === "local" && local.track !== null;
   const isCatalog = resolvedSource === "catalog" && player.track !== null;
+  const hasActiveTrack = isAudius || isLocal || isCatalog;
   const queueSource = resolvedSource;
+
+  const currentQueueLength = queueSource === "audius"
+    ? audius.queue.length
+    : queueSource === "local"
+      ? local.tracks.length
+      : player.queue.length;
+
+  const executeClearQueue = (): void => {
+    setConfirmClearOpen(false);
+    if (queueSource === "audius") {
+      audiusPlayer.clearQueue();
+      onQueueCleared?.("audius");
+      showToast("Cola de Audius vaciada.");
+    } else if (queueSource === "local") {
+      localPlayer.clearQueue();
+      onQueueCleared?.("local");
+      showToast("Lista local vaciada.");
+    } else {
+      playerStore.clearQueue();
+      onQueueCleared?.("catalog");
+      showToast("Cola vaciada.");
+    }
+  };
+
+  const requestClearQueue = (): void => {
+    if (currentQueueLength >= 2) {
+      setConfirmClearOpen(true);
+    } else {
+      executeClearQueue();
+    }
+  };
+
+  const handleRetryPlayback = (): void => {
+    if (isAudius && audius.track) {
+      audiusPlayer.togglePlayback();
+    } else if (isLocal && local.track) {
+      localPlayer.togglePlayback();
+    } else if (isCatalog && player.track) {
+      void playerStore.play(player.track).catch(() => undefined);
+    }
+  };
 
   const title = isAudius
     ? audius.track!.title
@@ -399,15 +444,19 @@ export default function NowPlayingSheet({
             Las letras sincronizadas están disponibles para pistas del catálogo y archivos locales con <code>.lrc</code>.
           </p>
         </div>
+      ) : isLocal && local.track?.lyricsContent ? (
+        <SyncedLyricsPanel
+          content={local.track.lyricsContent}
+          format={local.track.lyricsFormat ?? "PLAIN"}
+          currentTime={local.currentTime}
+          onSeek={(sec) => localPlayer.seek(sec)}
+          ariaLabel="Letras sincronizadas del archivo local"
+        />
       ) : isLocal ? (
         <div className="lyrics-empty">
           <IconLyrics size={32} />
-          <h3>{local.track!.lyricsContent ? "Letras cargadas en Música local" : "Sin letras para este archivo"}</h3>
-          <p>
-            {local.track!.lyricsContent
-              ? "Abre la vista de Música local para ver y seguir la letra sincronizada."
-              : "Puedes adjuntar un archivo .lrc desde Música local."}
-          </p>
+          <h3>Sin letras para este archivo</h3>
+          <p>Puedes adjuntar un archivo .lrc desde Música local.</p>
           <button
             type="button"
             className="button button-secondary"
@@ -437,11 +486,7 @@ export default function NowPlayingSheet({
               <button
                 type="button"
                 className="button button-ghost button-sm"
-                onClick={() => {
-                  audiusPlayer.clearQueue();
-                  onQueueCleared?.("audius");
-                  showToast("Cola de Audius vaciada.");
-                }}
+                onClick={requestClearQueue}
               >
                 Vaciar cola
               </button>
@@ -516,11 +561,7 @@ export default function NowPlayingSheet({
               <button
                 type="button"
                 className="button button-ghost button-sm"
-                onClick={() => {
-                  localPlayer.clearQueue();
-                  onQueueCleared?.("local");
-                  showToast("Lista local vaciada.");
-                }}
+                onClick={requestClearQueue}
               >
                 Vaciar cola
               </button>
@@ -585,11 +626,7 @@ export default function NowPlayingSheet({
               <button
                 type="button"
                 className="button button-ghost button-sm"
-                onClick={() => {
-                  playerStore.clearQueue();
-                  onQueueCleared?.("catalog");
-                  showToast("Cola vaciada.");
-                }}
+                onClick={requestClearQueue}
               >
                 Vaciar cola
               </button>
@@ -708,6 +745,7 @@ export default function NowPlayingSheet({
         <input
           type="range"
           aria-label="Progreso de reproducción"
+          disabled={!hasActiveTrack}
           min="0"
           max={Math.max(duration, 0.1)}
           step="0.1"
@@ -727,7 +765,7 @@ export default function NowPlayingSheet({
             <button
               type="button"
               className="player-error-retry"
-              onClick={handleTogglePlay}
+              onClick={handleRetryPlayback}
             >
               Reintentar
             </button>
@@ -751,6 +789,7 @@ export default function NowPlayingSheet({
           type="button"
           className="icon-button sheet-icon-btn"
           aria-label="Pista anterior"
+          disabled={!hasActiveTrack}
           onClick={handlePrev}
         >
           <IconPrev size={28} />
@@ -759,6 +798,7 @@ export default function NowPlayingSheet({
           type="button"
           className="sheet-play-btn"
           aria-label={isPlaying ? "Pausar" : "Reproducir"}
+          disabled={!hasActiveTrack}
           onClick={handleTogglePlay}
         >
           {isPlaying ? <IconPause size={30} /> : <IconPlay size={30} />}
@@ -767,6 +807,7 @@ export default function NowPlayingSheet({
           type="button"
           className="icon-button sheet-icon-btn"
           aria-label="Pista siguiente"
+          disabled={!hasActiveTrack}
           onClick={handleNext}
         >
           <IconNext size={28} />
@@ -900,7 +941,9 @@ export default function NowPlayingSheet({
               <button
                 type="button"
                 className={sleepRemainingSeconds !== null ? "icon-button sheet-icon-btn active-control" : "icon-button sheet-icon-btn"}
-                aria-label="Temporizador de apagado"
+                aria-label={sleepRemainingSeconds !== null
+                  ? `Temporizador de apagado (${Math.ceil(sleepRemainingSeconds / 60)} min restantes)`
+                  : "Temporizador de apagado"}
                 aria-expanded={sleepMenuOpen}
                 aria-haspopup="menu"
                 onClick={() => setSleepMenuOpen((prev) => !prev)}
@@ -908,7 +951,7 @@ export default function NowPlayingSheet({
                 <IconTimer size={20} />
               </button>
               {sleepRemainingSeconds !== null && (
-                <span className="sheet-timer-badge" aria-live="polite">
+                <span className="sheet-timer-badge" aria-hidden="true">
                   {formatCountdown(sleepRemainingSeconds)}
                 </span>
               )}
@@ -996,6 +1039,15 @@ export default function NowPlayingSheet({
           </>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title="¿Vaciar la cola?"
+        message={`Se quitarán las ${currentQueueLength} pistas de la cola actual y se detendrá la reproducción.`}
+        confirmLabel="Vaciar cola"
+        danger
+        onConfirm={executeClearQueue}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
     </div>,
     document.body,
   );

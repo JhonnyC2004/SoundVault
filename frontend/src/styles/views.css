@@ -45,8 +45,13 @@
   grid-auto-columns: minmax(156px, 180px);
   gap: 14px;
   overflow-x: auto;
-  padding-bottom: 6px;
-  scrollbar-width: thin;
+  padding: 2px 10px 10px;
+  scroll-padding-inline: 10px;
+  scrollbar-width: none;
+}
+
+.discover-strip::-webkit-scrollbar {
+  display: none;
 }
 
 .discover-card {
@@ -915,6 +920,13 @@ button.sleep-pill {
   cursor: pointer;
 }
 
+.local-lyrics-card-compact {
+  max-height: none;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+}
+
 .local-active-banner {
   display: flex;
   align-items: center;
@@ -946,7 +958,9 @@ button.sleep-pill {
 .sidebar-footer-actions {
   display: grid;
   gap: 8px;
-  margin-top: 20px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--sv-border);
 }
 
 .sidebar-account-link {
@@ -957,7 +971,56 @@ button.sleep-pill {
 }
 
 .auth-view {
-  max-width: 520px;
+  max-width: 480px;
+  margin: 12px auto 0;
+}
+
+.auth-brand-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  font-family: var(--sv-font-display);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--sv-text);
+}
+
+.account-id-card {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 22px;
+  padding: 16px;
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius-md);
+  background: var(--sv-surface);
+}
+
+.account-id-label {
+  color: var(--sv-text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.account-id-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.account-id-value {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--sv-border-strong);
+  border-radius: var(--sv-radius-sm);
+  background: var(--sv-bg-elevated);
+  color: var(--sv-text);
+  font-size: 12.5px;
+  word-break: break-all;
 }
 
 .auth-mode-tabs {

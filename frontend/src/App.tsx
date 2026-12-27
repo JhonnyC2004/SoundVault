@@ -8,6 +8,7 @@ import {
 } from "./audio/playback-coordinator";
 import AlbumView from "./components/AlbumView";
 import ArtistView from "./components/ArtistView";
+import ConfirmDialog from "./components/ConfirmDialog";
 import DiscoverSection from "./components/DiscoverSection";
 import DownloadsView from "./components/DownloadsView";
 import EqualizerSheet from "./components/EqualizerSheet";
@@ -52,6 +53,7 @@ import RecentHistory from "./components/RecentHistory";
 import RouteLink from "./components/RouteLink";
 import SearchView from "./components/SearchView";
 import ShortcutsModal from "./components/ShortcutsModal";
+import SyncedLyricsPanel from "./components/SyncedLyricsPanel";
 import ToastHost from "./components/ToastHost";
 import TrackRow from "./components/TrackRow";
 import type { PublicTrack } from "./schemas/track";
@@ -100,6 +102,19 @@ function usePathname(): [string, (path: string) => void] {
     }
   };
   return [pathname, navigate];
+}
+
+function isNavHrefActive(pathname: string, href: string): boolean {
+  if (pathname === href) {
+    return true;
+  }
+  if (href === "/library") {
+    return pathname.startsWith("/playlists/") || pathname === "/import" || pathname === "/local";
+  }
+  if (href === "/") {
+    return pathname.startsWith("/artists/") || pathname.startsWith("/albums/");
+  }
+  return false;
 }
 
 function formatTime(seconds: number): string {
@@ -466,6 +481,7 @@ function QueuePanel({
   const audiusPlayer = getAudiusPlayer();
   const localPlayer = getLocalFilePlayer();
   const [tab, setTab] = useState<SidePanelTab>("queue");
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const resolvedSource = resolveActiveSource(
     activeSource,
@@ -476,6 +492,36 @@ function QueuePanel({
   );
   const isAudius = resolvedSource === "audius";
   const isLocal = resolvedSource === "local";
+  const currentQueueLength = isAudius
+    ? audius.queue.length
+    : isLocal
+      ? local.tracks.length
+      : player.queue.length;
+
+  const executeClearQueue = (): void => {
+    setConfirmClearOpen(false);
+    if (isAudius) {
+      audiusPlayer.clearQueue();
+      onQueueCleared("audius");
+      showToast("Cola de Audius vaciada.");
+    } else if (isLocal) {
+      localPlayer.clearQueue();
+      onQueueCleared("local");
+      showToast("Lista local vaciada.");
+    } else {
+      playerStore.clearQueue();
+      onQueueCleared("catalog");
+      showToast("Cola vaciada.");
+    }
+  };
+
+  const requestClearQueue = (): void => {
+    if (currentQueueLength >= 2) {
+      setConfirmClearOpen(true);
+    } else {
+      executeClearQueue();
+    }
+  };
 
   return (
     <aside className="side-panel" aria-label="Panel del reproductor">
@@ -530,11 +576,7 @@ function QueuePanel({
                   <button
                     type="button"
                     className="button button-ghost button-sm"
-                    onClick={() => {
-                      audiusPlayer.clearQueue();
-                      onQueueCleared("audius");
-                      showToast("Cola de Audius vaciada.");
-                    }}
+                    onClick={requestClearQueue}
                   >
                     Vaciar cola
                   </button>
@@ -596,11 +638,7 @@ function QueuePanel({
                   <button
                     type="button"
                     className="button button-ghost button-sm"
-                    onClick={() => {
-                      localPlayer.clearQueue();
-                      onQueueCleared("local");
-                      showToast("Lista local vaciada.");
-                    }}
+                    onClick={requestClearQueue}
                   >
                     Vaciar cola
                   </button>
@@ -662,11 +700,7 @@ function QueuePanel({
                   <button
                     type="button"
                     className="button button-ghost button-sm"
-                    onClick={() => {
-                      playerStore.clearQueue();
-                      onQueueCleared("catalog");
-                      showToast("Cola vaciada.");
-                    }}
+                    onClick={requestClearQueue}
                   >
                     Vaciar cola
                   </button>
@@ -742,10 +776,19 @@ function QueuePanel({
               <h3>Letras no disponibles</h3>
               <p>Las letras sincronizadas aplican a pistas del catálogo y archivos locales con <code>.lrc</code>.</p>
             </div>
+          ) : isLocal && local.track?.lyricsContent ? (
+            <SyncedLyricsPanel
+              compact
+              content={local.track.lyricsContent}
+              format={local.track.lyricsFormat ?? "PLAIN"}
+              currentTime={local.currentTime}
+              onSeek={(sec) => localPlayer.seek(sec)}
+              ariaLabel="Letras de la pista local"
+            />
           ) : isLocal ? (
             <div className="lyrics-empty">
-              <h3>{local.track?.lyricsContent ? "Letras en Música local" : "Sin letras cargadas"}</h3>
-              <p>Abre Música local para seguir o adjuntar un archivo <code>.lrc</code>.</p>
+              <h3>Sin letras cargadas</h3>
+              <p>Abre Música local para adjuntar un archivo <code>.lrc</code>.</p>
               <button
                 type="button"
                 className="button button-secondary"
@@ -759,6 +802,15 @@ function QueuePanel({
           )}
         </div>
       )}
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title="¿Vaciar la cola?"
+        message={`Se quitarán las ${currentQueueLength} pistas de la cola actual y se detendrá la reproducción.`}
+        confirmLabel="Vaciar cola"
+        danger
+        onConfirm={executeClearQueue}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
     </aside>
   );
 }
@@ -887,7 +939,10 @@ function BottomPlayer({
       <button
         type="button"
         className="now-playing now-playing-trigger"
-        aria-label="Expandir reproductor a pantalla completa"
+        disabled={!hasActiveTrack}
+        aria-label={hasActiveTrack
+          ? "Expandir reproductor a pantalla completa"
+          : "Selecciona una pista para expandir el reproductor"}
         onClick={onOpenExpanded}
       >
         <div
@@ -1017,7 +1072,6 @@ function BottomPlayer({
           <button
             type="button"
             className="sleep-pill"
-            aria-live="polite"
             aria-label={`Temporizador activo (${Math.ceil(sleepRemainingSeconds / 60)} min). Clic para cancelar`}
             title="Cancelar temporizador de apagado"
             onClick={onCancelSleepTimer}
@@ -1273,11 +1327,13 @@ export default function App() {
     getLocalFilePlayer().setFadeMultiplier(1);
     if (minutes <= 0) {
       setSleepEndAt(null);
+      showToast("Temporizador de apagado cancelado.");
       return;
     }
     const current = Date.now();
     setNowMs(current);
     setSleepEndAt(current + minutes * 60_000);
+    showToast(`Temporizador activado: ${minutes} min.`);
   };
 
   return (
@@ -1295,7 +1351,7 @@ export default function App() {
           </RouteLink>
           <div className="nav-links">
             {navigation.map(({ href, label, Icon }) => {
-              const isActive = pathname === href;
+              const isActive = isNavHrefActive(pathname, href);
               return (
                 <RouteLink
                   href={href}
@@ -1352,7 +1408,7 @@ export default function App() {
             </RouteLink>
             <button
               type="button"
-              className="compact-utility-link"
+              className="compact-utility-link compact-utility-shortcuts"
               onClick={() => setShortcutsOpen(true)}
             >
               Atajos

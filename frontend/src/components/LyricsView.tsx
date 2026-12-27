@@ -84,15 +84,25 @@ function LyricsViewContent({
 
   const totalOffsetMs = (lyrics?.syncOffsetMs ?? 0) + (parsed?.headerOffsetMs ?? 0) + localOffsetMs;
 
-  // 60 fps animation loop: updates word CSS vars directly via refs (no React re-render per frame).
+  // Clean up manual scroll debounce timer on unmount.
+  useEffect(() => () => {
+    if (manualScrollTimer.current) {
+      clearTimeout(manualScrollTimer.current);
+      manualScrollTimer.current = null;
+    }
+  }, []);
+
+  // 60 fps animation loop: runs only while playing; paints once on pause/seek.
   useEffect(() => {
     if (!parsed || !parsed.synced || parsed.lines.length === 0) {
       return undefined;
     }
     let frameId = 0;
     let lastActive = -2;
+    let cancelled = false;
+    const isActivePlaying = player.isPlaying && player.track?.id === track.id;
 
-    const tick = (): void => {
+    const paint = (): void => {
       const nowWall = typeof performance !== "undefined" ? performance.now() : Date.now();
       const { baseTimeSec, baseWallMs, isPlaying } = clockRef.current;
       const elapsedSec = isPlaying ? (nowWall - baseWallMs) / 1000 : 0;
@@ -114,13 +124,29 @@ function LyricsViewContent({
           }
         });
       }
+    };
 
-      frameId = window.requestAnimationFrame(tick);
+    paint();
+    if (!isActivePlaying) {
+      return undefined;
+    }
+
+    const tick = (): void => {
+      if (cancelled) {
+        return;
+      }
+      paint();
+      if (clockRef.current.isPlaying) {
+        frameId = window.requestAnimationFrame(tick);
+      }
     };
 
     frameId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frameId);
-  }, [parsed, totalOffsetMs]);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [parsed, totalOffsetMs, player.isPlaying, player.currentTime, player.track?.id, track.id]);
 
   // Smooth auto-scroll when active line advances (unless paused by user).
   useEffect(() => {

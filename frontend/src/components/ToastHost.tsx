@@ -1,6 +1,11 @@
 import { createPortal } from "react-dom";
 
-import { dismissToast, useToastStore } from "../stores/toastStore";
+import {
+  dismissToast,
+  pauseToast,
+  resumeToast,
+  useToastStore,
+} from "../stores/toastStore";
 import { IconX } from "./Icons";
 
 export default function ToastHost() {
@@ -14,7 +19,18 @@ export default function ToastHost() {
       aria-relevant="additions text"
     >
       {toasts.map((toast) => (
-        <div key={toast.id} className="toast-item">
+        <div
+          key={toast.id}
+          className="toast-item"
+          onMouseEnter={() => pauseToast(toast.id)}
+          onMouseLeave={() => resumeToast(toast.id)}
+          onFocus={() => pauseToast(toast.id)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              resumeToast(toast.id);
+            }
+          }}
+        >
           <span className="toast-message">{toast.message}</span>
           <button
             type="button"

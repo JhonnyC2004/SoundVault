@@ -935,7 +935,7 @@ export function PlaylistDetailView({
                       onChange={(event) => setMemberId(event.currentTarget.value)}
                     />
                     <small id="member-id-hint" className="field-hint">
-                      Pídele su identificador UUID al colaborador.
+                      Pídele su identificador UUID al colaborador (disponible en «Tu cuenta» con el botón Copiar ID).
                     </small>
                   </label>
                   <label>
