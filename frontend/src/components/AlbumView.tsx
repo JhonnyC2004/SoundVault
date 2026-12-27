@@ -4,6 +4,7 @@ import type { PublicTrack } from "../schemas/track";
 import { getCatalogService } from "../services/catalog-service";
 import { getOfflineStore } from "../stores/offlineStore";
 import { playerStore } from "../stores/playerStore";
+import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { IconDisc, IconPlay, IconPlus } from "./Icons";
 import RouteLink from "./RouteLink";
@@ -151,9 +152,13 @@ function AlbumViewContent({
               track={track}
               actions={(
                 <button
+                  type="button"
                   className="icon-button"
                   aria-label={`Añadir ${track.title} a la cola`}
-                  onClick={() => playerStore.addToQueue(track)}
+                  onClick={() => {
+                    playerStore.addToQueue(track);
+                    showToast(`Añadida a la cola: ${track.title}`);
+                  }}
                 >
                   <IconPlus size={18} />
                 </button>

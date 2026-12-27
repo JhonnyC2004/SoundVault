@@ -10,7 +10,14 @@ import { useAuthStore } from "../stores/authStore";
 import { getFavoritesStore, useFavoritesStore } from "../stores/favoritesStore";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
-import { IconHeart, IconHeartFilled, IconPause, IconPlay } from "./Icons";
+import AddToPlaylistSheet from "./AddToPlaylistSheet";
+import {
+  IconHeart,
+  IconHeartFilled,
+  IconListPlus,
+  IconPause,
+  IconPlay,
+} from "./Icons";
 import OfflineDownloadButton from "./OfflineDownloadButton";
 
 function formatDuration(durationMs: number): string {
@@ -60,14 +67,18 @@ export default function TrackRow({
   track,
   actions,
   showFavorite = true,
+  showAddToPlaylist = true,
   rowProps,
 }: {
   track: PublicTrack;
   actions?: ReactNode;
   showFavorite?: boolean;
+  showAddToPlaylist?: boolean;
   rowProps?: Omit<LiHTMLAttributes<HTMLLIElement>, "children" | "className">;
 }) {
+  const auth = useAuthStore();
   const player = usePlayerStore();
+  const [playlistSheetOpen, setPlaylistSheetOpen] = useState(false);
   const isCurrent = player.track?.id === track.id;
   const isPlayingCurrent = isCurrent && player.isPlaying;
   const palette = deriveAmbientPalette(track.album?.title ?? track.artist.name ?? track.title);
@@ -113,9 +124,30 @@ export default function TrackRow({
       <span className="track-duration">{formatDuration(track.durationMs)}</span>
       <div className="track-actions">
         {showFavorite && <FavoriteAction track={track} />}
+        {showAddToPlaylist && auth.status === "authenticated" && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={`Añadir ${track.title} a una playlist`}
+            title="Añadir a una playlist"
+            onClick={(event) => {
+              event.stopPropagation();
+              setPlaylistSheetOpen(true);
+            }}
+          >
+            <IconListPlus size={18} />
+          </button>
+        )}
         <OfflineDownloadButton track={track} />
         {actions}
       </div>
+      {playlistSheetOpen && (
+        <AddToPlaylistSheet
+          open={playlistSheetOpen}
+          track={track}
+          onClose={() => setPlaylistSheetOpen(false)}
+        />
+      )}
     </li>
   );
 }

@@ -9,6 +9,8 @@ import { getHistoryService } from "../services/history-service";
 import { useAuthStore } from "../stores/authStore";
 import { usePlayerStore } from "../stores/playerStore";
 
+const INITIAL_VISIBLE_HISTORY = 6;
+
 export default function RecentHistory({
   navigate,
 }: {
@@ -17,6 +19,7 @@ export default function RecentHistory({
   const auth = useAuthStore();
   const player = usePlayerStore();
   const [items, setItems] = useState<HistoryItem[]>([]);
+  const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(auth.status === "checking");
   const [error, setError] = useState<string | null>(null);
 
@@ -83,9 +86,27 @@ export default function RecentHistory({
         <p className="empty-state">Todavía no has reproducido ninguna pista.</p>
       )}
       {auth.status === "authenticated" && !loading && items.length > 0 && (
-        <ul className="track-list" aria-label="Pistas reproducidas recientemente">
-          {items.map((item) => <TrackRow key={item.id} track={item.track} />)}
-        </ul>
+        <>
+          <ul className="track-list" aria-label="Pistas reproducidas recientemente">
+            {(expanded ? items : items.slice(0, INITIAL_VISIBLE_HISTORY)).map((item) => (
+              <TrackRow key={item.id} track={item.track} />
+            ))}
+          </ul>
+          {items.length > INITIAL_VISIBLE_HISTORY && (
+            <div className="recent-expand-row">
+              <button
+                type="button"
+                className="button button-secondary"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((prev) => !prev)}
+              >
+                {expanded
+                  ? "Mostrar menos"
+                  : `Ver más (${items.length - INITIAL_VISIBLE_HISTORY})`}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

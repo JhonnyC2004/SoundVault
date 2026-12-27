@@ -354,6 +354,13 @@
   .add-track-form label {
     grid-column: auto;
   }
+
+  .toast-host {
+    right: 12px;
+    bottom: calc(var(--sv-mobile-nav-height) + 88px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    max-width: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

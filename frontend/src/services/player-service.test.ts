@@ -398,4 +398,32 @@ describe("PlayerService", () => {
     expect(trackLoader).not.toHaveBeenCalled();
     expect(audio.currentTime).toBe(15);
   });
+
+  it("clears queue, pauses playback, and resets track state", async () => {
+    const audio = new FakeAudio();
+    const engine = new AudioEngine(() => audio);
+    const player = new PlayerService(
+      engine,
+      new AudioSourceResolver("https://api.example/api"),
+      async () => undefined,
+    );
+
+    await player.setQueue([firstTrack, secondTrack], 0);
+    expect(player.getSnapshot().queue).toHaveLength(2);
+    expect(player.getSnapshot().isPlaying).toBe(true);
+
+    player.clearQueue();
+    expect(player.getSnapshot()).toMatchObject({
+      queue: [],
+      currentEntryId: null,
+      track: null,
+      sourceKind: null,
+      currentTime: 0,
+      duration: 0,
+      isPlaying: false,
+      isLoading: false,
+      error: null,
+    });
+    expect(audio.paused).toBe(true);
+  });
 });

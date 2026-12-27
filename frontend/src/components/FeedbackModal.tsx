@@ -122,7 +122,7 @@ export default function FeedbackModal({
             </button>
           </div>
         ) : (
-          <form className="feedback-form" onSubmit={handleSubmit}>
+          <form className="feedback-form" onSubmit={handleSubmit} noValidate>
             <label className="filter-field">
               Tipo de mensaje
               <select
@@ -148,9 +148,21 @@ export default function FeedbackModal({
               <textarea
                 rows={5}
                 placeholder="¿Qué te gustaría mejorar o qué problema encontraste?"
+                aria-describedby="feedback-message-count"
                 value={message}
-                onChange={(event) => setMessage(event.currentTarget.value)}
+                onChange={(event) => {
+                  setMessage(event.currentTarget.value);
+                  if (error && event.currentTarget.value.trim().length >= 5) {
+                    setError(null);
+                  }
+                }}
               />
+              <small
+                id="feedback-message-count"
+                className={message.trim().length >= 5 ? "field-hint feedback-count-ok" : "field-hint"}
+              >
+                {message.trim().length} / 5 caracteres mínimos
+              </small>
             </label>
             {error && <p className="notice notice-error" role="alert">{error}</p>}
             <div className="form-actions">

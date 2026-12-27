@@ -9,6 +9,7 @@ import { getAudiusService } from "../services/audius-service";
 import { useAuthStore } from "../stores/authStore";
 import { getFavoritesStore, useFavoritesStore } from "../stores/favoritesStore";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
+import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { formatPlaybackError, formatRepeatMode } from "../utils/labels";
 import { handleTabListKeyDown } from "../utils/tablist";
@@ -421,61 +422,167 @@ export default function NowPlayingSheet({
     >
       {isAudius ? (
         <>
-          <h2>A continuación ({audius.queue.length})</h2>
-          <ol className="queue-list sheet-queue-list">
-            {audius.queue.map((item, index) => (
-              <li
-                className={index === audius.currentIndex ? "queue-entry current" : "queue-entry"}
-                key={item.id}
+          <div className="queue-panel-header">
+            <h2>A continuación ({audius.queue.length})</h2>
+            {audius.queue.length > 0 && (
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                onClick={() => {
+                  audiusPlayer.clearQueue();
+                  showToast("Cola de Audius vaciada.");
+                }}
               >
-                <button
-                  type="button"
-                  className="queue-track"
-                  aria-current={index === audius.currentIndex ? "true" : undefined}
-                  onClick={() => audiusPlayer.playFromQueue(audius.queue, index)}
+                Vaciar cola
+              </button>
+            )}
+          </div>
+          {audius.queue.length === 0 ? (
+            <p className="sheet-empty">La cola está vacía.</p>
+          ) : (
+            <ol className="queue-list sheet-queue-list">
+              {audius.queue.map((item, index) => (
+                <li
+                  className={index === audius.currentIndex ? "queue-entry current" : "queue-entry"}
+                  key={item.id}
                 >
-                  <strong>{item.title}</strong>
-                  <span>{item.artist}</span>
-                </button>
-                {item.isDownloadable && (
-                  <a
-                    className="icon-button"
-                    href={getAudiusService().downloadUrl(item.id)}
-                    download
-                    aria-label={`Guardar archivo MP3 de ${item.title}`}
+                  <button
+                    type="button"
+                    className="queue-track"
+                    aria-current={index === audius.currentIndex ? "true" : undefined}
+                    onClick={() => audiusPlayer.playFromQueue(audius.queue, index)}
                   >
-                    <IconDownload size={16} />
-                  </a>
-                )}
-              </li>
-            ))}
-          </ol>
+                    <strong>{item.title}</strong>
+                    <span>{item.artist}</span>
+                  </button>
+                  <div className="queue-actions">
+                    {item.isDownloadable && (
+                      <a
+                        className="icon-button"
+                        href={getAudiusService().downloadUrl(item.id)}
+                        download
+                        aria-label={`Guardar archivo MP3 de ${item.title}`}
+                      >
+                        <IconDownload size={16} />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Mover ${item.title} arriba`}
+                      disabled={index === 0}
+                      onClick={() => audiusPlayer.moveQueueEntry(index, index - 1)}
+                    >
+                      <IconChevronUp size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Mover ${item.title} abajo`}
+                      disabled={index === audius.queue.length - 1}
+                      onClick={() => audiusPlayer.moveQueueEntry(index, index + 1)}
+                    >
+                      <IconChevronDown size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Quitar ${item.title} de la cola`}
+                      onClick={() => audiusPlayer.removeFromQueue(item.id)}
+                    >
+                      <IconX size={16} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
         </>
       ) : isLocal ? (
         <>
-          <h2>Lista local ({local.tracks.length})</h2>
-          <ol className="queue-list sheet-queue-list">
-            {local.tracks.map((item) => (
-              <li
-                className={item.id === local.activeTrackId ? "queue-entry current" : "queue-entry"}
-                key={item.id}
+          <div className="queue-panel-header">
+            <h2>Lista local ({local.tracks.length})</h2>
+            {local.tracks.length > 0 && (
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                onClick={() => {
+                  localPlayer.clearQueue();
+                  showToast("Lista local vaciada.");
+                }}
               >
-                <button
-                  type="button"
-                  className="queue-track"
-                  aria-current={item.id === local.activeTrackId ? "true" : undefined}
-                  onClick={() => localPlayer.playTrack(item)}
+                Vaciar cola
+              </button>
+            )}
+          </div>
+          {local.tracks.length === 0 ? (
+            <p className="sheet-empty">La lista local está vacía.</p>
+          ) : (
+            <ol className="queue-list sheet-queue-list">
+              {local.tracks.map((item, index) => (
+                <li
+                  className={item.id === local.activeTrackId ? "queue-entry current" : "queue-entry"}
+                  key={item.id}
                 >
-                  <strong>{item.title}</strong>
-                  <span>{item.artist}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
+                  <button
+                    type="button"
+                    className="queue-track"
+                    aria-current={item.id === local.activeTrackId ? "true" : undefined}
+                    onClick={() => localPlayer.playTrack(item)}
+                  >
+                    <strong>{item.title}</strong>
+                    <span>{item.artist}</span>
+                  </button>
+                  <div className="queue-actions">
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Mover ${item.title} arriba`}
+                      disabled={index === 0}
+                      onClick={() => localPlayer.moveTrack(index, index - 1)}
+                    >
+                      <IconChevronUp size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Mover ${item.title} abajo`}
+                      disabled={index === local.tracks.length - 1}
+                      onClick={() => localPlayer.moveTrack(index, index + 1)}
+                    >
+                      <IconChevronDown size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Quitar ${item.title} de la lista`}
+                      onClick={() => localPlayer.removeTrack(item.id)}
+                    >
+                      <IconX size={16} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
         </>
       ) : (
         <>
-          <h2>A continuación ({player.queue.length})</h2>
+          <div className="queue-panel-header">
+            <h2>A continuación ({player.queue.length})</h2>
+            {player.queue.length > 0 && (
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                onClick={() => {
+                  playerStore.clearQueue();
+                  showToast("Cola vaciada.");
+                }}
+              >
+                Vaciar cola
+              </button>
+            )}
+          </div>
           {player.queue.length === 0 ? (
             <p className="sheet-empty">La cola está vacía.</p>
           ) : (

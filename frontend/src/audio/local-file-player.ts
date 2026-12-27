@@ -115,6 +115,48 @@ export class LocalFilePlayerService {
     this.update({ tracks, track: activeTrack });
   }
 
+  removeTrack(trackId: string): void {
+    const target = this.state.tracks.find((item) => item.id === trackId);
+    if (!target) {
+      return;
+    }
+    revokeTrackUrls(target);
+    const tracks = this.state.tracks.filter((item) => item.id !== trackId);
+    const wasActive = this.state.activeTrackId === trackId
+      || this.state.track?.id === trackId;
+    if (tracks.length === 0 || wasActive) {
+      this.update({ tracks });
+      this.stop();
+      return;
+    }
+    this.update({ tracks });
+  }
+
+  moveTrack(fromIndex: number, toIndex: number): void {
+    if (
+      !Number.isInteger(fromIndex)
+      || !Number.isInteger(toIndex)
+      || fromIndex < 0
+      || toIndex < 0
+      || fromIndex >= this.state.tracks.length
+      || toIndex >= this.state.tracks.length
+      || fromIndex === toIndex
+    ) {
+      return;
+    }
+    const tracks = [...this.state.tracks];
+    const [moved] = tracks.splice(fromIndex, 1);
+    if (!moved) {
+      return;
+    }
+    tracks.splice(toIndex, 0, moved);
+    this.update({ tracks });
+  }
+
+  clearQueue(): void {
+    this.clearAll();
+  }
+
   clearAll(): void {
     if (this.audio) {
       this.audio.pause();

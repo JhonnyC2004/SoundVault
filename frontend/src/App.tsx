@@ -52,6 +52,7 @@ import RecentHistory from "./components/RecentHistory";
 import RouteLink from "./components/RouteLink";
 import SearchView from "./components/SearchView";
 import ShortcutsModal from "./components/ShortcutsModal";
+import ToastHost from "./components/ToastHost";
 import TrackRow from "./components/TrackRow";
 import type { PublicTrack } from "./schemas/track";
 import { getAuthService } from "./services/auth-service";
@@ -62,6 +63,7 @@ import { useEqualizerStore } from "./stores/equalizerStore";
 import { getFavoritesStore, useFavoritesStore } from "./stores/favoritesStore";
 import { getOfflineStore, useOfflineStore } from "./stores/offlineStore";
 import { playerStore, usePlayerStore } from "./stores/playerStore";
+import { showToast } from "./stores/toastStore";
 import { deriveAmbientPalette } from "./utils/artwork-palette";
 import { groupOfflineTracksByAlbum } from "./utils/offline-albums";
 import { formatPlaybackError, formatRepeatMode } from "./utils/labels";
@@ -309,7 +311,10 @@ function TrackCatalog({
                   type="button"
                   className="icon-button"
                   aria-label={`Añadir ${track.title} a la cola`}
-                  onClick={() => playerStore.addToQueue(track)}
+                  onClick={() => {
+                    playerStore.addToQueue(track);
+                    showToast(`Añadida a la cola: ${track.title}`);
+                  }}
                 >
                   <IconPlus size={18} />
                 </button>
@@ -510,7 +515,21 @@ function QueuePanel({
         >
           {isAudius ? (
             <>
-              <h2>Siguiente en Audius ({audius.queue.length})</h2>
+              <div className="queue-panel-header">
+                <h2>Siguiente en Audius ({audius.queue.length})</h2>
+                {audius.queue.length > 0 && (
+                  <button
+                    type="button"
+                    className="button button-ghost button-sm"
+                    onClick={() => {
+                      audiusPlayer.clearQueue();
+                      showToast("Cola de Audius vaciada.");
+                    }}
+                  >
+                    Vaciar cola
+                  </button>
+                )}
+              </div>
               {audius.queue.length === 0 && <p className="empty-state">La cola está vacía.</p>}
               <ol className="queue-list">
                 {audius.queue.map((item, index) => (
@@ -527,16 +546,58 @@ function QueuePanel({
                       <strong>{item.title}</strong>
                       <span>{item.artist}</span>
                     </button>
+                    <div className="queue-actions">
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Mover ${item.title} arriba`}
+                        disabled={index === 0}
+                        onClick={() => audiusPlayer.moveQueueEntry(index, index - 1)}
+                      >
+                        <IconChevronUp size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Mover ${item.title} abajo`}
+                        disabled={index === audius.queue.length - 1}
+                        onClick={() => audiusPlayer.moveQueueEntry(index, index + 1)}
+                      >
+                        <IconChevronDown size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Quitar ${item.title} de la cola`}
+                        onClick={() => audiusPlayer.removeFromQueue(item.id)}
+                      >
+                        <IconX size={16} />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ol>
             </>
           ) : isLocal ? (
             <>
-              <h2>Lista local ({local.tracks.length})</h2>
+              <div className="queue-panel-header">
+                <h2>Lista local ({local.tracks.length})</h2>
+                {local.tracks.length > 0 && (
+                  <button
+                    type="button"
+                    className="button button-ghost button-sm"
+                    onClick={() => {
+                      localPlayer.clearQueue();
+                      showToast("Lista local vaciada.");
+                    }}
+                  >
+                    Vaciar cola
+                  </button>
+                )}
+              </div>
               {local.tracks.length === 0 && <p className="empty-state">La lista local está vacía.</p>}
               <ol className="queue-list">
-                {local.tracks.map((item) => (
+                {local.tracks.map((item, index) => (
                   <li
                     className={item.id === local.activeTrackId ? "queue-entry current" : "queue-entry"}
                     key={item.id}
@@ -550,13 +611,55 @@ function QueuePanel({
                       <strong>{item.title}</strong>
                       <span>{item.artist}</span>
                     </button>
+                    <div className="queue-actions">
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Mover ${item.title} arriba`}
+                        disabled={index === 0}
+                        onClick={() => localPlayer.moveTrack(index, index - 1)}
+                      >
+                        <IconChevronUp size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Mover ${item.title} abajo`}
+                        disabled={index === local.tracks.length - 1}
+                        onClick={() => localPlayer.moveTrack(index, index + 1)}
+                      >
+                        <IconChevronDown size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Quitar ${item.title} de la lista`}
+                        onClick={() => localPlayer.removeTrack(item.id)}
+                      >
+                        <IconX size={16} />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ol>
             </>
           ) : (
             <>
-              <h2>Siguiente en la cola</h2>
+              <div className="queue-panel-header">
+                <h2>Siguiente en la cola</h2>
+                {player.queue.length > 0 && (
+                  <button
+                    type="button"
+                    className="button button-ghost button-sm"
+                    onClick={() => {
+                      playerStore.clearQueue();
+                      showToast("Cola vaciada.");
+                    }}
+                  >
+                    Vaciar cola
+                  </button>
+                )}
+              </div>
               {player.queue.length === 0 && <p className="empty-state">La cola está vacía.</p>}
               <ol className="queue-list">
                 {player.queue.map((entry, index) => (
@@ -1294,6 +1397,7 @@ export default function App() {
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
       />
+      <ToastHost />
     </>
   );
 }

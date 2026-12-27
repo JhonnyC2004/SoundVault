@@ -44,6 +44,20 @@
   color: var(--sv-text);
 }
 
+.queue-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.queue-panel-header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
 .queue-content h2 {
   font-size: 15px;
   font-weight: 700;
@@ -75,11 +89,12 @@
 
 .queue-actions {
   display: flex;
+  flex-shrink: 0;
 }
 
 .queue-actions .icon-button {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 /* ---------- Persistent Bottom Glass Player ---------- */

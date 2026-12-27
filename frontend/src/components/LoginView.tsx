@@ -41,6 +41,7 @@ export default function LoginView({
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -219,18 +220,29 @@ export default function LoginView({
           </label>
           <label htmlFor="auth-password">
             Contraseña
-            <input
-              id="auth-password"
-              type="password"
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              minLength={12}
-              maxLength={128}
-              required
-              aria-describedby="auth-password-hint"
-              placeholder="Mínimo 12 caracteres"
-              value={password}
-              onChange={(event) => setPassword(event.currentTarget.value)}
-            />
+            <div className="password-input-wrap">
+              <input
+                id="auth-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                minLength={12}
+                maxLength={128}
+                required
+                aria-describedby="auth-password-hint"
+                placeholder="Mínimo 12 caracteres"
+                value={password}
+                onChange={(event) => setPassword(event.currentTarget.value)}
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                aria-pressed={showPassword}
+                aria-controls="auth-password"
+                onClick={() => setShowPassword((prev) => !prev)}
+              >
+                {showPassword ? "Ocultar" : "Mostrar"}
+              </button>
+            </div>
             <small id="auth-password-hint" className="field-hint">
               Usa al menos 12 caracteres.
             </small>

@@ -22,6 +22,7 @@ import { getPlaylistService } from "../services/playlist-service";
 import { persistPlaylistOrder } from "../services/playlist-order";
 import { useAuthStore } from "../stores/authStore";
 import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
+import { showToast } from "../stores/toastStore";
 import { formatPlaylistRole } from "../utils/labels";
 
 function messageFromError(error: unknown, fallback: string): string {
@@ -491,6 +492,7 @@ export function PlaylistDetailView({
     }).then((updated) => {
       setPlaylist(updated);
       setAnnouncement("Playlist actualizada.");
+      showToast("Cambios de la playlist guardados.");
     }).catch((requestError: unknown) => {
       setError(messageFromError(requestError, "No se pudo actualizar la playlist."));
     }).finally(() => setSaving(false));
@@ -522,11 +524,15 @@ export function PlaylistDetailView({
     if (!canEdit || !selectedTrackId) {
       return;
     }
+    const addedTitle = availableTracks.find((track) => track.id === selectedTrackId)?.title;
     setSaving(true);
     setError(null);
     void getPlaylistService().addTracks(playlistId, [selectedTrackId]).then(async () => {
       await refreshTracks();
       setSelectedTrackId("");
+      showToast(addedTitle
+        ? `Pista añadida: ${addedTitle}`
+        : "Pista añadida a la playlist.");
     }).catch((requestError: unknown) => {
       setError(messageFromError(requestError, "No se pudo añadir la pista."));
     }).finally(() => setSaving(false));

@@ -669,3 +669,62 @@ a {
   font-size: 13.5px;
 }
 
+/* ---------- Accessible Global Toasts ---------- */
+
+.toast-host {
+  position: fixed;
+  z-index: 60;
+  right: 20px;
+  bottom: calc(var(--sv-player-height) + 16px);
+  display: grid;
+  gap: 10px;
+  max-width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 4px 4px 16px;
+  border: 1px solid var(--sv-accent-border);
+  border-radius: var(--sv-radius-md);
+  background: var(--sv-surface-solid);
+  color: var(--sv-text);
+  font-size: 13.5px;
+  line-height: 1.35;
+  box-shadow: var(--sv-shadow-float);
+  pointer-events: auto;
+  animation: sv-toast-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast-message {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.toast-close {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--sv-text-muted);
+}
+
+.toast-close:hover {
+  color: var(--sv-text);
+}
+
+@keyframes sv-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+

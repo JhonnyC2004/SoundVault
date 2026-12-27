@@ -286,6 +286,18 @@ export function IconList(props: IconProps) {
   );
 }
 
+export function IconListPlus(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M4 6h12" />
+      <path d="M4 12h12" />
+      <path d="M4 18h7" />
+      <path d="M18 14v6" />
+      <path d="M15 17h6" />
+    </SvgIcon>
+  );
+}
+
 export function IconExpand(props: IconProps) {
   return (
     <SvgIcon {...props}>

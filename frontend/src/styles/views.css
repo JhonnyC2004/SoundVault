@@ -974,3 +974,112 @@ button.sleep-pill {
   color: var(--sv-text-muted);
   font-size: 12px;
 }
+
+.feedback-count-ok {
+  color: var(--sv-success);
+}
+
+.password-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.password-input-wrap input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.password-toggle-btn {
+  flex: 0 0 auto;
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--sv-border-strong);
+  border-radius: var(--sv-radius-sm);
+  background: var(--sv-surface-raised);
+  color: var(--sv-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--sv-transition), border-color var(--sv-transition);
+}
+
+.password-toggle-btn:hover {
+  background: var(--sv-surface-hover);
+  border-color: var(--sv-accent-border);
+}
+
+.recent-expand-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.playlist-picker-sheet {
+  max-width: 480px;
+}
+
+.playlist-picker-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(55vh, 420px);
+  overflow-y: auto;
+}
+
+.playlist-picker-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius-sm);
+  background: var(--sv-surface-raised);
+  color: var(--sv-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--sv-transition), border-color var(--sv-transition);
+}
+
+.playlist-picker-btn:hover:not(:disabled) {
+  background: var(--sv-surface-hover);
+  border-color: var(--sv-accent-border);
+}
+
+.playlist-picker-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.playlist-picker-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.playlist-picker-meta strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.playlist-picker-meta span {
+  color: var(--sv-text-muted);
+  font-size: 12.5px;
+}
+
+.playlist-picker-action {
+  display: grid;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  color: var(--sv-accent-bright);
+}

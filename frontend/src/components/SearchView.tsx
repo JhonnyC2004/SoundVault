@@ -15,6 +15,7 @@ import { DebouncedSearch } from "../services/debounced-search";
 import { searchOfflineTracks } from "../services/offline-search";
 import { getSearchService } from "../services/search-service";
 import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
+import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { handleTabListKeyDown } from "../utils/tablist";
 import {
@@ -75,6 +76,9 @@ export default function SearchView({
   const offline = useOfflineStore();
   const [source, setSource] = useState<SearchSource>(() => (
     getOfflineStore().getSnapshot().isOnline ? "audius" : "catalog"
+  ));
+  const [autoSwitchedOffline, setAutoSwitchedOffline] = useState<boolean>(() => (
+    !getOfflineStore().getSnapshot().isOnline
   ));
   const [queryInput, setQueryInput] = useState("");
   const [type, setType] = useState<SearchType>("all");
@@ -181,8 +185,13 @@ export default function SearchView({
 
   // Switch automatically to local catalog search if connection drops while on Audius without results.
   useEffect(() => {
-    if (!offline.isOnline && source === "audius" && audiusItems.length === 0 && !audiusLoading) {
+    if (offline.isOnline) {
+      setAutoSwitchedOffline(false);
+      return;
+    }
+    if (source === "audius" && audiusItems.length === 0 && !audiusLoading) {
       setSource("catalog");
+      setAutoSwitchedOffline(true);
     }
   }, [offline.isOnline, source, audiusItems.length, audiusLoading]);
 
@@ -287,7 +296,10 @@ export default function SearchView({
           aria-controls="search-panel-audius"
           tabIndex={source === "audius" ? 0 : -1}
           className={source === "audius" ? "source-tab active" : "source-tab"}
-          onClick={() => setSource("audius")}
+          onClick={() => {
+            setAutoSwitchedOffline(false);
+            setSource("audius");
+          }}
         >
           Audius
         </button>
@@ -475,7 +487,14 @@ export default function SearchView({
                         className="icon-button"
                         aria-label={`Añadir ${track.title} a la cola de Audius`}
                         title="Añadir a la cola"
-                        onClick={() => audiusPlayer.addToQueue(track)}
+                        onClick={() => {
+                          const added = audiusPlayer.addToQueue(track);
+                          showToast(
+                            added
+                              ? `Añadida a la cola: ${track.title}`
+                              : `Ya está en la cola: ${track.title}`,
+                          );
+                        }}
                       >
                         <IconPlus size={18} />
                       </button>
@@ -505,6 +524,11 @@ export default function SearchView({
           role="tabpanel"
           aria-labelledby="search-tab-catalog"
         >
+          {autoSwitchedOffline && !offline.isOnline && (
+            <p className="notice" role="status">
+              Sin conexión: cambiamos automáticamente de Audius al Catálogo para buscar en tus descargas.
+            </p>
+          )}
           {query.length < 2 && (
             <p className="section-description">Escribe al menos dos caracteres para buscar en tu catálogo.</p>
           )}

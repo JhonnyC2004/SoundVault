@@ -62,11 +62,63 @@ export class AudiusPlayerService {
     this.playTrack(target);
   }
 
-  addToQueue(track: AudiusTrackItem): void {
+  addToQueue(track: AudiusTrackItem): boolean {
     if (this.state.queue.some((item) => item.id === track.id)) {
-      return;
+      return false;
     }
     this.update({ queue: [...this.state.queue, track] });
+    return true;
+  }
+
+  removeFromQueue(trackId: string): void {
+    const removedIndex = this.state.queue.findIndex((item) => item.id === trackId);
+    if (removedIndex < 0) {
+      return;
+    }
+    const wasCurrent = removedIndex === this.state.currentIndex
+      || this.state.track?.id === trackId;
+    const queue = this.state.queue.filter((item) => item.id !== trackId);
+    if (queue.length === 0 || wasCurrent) {
+      this.update({ queue });
+      this.stop();
+      return;
+    }
+    const nextIndex = this.state.currentIndex > removedIndex
+      ? this.state.currentIndex - 1
+      : this.state.currentIndex;
+    this.update({ queue, currentIndex: nextIndex });
+  }
+
+  moveQueueEntry(fromIndex: number, toIndex: number): void {
+    if (
+      !Number.isInteger(fromIndex)
+      || !Number.isInteger(toIndex)
+      || fromIndex < 0
+      || toIndex < 0
+      || fromIndex >= this.state.queue.length
+      || toIndex >= this.state.queue.length
+      || fromIndex === toIndex
+    ) {
+      return;
+    }
+    const queue = [...this.state.queue];
+    const [moved] = queue.splice(fromIndex, 1);
+    if (!moved) {
+      return;
+    }
+    queue.splice(toIndex, 0, moved);
+    const currentId = this.state.track?.id
+      ?? this.state.queue[this.state.currentIndex]?.id
+      ?? null;
+    const nextIndex = currentId
+      ? queue.findIndex((item) => item.id === currentId)
+      : this.state.currentIndex;
+    this.update({ queue, currentIndex: nextIndex });
+  }
+
+  clearQueue(): void {
+    this.update({ queue: [] });
+    this.stop();
   }
 
   playTrack(track: AudiusTrackItem): void {

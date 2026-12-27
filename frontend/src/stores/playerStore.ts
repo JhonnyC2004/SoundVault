@@ -54,6 +54,9 @@ export const playerStore = {
   moveQueueEntry(entryId: string, destinationIndex: number): void {
     getPlayerService().moveQueueEntry(entryId, destinationIndex);
   },
+  clearQueue(): void {
+    getPlayerService().clearQueue();
+  },
   playEntry(entryId: string): Promise<void> {
     return getPlayerService().playEntry(entryId);
   },

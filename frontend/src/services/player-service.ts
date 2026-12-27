@@ -260,6 +260,30 @@ export class PlayerService {
     this.update({ queue });
   }
 
+  clearQueue(): void {
+    this.requestId += 1;
+    this.clearStreamRetry();
+    this.engine.pause();
+    this.currentSource?.release?.();
+    this.currentSource = null;
+    this.queueOrder = [];
+    this.handledEnded = false;
+    this.historyRecordedTrackId = undefined;
+    getPlaybackCoordinator().clearIfActive("catalog");
+    this.update({
+      queue: [],
+      currentEntryId: null,
+      track: null,
+      sourceKind: null,
+      currentTime: 0,
+      duration: 0,
+      isPlaying: false,
+      isLoading: false,
+      ended: false,
+      error: null,
+    });
+  }
+
   async playEntry(entryId: string): Promise<void> {
     if (this.persistence) {
       await this.readyPromise;
