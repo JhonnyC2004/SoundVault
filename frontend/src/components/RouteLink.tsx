@@ -6,18 +6,24 @@ export default function RouteLink({
   children,
   className,
   ariaCurrent,
+  ariaLabel,
+  title,
 }: {
   href: string;
   navigate: (path: string) => void;
   children: ReactNode;
   className?: string;
   ariaCurrent?: "page" | undefined;
+  ariaLabel?: string;
+  title?: string;
 }) {
   return (
     <a
       href={href}
       className={className}
       aria-current={ariaCurrent}
+      aria-label={ariaLabel}
+      title={title}
       onClick={(event) => {
         if (
           event.button !== 0

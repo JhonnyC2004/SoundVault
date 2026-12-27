@@ -62,4 +62,28 @@ describe("ApiClient", () => {
     await client.getJson("/health", z.object({ available: z.literal(true) }), controller.signal);
     expect(receivedSignal).toBe(controller.signal);
   });
+
+  it("fetches a fresh CSRF token after clearCsrfToken()", async () => {
+    let csrfCalls = 0;
+    const sentTokens: Array<string | null> = [];
+    const fetcher: typeof fetch = async (input, init) => {
+      if (String(input).endsWith("/auth/csrf")) {
+        csrfCalls += 1;
+        return new Response(JSON.stringify({ csrfToken: `csrf-${csrfCalls}` }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      sentTokens.push(new Headers(init?.headers).get("X-CSRF-Token"));
+      return new Response(null, { status: 204 });
+    };
+    const client = new ApiClient("https://api.example/api", fetcher);
+
+    await client.putVoid("/me/favorites/track-1", {});
+    client.clearCsrfToken();
+    await client.putVoid("/me/favorites/track-2", {});
+
+    expect(csrfCalls).toBe(2);
+    expect(sentTokens).toEqual(["csrf-1", "csrf-2"]);
+  });
 });

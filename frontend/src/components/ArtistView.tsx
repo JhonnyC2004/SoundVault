@@ -79,6 +79,7 @@ function ArtistViewContent({
     }
     void playerStore.setQueue(tracks, 0).catch((playError: unknown) => {
       console.error("Artist playback failed.", playError);
+      showToast("No se pudo reproducir el artista.");
     });
   };
 

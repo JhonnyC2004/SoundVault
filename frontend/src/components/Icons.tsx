@@ -1,4 +1,4 @@
-import type { SVGProps } from "react";
+import { useId, type SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
@@ -26,9 +26,10 @@ function SvgIcon({
 }
 
 export function SoundVaultLogo({ size = 24 }: { size?: number }) {
+  const gradientId = useId();
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="url(#sv-logo-grad)" />
+      <rect width="32" height="32" rx="9" fill={`url(#${gradientId})`} />
       <path
         d="M9.5 18.5C9.5 14.91 12.41 12 16 12C19.59 12 22.5 14.91 22.5 18.5"
         stroke="#14110C"
@@ -39,7 +40,7 @@ export function SoundVaultLogo({ size = 24 }: { size?: number }) {
       <rect x="20" y="17.5" width="4" height="7" rx="2" fill="#14110C" />
       <circle cx="16" cy="9" r="1.8" fill="#14110C" />
       <defs>
-        <linearGradient id="sv-logo-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+        <linearGradient id={gradientId} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
           <stop stopColor="#E6BF7E" />
           <stop offset="1" stopColor="#B8843B" />
         </linearGradient>

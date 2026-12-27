@@ -59,7 +59,7 @@ export function useAccessibleDialog({
       ? document.activeElement
       : null;
 
-    pushModalLayer(modalId);
+    pushModalLayer(modalId, containerRef.current);
 
     const frame = window.requestAnimationFrame(() => {
       const container = containerRef.current;

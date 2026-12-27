@@ -1,5 +1,5 @@
 import { AuthMeResponseSchema, type AuthUser } from "../schemas/auth";
-import { ApiRequestError, getApiClient } from "./api-client";
+import { ApiRequestError, clearCachedCsrfToken, getApiClient } from "./api-client";
 
 export type AuthStatus = "checking" | "authenticated" | "anonymous" | "unavailable";
 
@@ -106,6 +106,7 @@ export class AuthService {
   }
 
   markUnauthenticated(): void {
+    clearCachedCsrfToken();
     this.initialization = Promise.resolve();
     this.update({ status: "anonymous", user: null });
   }

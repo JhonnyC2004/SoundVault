@@ -6,7 +6,15 @@ import { playerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { handleTabListKeyDown } from "../utils/tablist";
 import ConfirmDialog from "./ConfirmDialog";
-import { IconFolder, IconPlay, IconPlus, IconUpload, IconX } from "./Icons";
+import {
+  IconChevronDown,
+  IconChevronUp,
+  IconFolder,
+  IconPlay,
+  IconPlus,
+  IconUpload,
+  IconX,
+} from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 import type { PublicTrack } from "../schemas/track";
@@ -691,7 +699,7 @@ export function PlaylistDetailView({
           </header>
 
           {tracks.length > 0 && (
-            <div className="form-actions" style={{ marginBottom: 18 }}>
+            <div className="form-actions playlist-offline-actions">
               <button
                 type="button"
                 className="button button-secondary"
@@ -726,6 +734,7 @@ export function PlaylistDetailView({
                 id="playlist-tab-tracks"
                 role="tab"
                 aria-selected={detailTab === "tracks"}
+                aria-controls="playlist-panel-tracks"
                 tabIndex={detailTab === "tracks" ? 0 : -1}
                 className={detailTab === "tracks" ? "source-tab active" : "source-tab"}
                 onClick={() => setDetailTab("tracks")}
@@ -737,6 +746,7 @@ export function PlaylistDetailView({
                 id="playlist-tab-manage"
                 role="tab"
                 aria-selected={detailTab === "manage"}
+                aria-controls="playlist-panel-manage"
                 tabIndex={detailTab === "manage" ? 0 : -1}
                 className={detailTab === "manage" ? "source-tab active" : "source-tab"}
                 onClick={() => setDetailTab("manage")}
@@ -748,6 +758,7 @@ export function PlaylistDetailView({
                 id="playlist-tab-members"
                 role="tab"
                 aria-selected={detailTab === "members"}
+                aria-controls="playlist-panel-members"
                 tabIndex={detailTab === "members" ? 0 : -1}
                 className={detailTab === "members" ? "source-tab active" : "source-tab"}
                 onClick={() => setDetailTab("members")}
@@ -758,6 +769,11 @@ export function PlaylistDetailView({
           )}
 
           {canEdit && detailTab === "manage" && (
+            <div
+              id="playlist-panel-manage"
+              role="tabpanel"
+              aria-labelledby="playlist-tab-manage"
+            >
             <form className="playlist-create-form playlist-edit-form" onSubmit={updatePlaylist}>
               <h2>Detalles</h2>
               <label>
@@ -794,9 +810,16 @@ export function PlaylistDetailView({
                 )}
               </div>
             </form>
+            </div>
           )}
 
-          {canEdit && detailTab === "tracks" && (
+          {detailTab === "tracks" && (
+          <div
+            id="playlist-panel-tracks"
+            role="tabpanel"
+            aria-labelledby={canEdit ? "playlist-tab-tracks" : undefined}
+          >
+          {canEdit && (
             <div className="add-track-form">
               <label htmlFor="playlist-track-select">Añadir una pista</label>
               <select
@@ -820,9 +843,6 @@ export function PlaylistDetailView({
               </button>
             </div>
           )}
-
-          {detailTab === "tracks" && (
-          <>
           <div className="collection-heading">
             <h2>Pistas</h2>
             {savingOrder && <span role="status">Guardando orden…</span>}
@@ -881,15 +901,35 @@ export function PlaylistDetailView({
                     <>
                       <span className="track-position" aria-hidden="true">{index + 1}</span>
                       {canEdit && (
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label={`Quitar ${track.title} de la playlist`}
-                          disabled={saving || savingOrder}
-                          onClick={() => removeTrack(track.id, track.title)}
-                        >
-                          <IconX size={16} />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={`Mover ${track.title} arriba`}
+                            disabled={saving || savingOrder || index === 0}
+                            onClick={() => moveTrack(track.id, index - 1)}
+                          >
+                            <IconChevronUp size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={`Mover ${track.title} abajo`}
+                            disabled={saving || savingOrder || index === tracks.length - 1}
+                            onClick={() => moveTrack(track.id, index + 1)}
+                          >
+                            <IconChevronDown size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={`Quitar ${track.title} de la playlist`}
+                            disabled={saving || savingOrder}
+                            onClick={() => removeTrack(track.id, track.title)}
+                          >
+                            <IconX size={16} />
+                          </button>
+                        </>
                       )}
                     </>
                   )}
@@ -897,11 +937,16 @@ export function PlaylistDetailView({
               ))}
             </ul>
           )}
-          </>
+          </div>
           )}
 
           {canEdit && detailTab === "members" && (
-            <section className="members-section" aria-labelledby="members-heading">
+            <section
+              id="playlist-panel-members"
+              role="tabpanel"
+              aria-labelledby="playlist-tab-members"
+              className="members-section"
+            >
               <h2 id="members-heading">Miembros</h2>
               {members.length === 0 && <p className="section-description">No hay miembros añadidos.</p>}
               <ul className="member-list">

@@ -6,6 +6,7 @@ import {
   getPlaybackCoordinator,
   type ActivePlaybackSource,
 } from "./audio/playback-coordinator";
+import AddToPlaylistSheet from "./components/AddToPlaylistSheet";
 import AlbumView from "./components/AlbumView";
 import ArtistView from "./components/ArtistView";
 import ConfirmDialog from "./components/ConfirmDialog";
@@ -25,6 +26,7 @@ import {
   IconHome,
   IconLibrary,
   IconList,
+  IconListPlus,
   IconNext,
   IconPause,
   IconPlay,
@@ -44,6 +46,7 @@ import {
   SoundVaultLogo,
 } from "./components/Icons";
 import LocalAudioView from "./components/LocalAudioView";
+import OfflineDownloadButton from "./components/OfflineDownloadButton";
 import LoginView from "./components/LoginView";
 import LyricsView from "./components/LyricsView";
 import NowPlayingSheet from "./components/NowPlayingSheet";
@@ -170,7 +173,10 @@ function TrackCatalog({
     }
   });
   const [retryKey, setRetryKey] = useState(0);
+  const [playlistTargetTrack, setPlaylistTargetTrack] = useState<PublicTrack | null>(null);
   const player = usePlayerStore();
+  const auth = useAuthStore();
+  const favorites = useFavoritesStore();
 
   const updateLayout = (next: "list" | "grid"): void => {
     setLayout(next);
@@ -375,6 +381,7 @@ function TrackCatalog({
                       }
                       void playerStore.play(track).catch((playError: unknown) => {
                         console.error("Track playback failed.", playError);
+                        showToast("No se pudo reproducir la pista.");
                       });
                     }}
                   >
@@ -392,10 +399,59 @@ function TrackCatalog({
                   {track.artist.name}
                   {track.album ? ` · ${track.album.title}` : ""}
                 </span>
+                <div className="catalog-card-actions">
+                  {auth.status === "authenticated" && (() => {
+                    const isFav = favorites.ids.has(track.id);
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          className={isFav ? "icon-button active-control" : "icon-button"}
+                          aria-label={isFav ? `Quitar ${track.title} de favoritos` : `Añadir ${track.title} a favoritos`}
+                          aria-pressed={isFav}
+                          disabled={favorites.pendingIds.has(track.id)}
+                          onClick={() => void getFavoritesStore().toggle(track.id).catch(() => {
+                            showToast("No se pudo actualizar favoritos.");
+                          })}
+                        >
+                          {isFav ? <IconHeartFilled size={18} /> : <IconHeart size={18} />}
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label={`Añadir ${track.title} a una playlist`}
+                          title="Añadir a una playlist"
+                          onClick={() => setPlaylistTargetTrack(track)}
+                        >
+                          <IconListPlus size={18} />
+                        </button>
+                      </>
+                    );
+                  })()}
+                  <OfflineDownloadButton track={track} />
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Añadir ${track.title} a la cola`}
+                    onClick={() => {
+                      playerStore.addToQueue(track);
+                      showToast(`Añadida a la cola: ${track.title}`);
+                    }}
+                  >
+                    <IconPlus size={18} />
+                  </button>
+                </div>
               </li>
             );
           })}
         </ul>
+      )}
+      {playlistTargetTrack && (
+        <AddToPlaylistSheet
+          open={playlistTargetTrack !== null}
+          track={playlistTargetTrack}
+          onClose={() => setPlaylistTargetTrack(null)}
+        />
       )}
       <RecentHistory navigate={onNavigate} />
     </section>
@@ -720,6 +776,7 @@ function QueuePanel({
                       onClick={() => {
                         void playerStore.playEntry(entry.entryId).catch((error: unknown) => {
                           console.error("Queue playback failed.", error);
+                          showToast("No se pudo reproducir la pista de la cola.");
                         });
                       }}
                     >
@@ -752,6 +809,7 @@ function QueuePanel({
                         onClick={() => {
                           void playerStore.removeFromQueue(entry.entryId).catch((error: unknown) => {
                             console.error("Queue update failed.", error);
+                            showToast("No se pudo actualizar la cola.");
                           });
                         }}
                       >
@@ -1100,7 +1158,9 @@ function BottomPlayer({
               aria-label={isFav ? "Quitar de favoritos" : "Añadir a favoritos"}
               aria-pressed={isFav}
               disabled={favorites.pendingIds.has(trackId)}
-              onClick={() => void getFavoritesStore().toggle(trackId).catch(() => undefined)}
+              onClick={() => void getFavoritesStore().toggle(trackId).catch(() => {
+                showToast("No se pudo actualizar favoritos.");
+              })}
             >
               {isFav ? <IconHeartFilled size={18} /> : <IconHeart size={18} />}
             </button>
@@ -1343,7 +1403,12 @@ export default function App() {
         data-modal-inert-root=""
       >
         <nav className="sidebar" aria-label="Navegación principal">
-          <RouteLink href="/" navigate={navigate}>
+          <RouteLink
+            href="/"
+            navigate={navigate}
+            ariaLabel="SoundVault — Inicio"
+            title="SoundVault — Inicio"
+          >
             <span className="brand-mark" aria-hidden="true">
               <SoundVaultLogo size={34} />
             </span>
@@ -1358,6 +1423,8 @@ export default function App() {
                   navigate={navigate}
                   key={href}
                   ariaCurrent={isActive ? "page" : undefined}
+                  ariaLabel={label}
+                  title={label}
                 >
                   <span className={isActive ? "nav-item is-active" : "nav-item"}>
                     <Icon size={20} />

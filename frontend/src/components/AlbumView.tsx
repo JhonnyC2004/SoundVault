@@ -66,6 +66,7 @@ function AlbumViewContent({
     }
     void playerStore.setQueue(tracks, 0).catch((playError: unknown) => {
       console.error("Album playback failed.", playError);
+      showToast("No se pudo reproducir el álbum.");
     });
   };
 

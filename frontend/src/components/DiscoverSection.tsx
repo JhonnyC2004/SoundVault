@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { PublicTrack } from "../schemas/track";
 import { getCatalogService, type DiscoverResponse } from "../services/catalog-service";
 import { playerStore } from "../stores/playerStore";
+import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { formatIsoDateEs } from "../utils/labels";
 import { IconDisc, IconPlay, IconRadio } from "./Icons";
@@ -29,6 +30,7 @@ function MixRow({
     }
     void playerStore.setQueue(tracks, 0).catch((error: unknown) => {
       console.error("Mix playback failed.", error);
+      showToast("No se pudo reproducir el mix.");
     });
   };
 
@@ -67,6 +69,7 @@ function MixRow({
                     onClick={() => {
                       void playerStore.play(track).catch((error: unknown) => {
                         console.error("Discover track playback failed.", error);
+                        showToast("No se pudo reproducir la pista.");
                       });
                     }}
                   >
@@ -122,7 +125,10 @@ export default function DiscoverSection({
     }
     setRadioStatus("Creando radio…");
     void getCatalogService().getRadio(seed.id).then((radio) => {
-      void playerStore.setQueue([seed, ...radio.items], 0).catch(() => undefined);
+      void playerStore.setQueue([seed, ...radio.items], 0).catch((error: unknown) => {
+        console.error("Radio playback failed.", error);
+        showToast("No se pudo iniciar la reproducción de la radio.");
+      });
       setRadioStatus(`Radio iniciada (${radio.items.length + 1} pistas)`);
     }).catch(() => {
       setRadioStatus("No se pudo iniciar la radio.");

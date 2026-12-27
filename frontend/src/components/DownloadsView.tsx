@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { PublicTrack } from "../schemas/track";
 import { getCatalogService } from "../services/catalog-service";
 import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
+import { showToast } from "../stores/toastStore";
 import { formatDownloadErrorCode } from "../utils/labels";
 import ConfirmDialog from "./ConfirmDialog";
 import TrackRow from "./TrackRow";
@@ -168,24 +169,29 @@ export default function DownloadsView() {
             <TrackRow
               key={record.trackId}
               track={record.track}
+              showDownload={false}
               actions={(
-                <button
-                  type="button"
-                  className="button button-secondary button-sm"
-                  aria-label={`Eliminar descarga offline de ${record.title}`}
-                  onClick={() => setPendingConfirm({
-                    title: "Eliminar descarga offline",
-                    message: `¿Eliminar la descarga offline de «${record.title}»?`,
-                    confirmLabel: "Eliminar",
-                    action: () => {
-                      void getOfflineStore().deleteTrack(record.trackId).catch((error: unknown) => {
-                        console.error("Offline track deletion failed.", error);
-                      });
-                    },
-                  })}
-                >
-                  Eliminar
-                </button>
+                <>
+                  <span className="offline-badge">Verificada</span>
+                  <button
+                    type="button"
+                    className="button button-secondary button-sm"
+                    aria-label={`Eliminar descarga offline de ${record.title}`}
+                    onClick={() => setPendingConfirm({
+                      title: "Eliminar descarga offline",
+                      message: `¿Eliminar la descarga offline de «${record.title}»?`,
+                      confirmLabel: "Eliminar",
+                      action: () => {
+                        void getOfflineStore().deleteTrack(record.trackId).catch((error: unknown) => {
+                          console.error("Offline track deletion failed.", error);
+                          showToast("No se pudo eliminar la descarga.");
+                        });
+                      },
+                    })}
+                  >
+                    Eliminar
+                  </button>
+                </>
               )}
             />
           ))}
@@ -209,6 +215,7 @@ export default function DownloadsView() {
                 <TrackRow
                   key={record.trackId}
                   track={record.track}
+                  showDownload={false}
                   actions={(
                     <>
                       <span className={record.downloadState === "error" ? "notice-error" : ""}>
@@ -218,20 +225,50 @@ export default function DownloadsView() {
                           : ""}
                         {record.errorCode ? ` · ${formatDownloadErrorCode(record.errorCode)}` : ""}
                       </span>
-                      {record.downloadState === "error" && (
+                      {(record.downloadState === "downloading" || record.downloadState === "pending") && (
                         <button
                           type="button"
                           className="button button-secondary button-sm"
-                          aria-label={`Quitar descarga fallida de ${record.title}`}
+                          aria-label={`Cancelar descarga de ${record.title}`}
                           onClick={() => {
-                            void getOfflineStore().deleteTrack(record.trackId)
-                              .catch((error: unknown) => {
-                                console.error("Offline failed download removal failed.", error);
-                              });
+                            getOfflineStore().cancelTrack(record.trackId);
+                            showToast(`Descarga cancelada: ${record.title}`);
                           }}
                         >
-                          Quitar
+                          Cancelar
                         </button>
+                      )}
+                      {record.downloadState === "error" && (
+                        <>
+                          <button
+                            type="button"
+                            className="button button-secondary button-sm"
+                            aria-label={`Reintentar descarga de ${record.title}`}
+                            onClick={() => {
+                              void getOfflineStore().downloadTrack(record.track)
+                                .catch((error: unknown) => {
+                                  console.error("Offline download retry failed.", error);
+                                  showToast("No se pudo reintentar la descarga.");
+                                });
+                            }}
+                          >
+                            Reintentar
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-secondary button-sm"
+                            aria-label={`Quitar descarga fallida de ${record.title}`}
+                            onClick={() => {
+                              void getOfflineStore().deleteTrack(record.trackId)
+                                .catch((error: unknown) => {
+                                  console.error("Offline failed download removal failed.", error);
+                                  showToast("No se pudo quitar la descarga fallida.");
+                                });
+                            }}
+                          >
+                            Quitar
+                          </button>
+                        </>
                       )}
                     </>
                   )}
@@ -270,6 +307,7 @@ export default function DownloadsView() {
                         void getOfflineStore().deletePlaylist(playlist.playlistId)
                           .catch((error: unknown) => {
                             console.error("Offline playlist deletion failed.", error);
+                            showToast("No se pudo quitar la playlist offline.");
                           });
                       },
                     })}

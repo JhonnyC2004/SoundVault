@@ -77,7 +77,18 @@
   }
 
   .brand-name,
-  .nav-label,
+  .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .sidebar-footer-actions {
     display: none;
   }
@@ -184,7 +195,14 @@
   }
 
   .nav-label {
+    position: static;
     display: block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
     font-size: 11.5px;
     font-weight: 500;
     letter-spacing: 0.01em;
@@ -375,11 +393,22 @@
     grid-column: auto;
   }
 
+  .discover-hero-row,
+  .discover-block-heading {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
   .toast-host {
     right: 12px;
     bottom: calc(var(--sv-mobile-nav-height) + 84px + env(safe-area-inset-bottom, 0px));
     left: 12px;
     max-width: none;
+  }
+
+  :root[data-modal-open="true"] .toast-host {
+    top: max(12px, env(safe-area-inset-top, 0px));
+    bottom: auto;
   }
 }
 

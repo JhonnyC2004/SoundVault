@@ -33,6 +33,11 @@ export class ApiClient {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
+  clearCsrfToken(): void {
+    this.csrfToken = undefined;
+    this.csrfRequest = undefined;
+  }
+
   getJson<T>(
     path: string,
     schema: z.ZodType<T>,
@@ -225,4 +230,8 @@ function configuredApiBaseUrl(): string {
 export function getApiClient(): ApiClient {
   singleton ??= new ApiClient(configuredApiBaseUrl());
   return singleton;
+}
+
+export function clearCachedCsrfToken(): void {
+  singleton?.clearCsrfToken();
 }

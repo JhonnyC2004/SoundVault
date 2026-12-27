@@ -9,6 +9,7 @@ import { ApiRequestError } from "../services/api-client";
 import { useAuthStore } from "../stores/authStore";
 import { getFavoritesStore, useFavoritesStore } from "../stores/favoritesStore";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
+import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import AddToPlaylistSheet from "./AddToPlaylistSheet";
 import {
@@ -68,12 +69,14 @@ export default function TrackRow({
   actions,
   showFavorite = true,
   showAddToPlaylist = true,
+  showDownload = true,
   rowProps,
 }: {
   track: PublicTrack;
   actions?: ReactNode;
   showFavorite?: boolean;
   showAddToPlaylist?: boolean;
+  showDownload?: boolean;
   rowProps?: Omit<LiHTMLAttributes<HTMLLIElement>, "children" | "className">;
 }) {
   const auth = useAuthStore();
@@ -90,6 +93,7 @@ export default function TrackRow({
     }
     void playerStore.play(track).catch((error: unknown) => {
       console.error("Track playback failed.", error);
+      showToast("No se pudo reproducir la pista.");
     });
   };
 
@@ -138,7 +142,7 @@ export default function TrackRow({
             <IconListPlus size={18} />
           </button>
         )}
-        <OfflineDownloadButton track={track} />
+        {showDownload && <OfflineDownloadButton track={track} />}
         {actions}
       </div>
       {playlistSheetOpen && (

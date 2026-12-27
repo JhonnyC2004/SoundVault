@@ -648,6 +648,7 @@ export default function NowPlayingSheet({
                     onClick={() => {
                       void playerStore.playEntry(entry.entryId).catch((error: unknown) => {
                         console.error("Queue playback failed.", error);
+                        showToast("No se pudo reproducir la pista de la cola.");
                       });
                     }}
                   >
@@ -680,6 +681,7 @@ export default function NowPlayingSheet({
                       onClick={() => {
                         void playerStore.removeFromQueue(entry.entryId).catch((error: unknown) => {
                           console.error("Queue update failed.", error);
+                          showToast("No se pudo actualizar la cola.");
                         });
                       }}
                     >
@@ -722,7 +724,9 @@ export default function NowPlayingSheet({
               aria-label={isFav ? "Quitar de favoritos" : "Añadir a favoritos"}
               aria-pressed={isFav}
               disabled={favorites.pendingIds.has(trackId)}
-              onClick={() => void getFavoritesStore().toggle(trackId).catch(() => undefined)}
+              onClick={() => void getFavoritesStore().toggle(trackId).catch(() => {
+                showToast("No se pudo actualizar favoritos.");
+              })}
             >
               {isFav ? <IconHeartFilled size={20} /> : <IconHeart size={20} />}
             </button>

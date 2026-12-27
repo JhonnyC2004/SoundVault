@@ -74,14 +74,30 @@ export default function SearchView({
   navigate: (path: string) => void;
 }) {
   const offline = useOfflineStore();
-  const [source, setSource] = useState<SearchSource>(() => (
-    getOfflineStore().getSnapshot().isOnline ? "audius" : "catalog"
-  ));
+  const [source, setSource] = useState<SearchSource>(() => {
+    if (!getOfflineStore().getSnapshot().isOnline) {
+      return "catalog";
+    }
+    const param = typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("source")
+      : null;
+    return param === "catalog" || param === "audius" ? param : "audius";
+  });
   const [autoSwitchedOffline, setAutoSwitchedOffline] = useState<boolean>(() => (
     !getOfflineStore().getSnapshot().isOnline
   ));
-  const [queryInput, setQueryInput] = useState("");
-  const [type, setType] = useState<SearchType>("all");
+  const [queryInput, setQueryInput] = useState<string>(() => (
+    typeof window !== "undefined"
+      ? (new URLSearchParams(window.location.search).get("q") ?? "")
+      : ""
+  ));
+  const [type, setType] = useState<SearchType>(() => {
+    const param = typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("type")
+      : null;
+    const parsed = SearchTypeSchema.safeParse(param);
+    return parsed.success ? parsed.data : "all";
+  });
   const [onlyDownloadable, setOnlyDownloadable] = useState(false);
   const [audiusRetryKey, setAudiusRetryKey] = useState(0);
   const [catalogRetryKey, setCatalogRetryKey] = useState(0);
@@ -160,6 +176,30 @@ export default function SearchView({
       debouncer.current = null;
     };
   }, []);
+
+  // Persist source, type, and query in URL so navigating back restores search context.
+  useEffect(() => {
+    if (typeof window === "undefined" || window.location.pathname !== "/search") {
+      return;
+    }
+    const params = new URLSearchParams();
+    if (source !== "audius") {
+      params.set("source", source);
+    }
+    if (type !== "all") {
+      params.set("type", type);
+    }
+    const trimmed = queryInput.trim();
+    if (trimmed.length > 0) {
+      params.set("q", trimmed);
+    }
+    const search = params.toString();
+    const nextUrl = search ? `/search?${search}` : "/search";
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [source, type, queryInput]);
 
   // Catalog search effect.
   useEffect(() => {

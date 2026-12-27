@@ -123,7 +123,9 @@ export default function LoginView({
     return (
       <section className="auth-view" aria-labelledby="account-heading">
         <div className="auth-brand-header">
-          <SoundVaultLogo size={40} />
+          <span className="brand-mark" aria-hidden="true">
+            <SoundVaultLogo size={34} />
+          </span>
           <span>SoundVault</span>
         </div>
         <h1 id="account-heading">Tu cuenta</h1>
@@ -168,7 +170,9 @@ export default function LoginView({
   return (
     <section className="auth-view" aria-labelledby="auth-heading">
       <div className="auth-brand-header">
-        <SoundVaultLogo size={40} />
+        <span className="brand-mark" aria-hidden="true">
+          <SoundVaultLogo size={34} />
+        </span>
         <span>SoundVault</span>
       </div>
       <h1 id="auth-heading">{mode === "login" ? "Iniciar sesión" : "Crear cuenta"}</h1>

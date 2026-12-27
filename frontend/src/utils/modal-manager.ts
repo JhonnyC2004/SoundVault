@@ -1,40 +1,79 @@
-const modalStack: string[] = [];
+interface ModalLayerEntry {
+  id: string;
+  element: HTMLElement | null;
+}
+
+const modalStack: ModalLayerEntry[] = [];
+
+function resolveLayerRoot(entry: ModalLayerEntry): HTMLElement | null {
+  if (!entry.element) {
+    return null;
+  }
+  return entry.element.closest<HTMLElement>("[role='dialog'], [role='alertdialog']")
+    ?? entry.element;
+}
+
+function setInert(element: HTMLElement | null, value: boolean): void {
+  if (!element) {
+    return;
+  }
+  if (value) {
+    element.setAttribute("inert", "");
+    element.setAttribute("aria-hidden", "true");
+  } else {
+    element.removeAttribute("inert");
+    element.removeAttribute("aria-hidden");
+  }
+}
 
 function syncBackgroundInert(): void {
   if (typeof document === "undefined") {
     return;
   }
-  const backgroundRoot = document.querySelector<HTMLElement>("[data-modal-inert-root]");
-  if (!backgroundRoot) {
-    return;
-  }
   const hasModal = modalStack.length > 0;
   if (hasModal) {
-    backgroundRoot.setAttribute("inert", "");
-    backgroundRoot.setAttribute("aria-hidden", "true");
+    document.documentElement.dataset.modalOpen = "true";
   } else {
-    backgroundRoot.removeAttribute("inert");
-    backgroundRoot.removeAttribute("aria-hidden");
+    delete document.documentElement.dataset.modalOpen;
+  }
+  const backgroundRoot = document.querySelector<HTMLElement>("[data-modal-inert-root]");
+  setInert(backgroundRoot, hasModal);
+
+  for (let index = 0; index < modalStack.length; index += 1) {
+    const isTop = index === modalStack.length - 1;
+    setInert(resolveLayerRoot(modalStack[index]!), !isTop);
   }
 }
 
-export function pushModalLayer(id: string): void {
-  if (!modalStack.includes(id)) {
-    modalStack.push(id);
+export function pushModalLayer(id: string, element: HTMLElement | null = null): void {
+  const existing = modalStack.find((entry) => entry.id === id);
+  if (existing) {
+    existing.element = element;
+  } else {
+    modalStack.push({ id, element });
   }
   syncBackgroundInert();
 }
 
 export function popModalLayer(id: string): void {
-  const index = modalStack.lastIndexOf(id);
+  let index = -1;
+  for (let cursor = modalStack.length - 1; cursor >= 0; cursor -= 1) {
+    if (modalStack[cursor]?.id === id) {
+      index = cursor;
+      break;
+    }
+  }
   if (index >= 0) {
-    modalStack.splice(index, 1);
+    const [removed] = modalStack.splice(index, 1);
+    if (removed) {
+      setInert(resolveLayerRoot(removed), false);
+    }
   }
   syncBackgroundInert();
 }
 
 export function isTopModalLayer(id: string): boolean {
-  return modalStack.length > 0 && modalStack[modalStack.length - 1] === id;
+  return modalStack.length > 0 && modalStack[modalStack.length - 1]?.id === id;
 }
 
 export function getOpenModalCount(): number {
