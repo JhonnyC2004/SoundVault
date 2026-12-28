@@ -363,6 +363,7 @@
   }
 
   .control-buttons .icon-button:first-child,
+  .control-buttons .icon-button:nth-child(2),
   .control-buttons .icon-button:last-child {
     display: none;
   }
@@ -499,6 +500,31 @@
   :root[data-modal-open="true"] .toast-host {
     top: calc(64px + env(safe-area-inset-top, 0px));
     bottom: auto;
+  }
+}
+
+@media (max-width: 380px) {
+  .compact-utilities {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .compact-utility-actions {
+    margin-left: auto;
+  }
+
+  .catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .catalog-card {
+    padding: 8px;
+  }
+
+  .catalog-card-actions {
+    flex-wrap: wrap;
+    gap: 2px;
   }
 }
 

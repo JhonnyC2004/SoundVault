@@ -32,7 +32,7 @@ export default function ConfirmDialog({
 
   return createPortal(
     <div
-      className="eq-backdrop"
+      className="eq-backdrop confirm-backdrop"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"

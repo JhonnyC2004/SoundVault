@@ -25,7 +25,7 @@ import {
   removeSearchHistoryItem,
 } from "../utils/search-history";
 import { openHelpModal } from "./HelpModal";
-import { IconDownload, IconPause, IconPlay, IconPlus, IconX } from "./Icons";
+import { IconDownload, IconFolder, IconPause, IconPlay, IconPlus, IconX } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 
@@ -326,8 +326,13 @@ export default function SearchView({
 
   return (
     <section aria-labelledby="search-heading">
-      <p className="eyebrow">Explorar · Audius y catálogo</p>
-      <h1 id="search-heading">Buscar</h1>
+      <div className="section-heading">
+        <h1 id="search-heading">Buscar</h1>
+        <RouteLink href="/local" navigate={navigate} className="button button-secondary shortcut-pill">
+          <IconFolder size={16} />
+          <span>Música local</span>
+        </RouteLink>
+      </div>
 
       <div
         className="search-source-tabs"
@@ -523,7 +528,13 @@ export default function SearchView({
                       )}
                     </button>
                     <div className="track-info">
-                      <strong>{track.title}</strong>
+                      <button
+                        type="button"
+                        className="track-title-btn"
+                        onClick={() => audiusPlayer.playFromQueue(audiusItems, index)}
+                      >
+                        <strong>{track.title}</strong>
+                      </button>
                       <span>
                         {track.artist}
                         {track.genre ? ` · ${track.genre}` : ""}
@@ -610,6 +621,7 @@ export default function SearchView({
           )}
           {nextCursor && (
             <button
+              type="button"
               className="button button-secondary load-more"
               disabled={loadingMore}
               onClick={loadMore}

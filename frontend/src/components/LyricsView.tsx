@@ -14,6 +14,7 @@ import {
 } from "../services/lyrics-service";
 import { useAuthStore } from "../stores/authStore";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
+import { formatLyricsSource } from "../utils/labels";
 import { IconEdit, IconLyrics, IconShare } from "./Icons";
 import LyricsEditorSheet from "./LyricsEditorSheet";
 import LyricsShareSheet from "./LyricsShareSheet";
@@ -35,6 +36,7 @@ function LyricsViewContent({
   const [lyrics, setLyrics] = useState<TrackLyrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadRetryKey, setLoadRetryKey] = useState(0);
   const [localOffsetMs, setLocalOffsetMs] = useState<number>(() => loadLocalLyricsOffset(track.id));
   const [activeIndex, setActiveIndex] = useState(-1);
   const [autoScrollPaused, setAutoScrollPaused] = useState(false);
@@ -53,6 +55,7 @@ function LyricsViewContent({
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
     void getLyricsService().getForTrack(track.id, controller.signal).then((result) => {
       if (!controller.signal.aborted) {
         setLyrics(result);
@@ -66,7 +69,7 @@ function LyricsViewContent({
       }
     });
     return () => controller.abort();
-  }, [track.id]);
+  }, [track.id, loadRetryKey]);
 
   // Keep smooth interpolation anchor synchronized with AudioEngine snapshots.
   useEffect(() => {
@@ -215,6 +218,7 @@ function LyricsViewContent({
       setTranslatedLines(res.lines);
     }).catch(() => {
       setError("No se pudo traducir la letra en este momento.");
+      setTranslateLang("");
       setTranslatedLines(null);
     }).finally(() => setTranslating(false));
   };
@@ -305,7 +309,20 @@ function LyricsViewContent({
         </div>
       </div>
 
-      {error && <p className="notice-error lyrics-notice" role="alert">{error}</p>}
+      {error && (
+        <div className="notice notice-error notice-with-action lyrics-notice" role="alert">
+          <span>{error}</span>
+          {!lyrics && (
+            <button
+              type="button"
+              className="button button-secondary button-sm"
+              onClick={() => setLoadRetryKey((prev) => prev + 1)}
+            >
+              Reintentar
+            </button>
+          )}
+        </div>
+      )}
 
       {!parsed || parsed.lines.length === 0 ? (
         <div className="lyrics-empty">
@@ -450,7 +467,7 @@ function LyricsViewContent({
 
       {lyrics && (
         <p className="lyrics-source-note">
-          Fuente: {lyrics.source === "LRCLIB" ? "LRCLib" : lyrics.source}
+          Fuente: {formatLyricsSource(lyrics.source)}
           {parsed?.syncMode === "word"
             ? " · Sincronización por palabra"
             : parsed?.syncMode === "line"

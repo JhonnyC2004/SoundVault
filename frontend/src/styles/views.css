@@ -262,23 +262,16 @@
 }
 
 .import-file-btn {
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center;
   justify-self: start;
   gap: 8px;
   min-height: 44px;
-  padding: 0 18px;
-  border: 1px dashed var(--sv-border-strong);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 4%);
-  color: var(--sv-text) !important;
-  font-size: 13.5px;
-  font-weight: 600;
   cursor: pointer;
 }
 
-.import-file-btn:hover {
-  background: rgb(255 255 255 / 9%);
+.import-file-btn.button-secondary {
+  border-style: dashed;
 }
 
 .import-result-list {

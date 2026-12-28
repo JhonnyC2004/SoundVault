@@ -196,9 +196,6 @@ export function LibraryView({
           <IconFolder size={16} />
           <span>Música local</span>
         </RouteLink>
-        <RouteLink href="/favorites" navigate={navigate} className="button button-secondary shortcut-pill">
-          <span>Ver favoritos</span>
-        </RouteLink>
       </div>
       {auth.status === "anonymous" && (
         <p className="empty-state">
@@ -877,6 +874,7 @@ export function PlaylistDetailView({
                 ))}
               </select>
               <button
+                type="button"
                 className="button button-secondary"
                 disabled={saving || savingOrder || !selectedTrackId}
                 onClick={addTrack}

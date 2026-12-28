@@ -109,19 +109,30 @@ export default function ActionMenu({
       }
     };
 
-    const handleViewportChange = (): void => {
+    const handleScroll = (event: Event): void => {
+      const target = event.target;
+      if (
+        target === document
+        || target === window
+        || (target instanceof Node && triggerRef.current && target.contains(triggerRef.current))
+      ) {
+        setOpen(false);
+      }
+    };
+
+    const handleResize = (): void => {
       setOpen(false);
     };
 
     document.addEventListener("mousedown", handlePointerDown);
     window.addEventListener("keydown", handleKeyDown, true);
-    window.addEventListener("resize", handleViewportChange);
-    window.addEventListener("scroll", handleViewportChange, true);
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("scroll", handleScroll, true);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
       window.removeEventListener("keydown", handleKeyDown, true);
-      window.removeEventListener("resize", handleViewportChange);
-      window.removeEventListener("scroll", handleViewportChange, true);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("scroll", handleScroll, true);
     };
   }, [open]);
 
@@ -152,7 +163,9 @@ export default function ActionMenu({
       event.preventDefault();
       buttons[buttons.length - 1]?.focus();
     } else if (event.key === "Tab") {
+      event.preventDefault();
       setOpen(false);
+      triggerRef.current?.focus();
     }
   };
 
@@ -166,6 +179,12 @@ export default function ActionMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !open) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
         onClick={(event) => {
           event.stopPropagation();
           setOpen((prev) => !prev);

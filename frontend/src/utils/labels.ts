@@ -88,3 +88,18 @@ export function formatPlaybackError(code: string | null): string {
       return code;
   }
 }
+
+export function formatLyricsSource(source: string): string {
+  switch (source) {
+    case "LRCLIB":
+      return "LRCLib";
+    case "MANUAL":
+      return "Editada manualmente";
+    case "UPLOAD":
+      return "Archivo subido";
+    case "COMMUNITY":
+      return "Comunidad";
+    default:
+      return source;
+  }
+}

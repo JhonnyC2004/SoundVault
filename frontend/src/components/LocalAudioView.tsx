@@ -37,6 +37,7 @@ export default function LocalAudioView({
 }) {
   const [readingMeta, setReadingMeta] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [fileNotice, setFileNotice] = useState<string | null>(null);
   const player = getLocalFilePlayer();
   const state = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
   const tracks = state.tracks;
@@ -52,6 +53,19 @@ export default function LocalAudioView({
       file.type.startsWith("audio/") || /\.(mp3|m4a|flac|wav|ogg|opus|aac)$/i.test(file.name)
     ));
     const lyricFiles = files.filter((file) => /\.(lrc|txt)$/i.test(file.name));
+    const ignoredCount = files.length - audioFiles.length - lyricFiles.length;
+
+    if (audioFiles.length === 0 && lyricFiles.length === 0) {
+      setFileNotice("Ninguno de los archivos seleccionados es un audio compatible (MP3, FLAC, WAV, M4A, OGG, OPUS, AAC) ni una letra (.lrc).");
+      return;
+    }
+    if (audioFiles.length === 0 && lyricFiles.length > 0 && tracks.length === 0) {
+      setFileNotice("Seleccionaste archivos de letras (.lrc), pero aún no hay pistas de audio cargadas para emparejar.");
+      return;
+    }
+    setFileNotice(ignoredCount > 0
+      ? `Se omitieron ${ignoredCount} ${ignoredCount === 1 ? "archivo no compatible" : "archivos no compatibles"}.`
+      : null);
 
     setReadingMeta(true);
     void (async () => {
@@ -107,6 +121,11 @@ export default function LocalAudioView({
       }
 
       player.addTracks(added, lyricMap, baseNameWithoutExt);
+      if (added.length > 0) {
+        showToast(added.length === 1
+          ? `Pista local añadida: ${added[0]!.title}`
+          : `${added.length} pistas locales añadidas.`);
+      }
     })().finally(() => setReadingMeta(false));
   };
 
@@ -191,6 +210,7 @@ export default function LocalAudioView({
         </RouteLink>
       </div>
 
+      {fileNotice && <p className="notice notice-error" role="alert">{fileNotice}</p>}
       {state.error && <p className="notice notice-error" role="alert">{state.error}</p>}
 
       {activeTrack && (
@@ -262,14 +282,33 @@ export default function LocalAudioView({
                   )}
                 </button>
                 <div className="track-info">
-                  <strong>{track.title}</strong>
+                  <button
+                    type="button"
+                    className="track-title-btn"
+                    onClick={() => player.playTrack(track)}
+                  >
+                    <strong>{track.title}</strong>
+                  </button>
                   <span>
                     {track.artist}
                     {track.album ? ` · ${track.album}` : ""}
+                    {` · ${formatSize(track.sizeBytes)}`}
                     {track.lyricsContent ? " · LRC" : ""}
                   </span>
                 </div>
-                <span className="track-duration">{formatSize(track.sizeBytes)}</span>
+                <div className="track-actions">
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Quitar ${track.title} de la lista local`}
+                    onClick={() => {
+                      player.removeTrack(track.id);
+                      showToast(`Quitada de la lista local: ${track.title}`);
+                    }}
+                  >
+                    <IconX size={16} />
+                  </button>
+                </div>
               </li>
             );
           })}

@@ -767,7 +767,7 @@ a {
 
 .action-menu-popover {
   position: fixed;
-  z-index: 180;
+  z-index: 220;
   display: grid;
   gap: 2px;
   min-width: 210px;

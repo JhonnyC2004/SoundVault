@@ -6,7 +6,7 @@ import { getOfflineStore } from "../stores/offlineStore";
 import { playerStore } from "../stores/playerStore";
 import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
-import { IconDisc, IconPlay, IconPlus } from "./Icons";
+import { IconDisc, IconPlay } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 
@@ -132,6 +132,7 @@ function ArtistViewContent({
           </p>
         </div>
         <button
+          type="button"
           className="hero-play-btn"
           aria-label={`Reproducir canciones de ${artistName}`}
           disabled={tracks.length === 0}
@@ -150,19 +151,7 @@ function ArtistViewContent({
                 key={track.id}
                 track={track}
                 navigate={navigate}
-                actions={(
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Añadir ${track.title} a la cola`}
-                    onClick={() => {
-                      playerStore.addToQueue(track);
-                      showToast(`Añadida a la cola: ${track.title}`);
-                    }}
-                  >
-                    <IconPlus size={18} />
-                  </button>
-                )}
+                showAddToQueue
               />
             ))}
           </ul>

@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 
 import { getAudiusPlayer, type AudiusPlayerState } from "./audio/audius-player";
 import { getLocalFilePlayer, type LocalPlayerState } from "./audio/local-file-player";
@@ -801,7 +802,10 @@ function QueuePanel({
                         type="button"
                         className="icon-button"
                         aria-label={`Quitar ${item.title} de la lista`}
-                        onClick={() => localPlayer.removeTrack(item.id)}
+                        onClick={() => {
+                          localPlayer.removeTrack(item.id);
+                          showToast(`Quitada de la lista local: ${item.title}`);
+                        }}
                       >
                         <IconX size={16} />
                       </button>
@@ -946,7 +950,7 @@ function QueuePanel({
   );
 
   if (isCompactPanel) {
-    return (
+    return createPortal(
       <div
         className="side-panel-backdrop"
         onClick={(event) => {
@@ -956,7 +960,8 @@ function QueuePanel({
         }}
       >
         {panelContent}
-      </div>
+      </div>,
+      document.body,
     );
   }
 

@@ -634,7 +634,10 @@ export default function NowPlayingSheet({
                       type="button"
                       className="icon-button"
                       aria-label={`Quitar ${item.title} de la lista`}
-                      onClick={() => localPlayer.removeTrack(item.id)}
+                      onClick={() => {
+                        localPlayer.removeTrack(item.id);
+                        showToast(`Quitada de la lista local: ${item.title}`);
+                      }}
                     >
                       <IconX size={16} />
                     </button>

@@ -109,7 +109,7 @@ export default function PlaylistImportView({
           />
         </label>
 
-        <label className="import-file-btn">
+        <label className="button button-secondary import-file-btn">
           <IconUpload size={17} />
           <span>Cargar archivo CSV, JSON o TXT</span>
           <input
@@ -155,6 +155,7 @@ export default function PlaylistImportView({
             </h2>
             {auth.status === "authenticated" && uniqueMatchedIds.length > 0 && (
               <button
+                type="button"
                 className="button button-primary"
                 disabled={creating}
                 onClick={createFromMatches}
