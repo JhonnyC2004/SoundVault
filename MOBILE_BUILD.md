@@ -77,3 +77,4 @@ Dentro de **Xcode**:
 - **`@capacitor/splash-screen`:** pantalla de arranque oscura con ocultación limpia tras hidratar la app.
 - **`@capacitor/app`:** manejo del botón físico **Atrás** en Android (cierra modales abiertos con `Escape`, navega atrás en el historial o minimiza la app sin cerrarla abruptamente).
 - **Audio y offline:** desactiva el registro de Service Worker redundante dentro del WebView nativo manteniendo IndexedDB/Dexie para la bóveda offline verificada y el soporte `MediaSession`.
+- **Íconos y pantallas splash personalizados:** generados desde `frontend/scripts/generate-brand-assets.mjs` hacia `frontend/assets/`, `frontend/android/app/src/main/res/`, `frontend/ios/App/App/Assets.xcassets/` y `frontend/public/icons/`. Para regenerarlos tras cambiar el diseño, ejecuta `npm run cap:assets --workspace @soundvault/frontend`.
