@@ -45,6 +45,11 @@ export const PlaylistMemberUpdateSchema = z.object({
   role: z.enum(["EDITOR", "VIEWER"]),
 }).strict();
 
+export const PlaylistMemberInviteSchema = z.object({
+  email: z.string().trim().email().max(254),
+  role: z.enum(["EDITOR", "VIEWER"]),
+}).strict();
+
 export type PlaylistParams = z.infer<typeof PlaylistParamsSchema>;
 export type PlaylistTrackParams = z.infer<typeof PlaylistTrackParamsSchema>;
 export type PlaylistMemberParams = z.infer<typeof PlaylistMemberParamsSchema>;
@@ -53,3 +58,4 @@ export type PlaylistPatch = z.infer<typeof PlaylistPatchSchema>;
 export type PlaylistAddTracks = z.infer<typeof PlaylistAddTracksSchema>;
 export type PlaylistOrder = z.infer<typeof PlaylistOrderSchema>;
 export type PlaylistMemberUpdate = z.infer<typeof PlaylistMemberUpdateSchema>;
+export type PlaylistMemberInvite = z.infer<typeof PlaylistMemberInviteSchema>;

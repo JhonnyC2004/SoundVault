@@ -6,6 +6,8 @@ import type { LyricsFormat, TrackLyrics } from "../schemas/lyrics";
 import type { PublicTrack } from "../schemas/track";
 import { ApiRequestError } from "../services/api-client";
 import { getLyricsService } from "../services/lyrics-service";
+import ConfirmDialog from "./ConfirmDialog";
+import { openHelpModal } from "./HelpModal";
 import { IconX } from "./Icons";
 
 export default function LyricsEditorSheet({
@@ -27,8 +29,24 @@ export default function LyricsEditorSheet({
   const [syncOffsetMs, setSyncOffsetMs] = useState(initialLyrics?.syncOffsetMs ?? 0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
-  const dialogRef = useAccessibleDialog({ open, onClose });
+  const isDirty = (
+    format !== (initialLyrics?.format ?? "LRC")
+    || language !== (initialLyrics?.language ?? "es")
+    || content !== (initialLyrics?.content ?? "")
+    || syncOffsetMs !== (initialLyrics?.syncOffsetMs ?? 0)
+  );
+
+  const requestClose = (): void => {
+    if (isDirty && !saving) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    onClose();
+  };
+
+  const dialogRef = useAccessibleDialog({ open, onClose: requestClose });
 
   useEffect(() => {
     if (open) {
@@ -38,6 +56,7 @@ export default function LyricsEditorSheet({
       setSyncOffsetMs(initialLyrics?.syncOffsetMs ?? 0);
       setError(null);
       setSaving(false);
+      setConfirmDiscardOpen(false);
     }
   }, [open, initialLyrics]);
 
@@ -78,7 +97,7 @@ export default function LyricsEditorSheet({
       aria-labelledby="lyrics-editor-title"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
-          onClose();
+          requestClose();
         }
       }}
     >
@@ -92,7 +111,7 @@ export default function LyricsEditorSheet({
             type="button"
             className="icon-button"
             aria-label="Cerrar editor de letras"
-            onClick={onClose}
+            onClick={requestClose}
           >
             <IconX size={20} />
           </button>
@@ -143,6 +162,16 @@ export default function LyricsEditorSheet({
               value={content}
               onChange={(event) => setContent(event.currentTarget.value)}
             />
+            <small className="field-hint">
+              Usa tiempos <code>[mm:ss.xx]</code> en LRC o etiquetas TTML.{" "}
+              <button
+                type="button"
+                className="inline-help-link"
+                onClick={openHelpModal}
+              >
+                Ver guía de formatos
+              </button>
+            </small>
           </label>
 
           {error && <p className="notice notice-error" role="alert">{error}</p>}
@@ -151,12 +180,24 @@ export default function LyricsEditorSheet({
             <button type="submit" className="button button-primary" disabled={saving}>
               {saving ? "Guardando…" : "Guardar letras"}
             </button>
-            <button type="button" className="button button-secondary" onClick={onClose}>
+            <button type="button" className="button button-secondary" onClick={requestClose}>
               Cancelar
             </button>
           </div>
         </form>
       </div>
+      <ConfirmDialog
+        open={confirmDiscardOpen}
+        title="¿Descartar cambios sin guardar?"
+        message="Tienes ediciones pendientes en las letras. Si cierras ahora, perderás los cambios."
+        confirmLabel="Descartar"
+        danger
+        onCancel={() => setConfirmDiscardOpen(false)}
+        onConfirm={() => {
+          setConfirmDiscardOpen(false);
+          onClose();
+        }}
+      />
     </div>,
     document.body,
   );

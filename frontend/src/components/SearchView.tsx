@@ -24,6 +24,7 @@ import {
   loadSearchHistory,
   removeSearchHistoryItem,
 } from "../utils/search-history";
+import { openHelpModal } from "./HelpModal";
 import { IconDownload, IconPause, IconPlay, IconPlus, IconX } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
@@ -325,7 +326,7 @@ export default function SearchView({
 
   return (
     <section aria-labelledby="search-heading">
-      <p className="eyebrow">Música gratis · Streaming y descarga</p>
+      <p className="eyebrow">Explorar · Audius y catálogo</p>
       <h1 id="search-heading">Buscar</h1>
 
       <div
@@ -366,7 +367,10 @@ export default function SearchView({
       <p className="section-description">
         {source === "audius"
           ? "Streaming abierto de Audius. Los archivos descargables se guardan como MP3 en tu dispositivo, aparte de la bóveda offline verificada."
-          : "Catálogo autorizado de SoundVault con descargas offline verificadas dentro de la app. Para archivos propios, abre Música local en Biblioteca."}
+          : "Catálogo autorizado de SoundVault con descargas offline verificadas dentro de la app. Para archivos propios, abre Música local en Biblioteca."}{" "}
+        <button type="button" className="inline-help-link" onClick={openHelpModal}>
+          ¿Cómo funcionan las fuentes?
+        </button>
       </p>
 
       <div className="search-controls">

@@ -129,11 +129,16 @@ export function LibraryView({
 
   const createPlaylist = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setCreateError("Escribe un nombre para la playlist.");
+      return;
+    }
     setCreating(true);
     setCreateError(null);
     void getPlaylistService().create({
-      name,
-      description: description.trim() ? description : undefined,
+      name: trimmedName,
+      description: description.trim() ? description.trim() : undefined,
       visibility,
     }).then((playlist) => {
       setCreateOpen(false);
@@ -295,14 +300,21 @@ export function LibraryView({
                 <IconX size={20} />
               </button>
             </header>
-            <form className="feedback-form" onSubmit={createPlaylist}>
+            <form className="feedback-form" onSubmit={createPlaylist} noValidate>
               <label className="filter-field">
                 Nombre
                 <input
                   required
                   maxLength={100}
+                  placeholder="Ej. Noche acústica"
+                  aria-invalid={createError ? "true" : undefined}
                   value={name}
-                  onChange={(event) => setName(event.currentTarget.value)}
+                  onChange={(event) => {
+                    setName(event.currentTarget.value);
+                    if (createError) {
+                      setCreateError(null);
+                    }
+                  }}
                 />
               </label>
               <label className="lyrics-editor-textarea-label">
@@ -310,6 +322,7 @@ export function LibraryView({
                 <textarea
                   rows={3}
                   maxLength={500}
+                  placeholder="Opcional"
                   value={description}
                   onChange={(event) => setDescription(event.currentTarget.value)}
                 />
@@ -331,7 +344,7 @@ export function LibraryView({
               </label>
               {createError && <p className="notice notice-error" role="alert">{createError}</p>}
               <div className="form-actions">
-                <button type="submit" className="button button-primary" disabled={creating || !name.trim()}>
+                <button type="submit" className="button button-primary" disabled={creating}>
                   {creating ? "Creando…" : "Crear playlist"}
                 </button>
                 <button
@@ -369,7 +382,7 @@ export function PlaylistDetailView({
   const [members, setMembers] = useState<PlaylistMember[]>([]);
   const [availableTracks, setAvailableTracks] = useState<PublicTrack[]>([]);
   const [selectedTrackId, setSelectedTrackId] = useState("");
-  const [memberId, setMemberId] = useState("");
+  const [memberEmail, setMemberEmail] = useState("");
   const [memberRole, setMemberRole] = useState<"EDITOR" | "VIEWER">("VIEWER");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -379,6 +392,9 @@ export function PlaylistDetailView({
   const [savingOrder, setSavingOrder] = useState(false);
   const [downloadingPlaylist, setDownloadingPlaylist] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tracksError, setTracksError] = useState<string | null>(null);
+  const [manageError, setManageError] = useState<string | null>(null);
+  const [memberError, setMemberError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [detailTab, setDetailTab] = useState<"tracks" | "manage" | "members">("tracks");
   const [detailRetryKey, setDetailRetryKey] = useState(0);
@@ -466,7 +482,7 @@ export function PlaylistDetailView({
     next.splice(destination, 0, moved);
     setTracks(next);
     setSavingOrder(true);
-    setError(null);
+    setTracksError(null);
     void persistPlaylistOrder(
       tracks,
       currentIndex,
@@ -481,7 +497,7 @@ export function PlaylistDetailView({
         return;
       }
       setTracks(result.items);
-      setError(messageFromError(result.error, "No se pudo guardar el nuevo orden."));
+      setTracksError(messageFromError(result.error, "No se pudo guardar el nuevo orden."));
       setAnnouncement("No se guardó el cambio; se restauró el orden anterior.");
     }).finally(() => setSavingOrder(false));
   };
@@ -491,18 +507,23 @@ export function PlaylistDetailView({
     if (!canEdit || saving) {
       return;
     }
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setManageError("El nombre de la playlist no puede estar vacío.");
+      return;
+    }
     setSaving(true);
-    setError(null);
+    setManageError(null);
     void getPlaylistService().update(playlistId, {
-      name,
-      description: description.trim() ? description : null,
+      name: trimmedName,
+      description: description.trim() ? description.trim() : null,
       ...(isOwner ? { visibility } : {}),
     }).then((updated) => {
       setPlaylist(updated);
       setAnnouncement("Playlist actualizada.");
       showToast("Cambios de la playlist guardados.");
     }).catch((requestError: unknown) => {
-      setError(messageFromError(requestError, "No se pudo actualizar la playlist."));
+      setManageError(messageFromError(requestError, "No se pudo actualizar la playlist."));
     }).finally(() => setSaving(false));
   };
 
@@ -517,11 +538,11 @@ export function PlaylistDetailView({
       danger: true,
       action: () => {
         setSaving(true);
-        setError(null);
+        setManageError(null);
         void getPlaylistService().delete(playlistId).then(() => {
           navigate("/library");
         }).catch((requestError: unknown) => {
-          setError(messageFromError(requestError, "No se pudo eliminar la playlist."));
+          setManageError(messageFromError(requestError, "No se pudo eliminar la playlist."));
           setSaving(false);
         });
       },
@@ -534,7 +555,7 @@ export function PlaylistDetailView({
     }
     const addedTitle = availableTracks.find((track) => track.id === selectedTrackId)?.title;
     setSaving(true);
-    setError(null);
+    setTracksError(null);
     void getPlaylistService().addTracks(playlistId, [selectedTrackId]).then(async () => {
       await refreshTracks();
       setSelectedTrackId("");
@@ -542,7 +563,7 @@ export function PlaylistDetailView({
         ? `Pista añadida: ${addedTitle}`
         : "Pista añadida a la playlist.");
     }).catch((requestError: unknown) => {
-      setError(messageFromError(requestError, "No se pudo añadir la pista."));
+      setTracksError(messageFromError(requestError, "No se pudo añadir la pista."));
     }).finally(() => setSaving(false));
   };
 
@@ -557,29 +578,37 @@ export function PlaylistDetailView({
       danger: true,
       action: () => {
         setSaving(true);
-        setError(null);
-        void getPlaylistService().removeTrack(playlistId, trackId).then(refreshTracks)
-          .catch((requestError: unknown) => {
-            setError(messageFromError(requestError, "No se pudo quitar la pista."));
-          }).finally(() => setSaving(false));
+        setTracksError(null);
+        void getPlaylistService().removeTrack(playlistId, trackId).then(async () => {
+          await refreshTracks();
+          showToast(`Pista quitada: ${title}`);
+        }).catch((requestError: unknown) => {
+          setTracksError(messageFromError(requestError, "No se pudo quitar la pista."));
+        }).finally(() => setSaving(false));
       },
     });
   };
 
   const addMember = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    if (!isOwner || !memberId.trim()) {
+    if (!isOwner) {
+      return;
+    }
+    const trimmedEmail = memberEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setMemberError("Introduce un correo electrónico válido.");
       return;
     }
     setSaving(true);
-    setError(null);
-    void getPlaylistService().setMemberRole(playlistId, memberId.trim(), memberRole)
+    setMemberError(null);
+    void getPlaylistService().inviteMemberByEmail(playlistId, trimmedEmail, memberRole)
       .then(async () => {
         const result = await getPlaylistService().listMembers(playlistId);
         setMembers(result.items);
-        setMemberId("");
+        setMemberEmail("");
+        showToast("Miembro añadido a la playlist.");
       }).catch((requestError: unknown) => {
-        setError(messageFromError(requestError, "No se pudo actualizar el miembro."));
+        setMemberError(messageFromError(requestError, "No se pudo añadir al miembro."));
       }).finally(() => setSaving(false));
   };
 
@@ -594,11 +623,12 @@ export function PlaylistDetailView({
       danger: true,
       action: () => {
         setSaving(true);
-        setError(null);
+        setMemberError(null);
         void getPlaylistService().removeMember(playlistId, userId).then(() => {
           setMembers((current) => current.filter((member) => member.userId !== userId));
+          showToast("Miembro quitado de la playlist.");
         }).catch((requestError: unknown) => {
-          setError(messageFromError(requestError, "No se pudo quitar al miembro."));
+          setMemberError(messageFromError(requestError, "No se pudo quitar al miembro."));
         }).finally(() => setSaving(false));
       },
     });
@@ -774,11 +804,22 @@ export function PlaylistDetailView({
               role="tabpanel"
               aria-labelledby="playlist-tab-manage"
             >
-            <form className="playlist-create-form playlist-edit-form" onSubmit={updatePlaylist}>
+            <form className="playlist-create-form playlist-edit-form" onSubmit={updatePlaylist} noValidate>
               <h2>Detalles</h2>
               <label>
                 Nombre
-                <input required maxLength={100} value={name} onChange={(event) => setName(event.currentTarget.value)} />
+                <input
+                  required
+                  maxLength={100}
+                  aria-invalid={manageError ? "true" : undefined}
+                  value={name}
+                  onChange={(event) => {
+                    setName(event.currentTarget.value);
+                    if (manageError) {
+                      setManageError(null);
+                    }
+                  }}
+                />
               </label>
               <label>
                 Descripción
@@ -801,6 +842,7 @@ export function PlaylistDetailView({
                   </select>
                 </label>
               )}
+              {manageError && <p className="notice notice-error" role="alert">{manageError}</p>}
               <div className="form-actions">
                 <button className="button button-primary" disabled={saving}>Guardar cambios</button>
                 {isOwner && (
@@ -816,7 +858,7 @@ export function PlaylistDetailView({
           {detailTab === "tracks" && (
           <div
             id="playlist-panel-tracks"
-            role="tabpanel"
+            role={canEdit ? "tabpanel" : undefined}
             aria-labelledby={canEdit ? "playlist-tab-tracks" : undefined}
           >
           {canEdit && (
@@ -843,13 +885,14 @@ export function PlaylistDetailView({
               </button>
             </div>
           )}
+          {tracksError && <p className="notice notice-error" role="alert">{tracksError}</p>}
           <div className="collection-heading">
             <h2>Pistas</h2>
             {savingOrder && <span role="status">Guardando orden…</span>}
           </div>
           <p id="reorder-help" className="section-description">
             {canEdit
-              ? "Arrastra una pista o selecciónala y usa Alt + flecha arriba/abajo para reordenar."
+              ? "Usa el menú ⋯ para reordenar o quitar pistas; en escritorio también puedes arrastrar o pulsar Alt + ↑/↓."
               : "Orden de reproducción de esta playlist."}
           </p>
           {tracks.length === 0 && <p className="empty-state">Esta playlist todavía no tiene pistas.</p>}
@@ -861,11 +904,34 @@ export function PlaylistDetailView({
                   track={track}
                   navigate={navigate}
                   showFavorite={false}
+                  showAddToPlaylist={false}
+                  showAddToQueue
+                  extraMenuItems={canEdit ? [
+                    {
+                      id: "move-up",
+                      label: "Mover arriba",
+                      icon: <IconChevronUp size={16} />,
+                      disabled: saving || savingOrder || index === 0,
+                      onSelect: () => moveTrack(track.id, index - 1),
+                    },
+                    {
+                      id: "move-down",
+                      label: "Mover abajo",
+                      icon: <IconChevronDown size={16} />,
+                      disabled: saving || savingOrder || index === tracks.length - 1,
+                      onSelect: () => moveTrack(track.id, index + 1),
+                    },
+                    {
+                      id: "remove-from-playlist",
+                      label: "Quitar de la playlist",
+                      icon: <IconX size={16} />,
+                      danger: true,
+                      disabled: saving || savingOrder,
+                      onSelect: () => removeTrack(track.id, track.title),
+                    },
+                  ] : undefined}
                   rowProps={{
-                    tabIndex: canEdit ? 0 : undefined,
                     draggable: canEdit && !savingOrder,
-                    "aria-roledescription": canEdit ? "Pista reordenable" : undefined,
-                    "aria-describedby": canEdit ? "reorder-help" : undefined,
                     onDragStart: () => { draggedTrackId.current = track.id; },
                     onDragOver: (event) => {
                       if (canEdit && !savingOrder) {
@@ -894,46 +960,8 @@ export function PlaylistDetailView({
                       event.preventDefault();
                       moveTrack(track.id, index + (event.key === "ArrowUp" ? -1 : 1));
                     },
-                    "aria-label": canEdit
-                      ? `${track.title}, posición ${index + 1} de ${tracks.length}`
-                      : undefined,
                   }}
-                  actions={(
-                    <>
-                      <span className="track-position" aria-hidden="true">{index + 1}</span>
-                      {canEdit && (
-                        <>
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label={`Mover ${track.title} arriba`}
-                            disabled={saving || savingOrder || index === 0}
-                            onClick={() => moveTrack(track.id, index - 1)}
-                          >
-                            <IconChevronUp size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label={`Mover ${track.title} abajo`}
-                            disabled={saving || savingOrder || index === tracks.length - 1}
-                            onClick={() => moveTrack(track.id, index + 1)}
-                          >
-                            <IconChevronDown size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label={`Quitar ${track.title} de la playlist`}
-                            disabled={saving || savingOrder}
-                            onClick={() => removeTrack(track.id, track.title)}
-                          >
-                            <IconX size={16} />
-                          </button>
-                        </>
-                      )}
-                    </>
-                  )}
+                  actions={<span className="track-position" aria-hidden="true">{index + 1}</span>}
                 />
               ))}
             </ul>
@@ -969,19 +997,26 @@ export function PlaylistDetailView({
                 ))}
               </ul>
               {isOwner && (
-                <form className="member-form" onSubmit={addMember}>
+                <form className="member-form" onSubmit={addMember} noValidate>
                   <label>
-                    ID de usuario (UUID)
+                    Correo del colaborador
                     <input
+                      type="email"
                       required
-                      placeholder="00000000-0000-4000-8000-000000000000"
-                      pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-                      aria-describedby="member-id-hint"
-                      value={memberId}
-                      onChange={(event) => setMemberId(event.currentTarget.value)}
+                      maxLength={254}
+                      placeholder="colaborador@correo.com"
+                      aria-invalid={memberError ? "true" : undefined}
+                      aria-describedby="member-email-hint"
+                      value={memberEmail}
+                      onChange={(event) => {
+                        setMemberEmail(event.currentTarget.value);
+                        if (memberError) {
+                          setMemberError(null);
+                        }
+                      }}
                     />
-                    <small id="member-id-hint" className="field-hint">
-                      Pídele su identificador UUID al colaborador (disponible en «Tu cuenta» con el botón Copiar ID).
+                    <small id="member-email-hint" className="field-hint">
+                      Escribe el correo con el que la persona se registró en SoundVault.
                     </small>
                   </label>
                   <label>
@@ -999,7 +1034,14 @@ export function PlaylistDetailView({
                       <option value="EDITOR">Editor</option>
                     </select>
                   </label>
-                  <button className="button button-secondary" disabled={saving}>Añadir miembro</button>
+                  <button className="button button-secondary" disabled={saving}>
+                    {saving ? "Invitando…" : "Invitar miembro"}
+                  </button>
+                  {memberError && (
+                    <p className="notice notice-error member-form-error" role="alert">
+                      {memberError}
+                    </p>
+                  )}
                 </form>
               )}
             </section>

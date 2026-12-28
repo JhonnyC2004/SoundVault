@@ -164,7 +164,7 @@ a {
 }
 
 .nav-item.is-active,
-.nav-links [aria-current="page"] {
+.nav-links [aria-current="page"] .nav-item {
   background: var(--sv-accent-soft);
   color: var(--sv-accent-bright);
   font-weight: 600;
@@ -761,5 +761,127 @@ a {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* ---------- Contextual Action Menu Popover ---------- */
+
+.action-menu-popover {
+  position: fixed;
+  z-index: 180;
+  display: grid;
+  gap: 2px;
+  min-width: 210px;
+  max-width: min(260px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid var(--sv-border-strong);
+  border-radius: var(--sv-radius-md);
+  background: var(--sv-surface-solid);
+  box-shadow: var(--sv-shadow-float);
+}
+
+.action-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--sv-radius-sm);
+  background: transparent;
+  color: var(--sv-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--sv-transition), color var(--sv-transition);
+}
+
+.action-menu-item:hover:not(:disabled),
+.action-menu-item:focus-visible {
+  background: var(--sv-surface-hover);
+}
+
+.action-menu-item.is-danger {
+  color: var(--sv-danger);
+}
+
+.action-menu-item.is-danger:hover:not(:disabled) {
+  background: var(--sv-danger-soft);
+}
+
+.action-menu-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.action-menu-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 18px;
+}
+
+/* ---------- Inline Help Link & Help Modal ---------- */
+
+.inline-help-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sv-accent-bright);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.inline-help-link:hover {
+  color: var(--sv-text);
+}
+
+.help-sheet {
+  width: min(560px, 100%);
+}
+
+.help-guide-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.help-guide-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius-sm);
+  background: var(--sv-bg-elevated);
+}
+
+.help-guide-card dt {
+  color: var(--sv-accent-bright);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.help-guide-card dd {
+  margin: 0;
+  color: var(--sv-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.feedback-help-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius-sm);
+  background: var(--sv-bg-elevated);
+  color: var(--sv-text-muted);
+  font-size: 13px;
 }
 

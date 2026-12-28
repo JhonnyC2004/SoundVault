@@ -6,6 +6,7 @@ import {
   getPlaybackCoordinator,
   type ActivePlaybackSource,
 } from "./audio/playback-coordinator";
+import ActionMenu from "./components/ActionMenu";
 import AddToPlaylistSheet from "./components/AddToPlaylistSheet";
 import AlbumView from "./components/AlbumView";
 import ArtistView from "./components/ArtistView";
@@ -15,6 +16,7 @@ import DownloadsView from "./components/DownloadsView";
 import EqualizerSheet from "./components/EqualizerSheet";
 import FavoritesView from "./components/FavoritesView";
 import FeedbackModal from "./components/FeedbackModal";
+import HelpModal, { OPEN_HELP_EVENT } from "./components/HelpModal";
 import {
   IconChevronDown,
   IconChevronUp,
@@ -23,6 +25,7 @@ import {
   IconGrid,
   IconHeart,
   IconHeartFilled,
+  IconHelpCircle,
   IconHome,
   IconLibrary,
   IconList,
@@ -59,6 +62,7 @@ import ShortcutsModal from "./components/ShortcutsModal";
 import SyncedLyricsPanel from "./components/SyncedLyricsPanel";
 import ToastHost from "./components/ToastHost";
 import TrackRow from "./components/TrackRow";
+import { useAccessibleDialog } from "./hooks/useAccessibleDialog";
 import type { PublicTrack } from "./schemas/track";
 import { getAuthService } from "./services/auth-service";
 import { getCatalogService } from "./services/catalog-service";
@@ -72,6 +76,7 @@ import { showToast } from "./stores/toastStore";
 import { deriveAmbientPalette } from "./utils/artwork-palette";
 import { groupOfflineTracksByAlbum } from "./utils/offline-albums";
 import { formatPlaybackError, formatRepeatMode } from "./utils/labels";
+import { getOpenModalCount } from "./utils/modal-manager";
 import { handleTabListKeyDown } from "./utils/tablist";
 
 const navigation = [
@@ -419,43 +424,43 @@ function TrackCatalog({
                   {auth.status === "authenticated" && (() => {
                     const isFav = favorites.ids.has(track.id);
                     return (
-                      <>
-                        <button
-                          type="button"
-                          className={isFav ? "icon-button active-control" : "icon-button"}
-                          aria-label={isFav ? `Quitar ${track.title} de favoritos` : `Añadir ${track.title} a favoritos`}
-                          aria-pressed={isFav}
-                          disabled={favorites.pendingIds.has(track.id)}
-                          onClick={() => void getFavoritesStore().toggle(track.id).catch(() => {
-                            showToast("No se pudo actualizar favoritos.");
-                          })}
-                        >
-                          {isFav ? <IconHeartFilled size={18} /> : <IconHeart size={18} />}
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label={`Añadir ${track.title} a una playlist`}
-                          title="Añadir a una playlist"
-                          onClick={() => setPlaylistTargetTrack(track)}
-                        >
-                          <IconListPlus size={18} />
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        className={isFav ? "icon-button active-control" : "icon-button"}
+                        aria-label={isFav ? `Quitar ${track.title} de favoritos` : `Añadir ${track.title} a favoritos`}
+                        aria-pressed={isFav}
+                        disabled={favorites.pendingIds.has(track.id)}
+                        onClick={() => void getFavoritesStore().toggle(track.id).catch(() => {
+                          showToast("No se pudo actualizar favoritos.");
+                        })}
+                      >
+                        {isFav ? <IconHeartFilled size={18} /> : <IconHeart size={18} />}
+                      </button>
                     );
                   })()}
                   <OfflineDownloadButton track={track} />
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Añadir ${track.title} a la cola`}
-                    onClick={() => {
-                      playerStore.addToQueue(track);
-                      showToast(`Añadida a la cola: ${track.title}`);
-                    }}
-                  >
-                    <IconPlus size={18} />
-                  </button>
+                  <ActionMenu
+                    label={`Más acciones para ${track.title}`}
+                    items={[
+                      ...(auth.status === "authenticated"
+                        ? [{
+                            id: "add-to-playlist",
+                            label: "Añadir a una playlist",
+                            icon: <IconListPlus size={16} />,
+                            onSelect: () => setPlaylistTargetTrack(track),
+                          }]
+                        : []),
+                      {
+                        id: "add-to-queue",
+                        label: "Añadir a la cola",
+                        icon: <IconPlus size={16} />,
+                        onSelect: () => {
+                          playerStore.addToQueue(track);
+                          showToast(`Añadida a la cola: ${track.title}`);
+                        },
+                      },
+                    ]}
+                  />
                 </div>
               </li>
             );
@@ -532,6 +537,27 @@ function MainRoute({
   );
 }
 
+function useIsCompactPanel(): boolean {
+  const [compact, setCompact] = useState<boolean>(() => (
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 1000px)").matches
+      : false
+  ));
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return undefined;
+    }
+    const query = window.matchMedia("(max-width: 1000px)");
+    const onChange = (event: MediaQueryListEvent): void => setCompact(event.matches);
+    setCompact(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  return compact;
+}
+
 function QueuePanel({
   onClose,
   onNavigate,
@@ -552,6 +578,8 @@ function QueuePanel({
   const player = usePlayerStore();
   const audiusPlayer = getAudiusPlayer();
   const localPlayer = getLocalFilePlayer();
+  const isCompactPanel = useIsCompactPanel();
+  const drawerRef = useAccessibleDialog({ open: isCompactPanel, onClose });
   const [tab, setTab] = useState<SidePanelTab>("queue");
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
@@ -595,8 +623,15 @@ function QueuePanel({
     }
   };
 
-  return (
-    <aside className="side-panel" aria-label="Panel del reproductor">
+  const panelContent = (
+    <aside
+      ref={isCompactPanel ? drawerRef : undefined}
+      tabIndex={isCompactPanel ? -1 : undefined}
+      role={isCompactPanel ? "dialog" : undefined}
+      aria-modal={isCompactPanel ? "true" : undefined}
+      className="side-panel"
+      aria-label="Panel del reproductor"
+    >
       <div className="panel-heading">
         <div
           className="panel-tabs"
@@ -693,7 +728,18 @@ function QueuePanel({
                         type="button"
                         className="icon-button"
                         aria-label={`Quitar ${item.title} de la cola`}
-                        onClick={() => audiusPlayer.removeFromQueue(item.id)}
+                        onClick={() => {
+                          audiusPlayer.removeFromQueue(item.id);
+                          showToast(`Quitada de la cola: ${item.title}`, {
+                            action: {
+                              label: "Deshacer",
+                              onAction: () => {
+                                audiusPlayer.addToQueue(item);
+                                showToast(`Restaurada en la cola: ${item.title}`);
+                              },
+                            },
+                          });
+                        }}
                       >
                         <IconX size={16} />
                       </button>
@@ -823,7 +869,18 @@ function QueuePanel({
                         className="icon-button"
                         aria-label={`Quitar ${entry.track.title} de la cola`}
                         onClick={() => {
-                          void playerStore.removeFromQueue(entry.entryId).catch((error: unknown) => {
+                          const removedTrack = entry.track;
+                          void playerStore.removeFromQueue(entry.entryId).then(() => {
+                            showToast(`Quitada de la cola: ${removedTrack.title}`, {
+                              action: {
+                                label: "Deshacer",
+                                onAction: () => {
+                                  playerStore.addToQueue(removedTrack);
+                                  showToast(`Restaurada en la cola: ${removedTrack.title}`);
+                                },
+                              },
+                            });
+                          }).catch((error: unknown) => {
                             console.error("Queue update failed.", error);
                             showToast("No se pudo actualizar la cola.");
                           });
@@ -887,6 +944,23 @@ function QueuePanel({
       />
     </aside>
   );
+
+  if (isCompactPanel) {
+    return (
+      <div
+        className="side-panel-backdrop"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            onClose();
+          }
+        }}
+      >
+        {panelContent}
+      </div>
+    );
+  }
+
+  return panelContent;
 }
 
 function BottomPlayer({
@@ -1008,9 +1082,15 @@ function BottomPlayer({
 
   return (
     <footer
-      className="bottom-player"
+      className={hasActiveTrack ? "bottom-player" : "bottom-player is-empty"}
       aria-label="Reproductor"
     >
+      <div className="mini-progress-bar" aria-hidden="true">
+        <div
+          className="mini-progress-fill"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
       <button
         type="button"
         className="now-playing now-playing-trigger"
@@ -1035,7 +1115,12 @@ function BottomPlayer({
         </div>
         <div className="now-playing-info" aria-live="polite">
           <strong>{title}</strong>
-          <span>{isLoading ? `${artist} · Cargando…` : artist}</span>
+          <span>
+            {isLoading ? `${artist} · Cargando…` : artist}
+            {sleepRemainingSeconds !== null && (
+              <span className="mobile-sleep-badge"> · {Math.ceil(sleepRemainingSeconds / 60)}m</span>
+            )}
+          </span>
           {isCatalog && player.sourceKind === "offline" && (
             <span className="offline-badge">Disponible sin conexión</span>
           )}
@@ -1187,7 +1272,7 @@ function BottomPlayer({
         <button
           type="button"
           className={panelOpen ? "icon-button queue-toggle active-control" : "icon-button queue-toggle"}
-          aria-label="Mostrar cola y letras"
+          aria-label={panelOpen ? "Ocultar cola y letras" : "Mostrar cola y letras"}
           aria-expanded={panelOpen}
           onClick={onTogglePanel}
         >
@@ -1239,12 +1324,14 @@ export default function App() {
   const [expandedOpen, setExpandedOpen] = useState(false);
   const [equalizerOpen, setEqualizerOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const equalizer = useEqualizerStore();
   const offline = useOfflineStore();
   const auth = useAuthStore();
+  const player = usePlayerStore();
   const audiusPlayer = getAudiusPlayer();
   const localPlayer = getLocalFilePlayer();
   const coordinator = getPlaybackCoordinator();
@@ -1292,8 +1379,17 @@ export default function App() {
   }), []);
 
   useEffect(() => {
+    const onOpenHelp = (): void => setHelpOpen(true);
+    window.addEventListener(OPEN_HELP_EVENT, onOpenHelp);
+    return () => window.removeEventListener(OPEN_HELP_EVENT, onOpenHelp);
+  }, []);
+
+  useEffect(() => {
     const onQuestionKey = (event: KeyboardEvent): void => {
       if (event.key !== "?" || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (getOpenModalCount() > 0) {
         return;
       }
       const target = event.target as HTMLElement | null;
@@ -1419,6 +1515,17 @@ export default function App() {
     showToast(`Temporizador activado: ${minutes} min.`);
   };
 
+  const hasActiveTrack = (
+    player.track !== null
+    || audiusState.track !== null
+    || localState.track !== null
+  );
+  const shellClassName = [
+    "app-shell",
+    panelOpen ? "panel-visible" : "",
+    hasActiveTrack ? "" : "player-empty",
+  ].filter(Boolean).join(" ");
+
   return (
     <>
       <a href="#main-content" className="skip-link">
@@ -1428,7 +1535,7 @@ export default function App() {
         {routeTitle}
       </div>
       <div
-        className={panelOpen ? "app-shell panel-visible" : "app-shell"}
+        className={shellClassName}
         data-modal-inert-root=""
       >
         <nav className="sidebar" aria-label="Navegación principal">
@@ -1477,6 +1584,13 @@ export default function App() {
             <button
               type="button"
               className="sidebar-feedback-btn"
+              onClick={() => setHelpOpen(true)}
+            >
+              Ayuda y guía
+            </button>
+            <button
+              type="button"
+              className="sidebar-feedback-btn"
               onClick={() => setShortcutsOpen(true)}
             >
               Atajos de teclado
@@ -1495,31 +1609,53 @@ export default function App() {
           tabIndex={-1}
           className={panelOpen ? "main-content with-panel" : "main-content"}
         >
-          <div className="compact-utilities" aria-label="Accesos de cuenta y soporte">
+          <div className="compact-utilities" aria-label="Accesos de cuenta y ayuda">
             <RouteLink
-              href="/login"
+              href="/"
               navigate={navigate}
-              ariaCurrent={pathname === "/login" ? "page" : undefined}
-              className="compact-utility-link"
+              className="mobile-brand-link"
+              ariaLabel="SoundVault — Inicio"
             >
-              {auth.status === "authenticated" && auth.user
-                ? auth.user.displayName
-                : "Iniciar sesión"}
+              <span className="mobile-brand-mark" aria-hidden="true">
+                <SoundVaultLogo size={26} />
+              </span>
+              <span>SoundVault</span>
             </RouteLink>
-            <button
-              type="button"
-              className="compact-utility-link compact-utility-shortcuts"
-              onClick={() => setShortcutsOpen(true)}
-            >
-              Atajos
-            </button>
-            <button
-              type="button"
-              className="compact-utility-link"
-              onClick={() => setFeedbackOpen(true)}
-            >
-              Feedback y soporte
-            </button>
+            <div className="compact-utility-actions">
+              <RouteLink
+                href="/login"
+                navigate={navigate}
+                ariaCurrent={pathname === "/login" ? "page" : undefined}
+                className="compact-utility-link compact-utility-account"
+              >
+                {auth.status === "authenticated" && auth.user
+                  ? auth.user.displayName
+                  : "Cuenta"}
+              </RouteLink>
+              <button
+                type="button"
+                className="compact-utility-link"
+                aria-label="Abrir ayuda y guía rápida"
+                onClick={() => setHelpOpen(true)}
+              >
+                <IconHelpCircle size={16} />
+                <span>Ayuda</span>
+              </button>
+              <button
+                type="button"
+                className="compact-utility-link compact-utility-shortcuts"
+                onClick={() => setShortcutsOpen(true)}
+              >
+                Atajos
+              </button>
+              <button
+                type="button"
+                className="compact-utility-link"
+                onClick={() => setFeedbackOpen(true)}
+              >
+                Soporte
+              </button>
+            </div>
           </div>
           {!offline.isOnline && (
             <p className="network-banner" role="status">
@@ -1575,6 +1711,11 @@ export default function App() {
       <FeedbackModal
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
+      />
+      <HelpModal
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        onOpenFeedback={() => setFeedbackOpen(true)}
       />
       <ShortcutsModal
         open={shortcutsOpen}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { IconX } from "./Icons";
+import { IconHeartFilled } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 import type { PublicTrack } from "../schemas/track";
@@ -9,6 +9,7 @@ import { getAuthService } from "../services/auth-service";
 import { getFavoriteService } from "../services/favorite-service";
 import { useAuthStore } from "../stores/authStore";
 import { getFavoritesStore } from "../stores/favoritesStore";
+import { showToast } from "../stores/toastStore";
 
 export default function FavoritesView({
   navigate,
@@ -55,11 +56,32 @@ export default function FavoritesView({
     return () => controller.abort();
   }, [auth.status, retryKey]);
 
-  const removeFavorite = (trackId: string): void => {
+  const removeFavorite = (removedTrack: PublicTrack, removedIndex: number): void => {
     setError(null);
-    void getFavoriteService().remove(trackId).then(() => {
-      getFavoritesStore().markRemoved(trackId);
-      setTracks((current) => current.filter((track) => track.id !== trackId));
+    void getFavoriteService().remove(removedTrack.id).then(() => {
+      getFavoritesStore().markRemoved(removedTrack.id);
+      setTracks((current) => current.filter((track) => track.id !== removedTrack.id));
+      showToast(`Quitada de favoritos: ${removedTrack.title}`, {
+        action: {
+          label: "Deshacer",
+          onAction: () => {
+            void getFavoriteService().add(removedTrack.id).then(() => {
+              getFavoritesStore().markAdded(removedTrack.id);
+              setTracks((current) => {
+                if (current.some((track) => track.id === removedTrack.id)) {
+                  return current;
+                }
+                const next = [...current];
+                next.splice(Math.min(removedIndex, next.length), 0, removedTrack);
+                return next;
+              });
+              showToast(`Restaurada en favoritos: ${removedTrack.title}`);
+            }).catch(() => {
+              showToast("No se pudo restaurar el favorito.");
+            });
+          },
+        },
+      });
     }).catch((requestError: unknown) => {
       if (requestError instanceof ApiRequestError && requestError.status === 401) {
         getAuthService().markUnauthenticated();
@@ -137,7 +159,7 @@ export default function FavoritesView({
       {auth.status === "authenticated" && !loading && tracks.length > 0 && (
         <>
           <ul className="track-list" aria-label="Pistas favoritas">
-            {tracks.map((track) => (
+            {tracks.map((track, index) => (
               <TrackRow
                 key={track.id}
                 track={track}
@@ -147,11 +169,12 @@ export default function FavoritesView({
                 actions={(
                   <button
                     type="button"
-                    className="icon-button"
+                    className="icon-button active-control"
                     aria-label={`Quitar ${track.title} de favoritos`}
-                    onClick={() => removeFavorite(track.id)}
+                    aria-pressed="true"
+                    onClick={() => removeFavorite(track, index)}
                   >
-                    <IconX size={16} />
+                    <IconHeartFilled size={18} />
                   </button>
                 )}
               />

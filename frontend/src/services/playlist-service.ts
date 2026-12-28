@@ -105,6 +105,17 @@ export class PlaylistService {
     );
   }
 
+  async inviteMemberByEmail(
+    playlistId: string,
+    email: string,
+    role: Exclude<PlaylistRole, "OWNER" | "PUBLIC">,
+  ): Promise<void> {
+    await this.api.postVoid(
+      `/playlists/${encodeURIComponent(playlistId)}/members`,
+      { email, role },
+    );
+  }
+
   async removeMember(playlistId: string, userId: string): Promise<void> {
     await this.api.deleteVoid(
       `/playlists/${encodeURIComponent(playlistId)}/members/${encodeURIComponent(userId)}`,

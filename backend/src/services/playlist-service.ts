@@ -8,6 +8,7 @@ import type { CatalogQuery } from "../validators/catalog-schemas.js";
 import type {
   PlaylistAddTracks,
   PlaylistCreate,
+  PlaylistMemberInvite,
   PlaylistMemberUpdate,
   PlaylistOrder,
   PlaylistPatch,
@@ -206,6 +207,29 @@ export class PlaylistService {
     }
     if (!await this.repository.userExists(targetUserId)) {
       throw new HttpError(404, "NOT_FOUND", "Usuario no encontrado.");
+    }
+    await this.repository.setMemberRole(playlistId, targetUserId, input.role);
+  }
+
+  async inviteMemberByEmail(
+    playlistId: string,
+    userId: string,
+    input: PlaylistMemberInvite,
+  ): Promise<void> {
+    const { record } = await this.requireReadable(playlistId, userId);
+    if (record.ownerId !== userId) {
+      throw new HttpError(403, "FORBIDDEN", "Solo el propietario puede gestionar miembros.");
+    }
+    const targetUserId = await this.repository.findUserIdByEmail(input.email);
+    if (!targetUserId) {
+      throw new HttpError(
+        404,
+        "NOT_FOUND",
+        "No encontramos ninguna cuenta registrada con ese correo.",
+      );
+    }
+    if (targetUserId === record.ownerId) {
+      throw new HttpError(400, "VALIDATION_ERROR", "El propietario no puede añadirse como miembro.");
     }
     await this.repository.setMemberRole(playlistId, targetUserId, input.role);
   }

@@ -121,8 +121,15 @@ export function useAccessibleDialog({
       window.cancelAnimationFrame(frame);
       window.removeEventListener("keydown", handleKeyDown, true);
       popModalLayer(modalId);
-      if (previousFocus && document.body.contains(previousFocus)) {
+      const canRestore = previousFocus !== null
+        && document.body.contains(previousFocus)
+        && !previousFocus.matches(":disabled")
+        && previousFocus.getAttribute("aria-disabled") !== "true"
+        && previousFocus.offsetParent !== null;
+      if (canRestore) {
         previousFocus.focus();
+      } else {
+        document.getElementById("main-content")?.focus();
       }
     };
   }, [open, modalId]);

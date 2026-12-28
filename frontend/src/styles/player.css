@@ -1,5 +1,12 @@
 /* ---------- Side Panel ---------- */
 
+.side-panel-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  background: rgb(6 7 10 / 72%);
+}
+
 .side-panel {
   position: sticky;
   top: 0;
@@ -116,6 +123,30 @@
   backdrop-filter: var(--sv-glass-blur);
   -webkit-backdrop-filter: var(--sv-glass-blur);
   box-shadow: var(--sv-shadow-bar);
+}
+
+.mini-progress-bar {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: rgb(242 238 232 / 12%);
+  pointer-events: none;
+}
+
+.mini-progress-fill {
+  height: 100%;
+  background: var(--sv-accent);
+  transition: width 180ms linear;
+}
+
+.mobile-sleep-badge {
+  display: none;
+  color: var(--sv-accent-bright);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .now-playing {

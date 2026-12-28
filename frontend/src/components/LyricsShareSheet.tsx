@@ -121,11 +121,20 @@ export default function LyricsShareSheet({
   const dialogRef = useAccessibleDialog({ open, onClose });
 
   useEffect(() => {
-    if (!open) {
+    if (open) {
+      setSelectedIds(
+        lines
+          .filter((line) => !line.isInstrumental && line.text.trim().length > 0)
+          .slice(0, 2)
+          .map((line) => line.id),
+      );
+      setFeedback(null);
+      setBusy(false);
+    } else {
       setFeedback(null);
       setBusy(false);
     }
-  }, [open]);
+  }, [open, track.id, lines]);
 
   if (!open) {
     return null;

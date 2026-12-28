@@ -1,11 +1,23 @@
 import { useSyncExternalStore } from "react";
 
+export interface ToastAction {
+  label: string;
+  onAction: () => void;
+}
+
 export interface ToastItem {
   id: string;
   message: string;
+  action?: ToastAction;
+}
+
+export interface ShowToastOptions {
+  durationMs?: number;
+  action?: ToastAction;
 }
 
 export const DEFAULT_TOAST_DURATION_MS = 3200;
+export const ACTION_TOAST_DURATION_MS = 5000;
 const MAX_VISIBLE_TOASTS = 3;
 
 type ToastListener = () => void;
@@ -25,14 +37,22 @@ export class ToastStore {
     };
   };
 
-  showToast = (message: string, durationMs = DEFAULT_TOAST_DURATION_MS): string => {
+  showToast = (
+    message: string,
+    options?: number | ShowToastOptions,
+  ): string => {
     const text = message.trim();
     if (!text) {
       return "";
     }
+    const action = typeof options === "object" ? options.action : undefined;
+    const durationMs = typeof options === "number"
+      ? options
+      : (options?.durationMs ?? (action ? ACTION_TOAST_DURATION_MS : DEFAULT_TOAST_DURATION_MS));
     this.counter += 1;
     const id = `toast-${this.counter}`;
-    const nextItems = [...this.items, { id, message: text }];
+    const item: ToastItem = action ? { id, message: text, action } : { id, message: text };
+    const nextItems = [...this.items, item];
     while (nextItems.length > MAX_VISIBLE_TOASTS) {
       const removed = nextItems.shift();
       if (removed) {
@@ -113,8 +133,11 @@ export class ToastStore {
 
 export const toastStore = new ToastStore();
 
-export function showToast(message: string, durationMs = DEFAULT_TOAST_DURATION_MS): string {
-  return toastStore.showToast(message, durationMs);
+export function showToast(
+  message: string,
+  options?: number | ShowToastOptions,
+): string {
+  return toastStore.showToast(message, options);
 }
 
 export function dismissToast(id: string): void {

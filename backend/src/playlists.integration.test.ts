@@ -31,6 +31,7 @@ const playlistSchema = z.object({
 
 interface Session {
   id: string;
+  email: string;
   cookie: string;
 }
 
@@ -86,7 +87,7 @@ async function register(email: string): Promise<Session> {
   if (!sessionCookie) {
     throw new Error("Session cookie was not set.");
   }
-  const session = { id, cookie: sessionCookie.split(";")[0] };
+  const session = { id, email, cookie: sessionCookie.split(";")[0] };
   sessions.push(session);
   return session;
 }
@@ -352,6 +353,41 @@ describe("playlist routes and permissions", () => {
     expect(search.body.items).toEqual([
       expect.objectContaining({ type: "playlist", id: playlist.id, name }),
     ]);
+  });
+
+  it("invites playlist members by email with owner-only access and validation", async () => {
+    const [owner, editor, viewer] = sessions;
+    if (!owner || !editor || !viewer) {
+      throw new Error("User fixtures were not initialized.");
+    }
+    const playlist = await createPlaylist(owner, `Email Invite ${runId}`);
+
+    await expectMutation("post", `/api/playlists/${playlist.id}/members`, owner, 204, {
+      email: editor.email.toUpperCase(),
+      role: "EDITOR",
+    });
+
+    const members = await get(`/api/playlists/${playlist.id}/members`, owner).expect(200);
+    expect(members.body.items).toEqual([
+      expect.objectContaining({ userId: editor.id, role: "EDITOR" }),
+    ]);
+
+    await expectMutation("post", `/api/playlists/${playlist.id}/members`, owner, 404, {
+      email: `missing-${runId}@example.com`,
+      role: "VIEWER",
+    });
+
+    await expectMutation("post", `/api/playlists/${playlist.id}/members`, owner, 400, {
+      email: owner.email,
+      role: "EDITOR",
+    });
+
+    await expectMutation("post", `/api/playlists/${playlist.id}/members`, editor, 403, {
+      email: viewer.email,
+      role: "VIEWER",
+    });
+
+    await expectMutation("delete", `/api/playlists/${playlist.id}`, owner, 204);
   });
 });
 

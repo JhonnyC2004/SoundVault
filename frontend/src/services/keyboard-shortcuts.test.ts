@@ -72,4 +72,24 @@ describe("player keyboard shortcuts", () => {
     expect(handlePlayerShortcut(shortcutEvent(" ", { defaultPrevented: true }), actions)).toBe(false);
     expect(actions.togglePlayback).not.toHaveBeenCalled();
   });
+
+  it("does not hijack Space or vertical arrows when #main-content is focused", () => {
+    const actions = {
+      togglePlayback: vi.fn(),
+      seekBy: vi.fn(),
+      changeVolumeBy: vi.fn(),
+      toggleMute: vi.fn(),
+      cycleRepeatMode: vi.fn(),
+    };
+    const mainTarget = Object.assign(new EventTarget(), {
+      id: "main-content",
+      closest: () => null,
+    });
+
+    expect(handlePlayerShortcut(shortcutEvent(" ", { target: mainTarget }), actions)).toBe(false);
+    expect(handlePlayerShortcut(shortcutEvent("ArrowDown", { target: mainTarget }), actions)).toBe(false);
+    expect(handlePlayerShortcut(shortcutEvent("ArrowUp", { target: mainTarget }), actions)).toBe(false);
+    expect(actions.togglePlayback).not.toHaveBeenCalled();
+    expect(actions.changeVolumeBy).not.toHaveBeenCalled();
+  });
 });

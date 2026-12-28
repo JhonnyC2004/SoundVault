@@ -11,6 +11,7 @@ import { getFavoritesStore, useFavoritesStore } from "../stores/favoritesStore";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
 import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
+import ActionMenu, { type ActionMenuItem } from "./ActionMenu";
 import AddToPlaylistSheet from "./AddToPlaylistSheet";
 import {
   IconHeart,
@@ -69,6 +70,7 @@ function FavoriteAction({ track }: { track: PublicTrack }) {
 export default function TrackRow({
   track,
   actions,
+  extraMenuItems,
   navigate,
   showFavorite = true,
   showAddToPlaylist = true,
@@ -78,6 +80,7 @@ export default function TrackRow({
 }: {
   track: PublicTrack;
   actions?: ReactNode;
+  extraMenuItems?: readonly ActionMenuItem[];
   navigate?: (path: string) => void;
   showFavorite?: boolean;
   showAddToPlaylist?: boolean;
@@ -102,6 +105,30 @@ export default function TrackRow({
       showToast("No se pudo reproducir la pista.");
     });
   };
+
+  const menuItems: ActionMenuItem[] = [];
+  if (showAddToPlaylist && auth.status === "authenticated") {
+    menuItems.push({
+      id: "add-to-playlist",
+      label: "Añadir a una playlist",
+      icon: <IconListPlus size={16} />,
+      onSelect: () => setPlaylistSheetOpen(true),
+    });
+  }
+  if (showAddToQueue) {
+    menuItems.push({
+      id: "add-to-queue",
+      label: "Añadir a la cola",
+      icon: <IconPlus size={16} />,
+      onSelect: () => {
+        playerStore.addToQueue(track);
+        showToast(`Añadida a la cola: ${track.title}`);
+      },
+    });
+  }
+  if (extraMenuItems && extraMenuItems.length > 0) {
+    menuItems.push(...extraMenuItems);
+  }
 
   return (
     <li className={isCurrent ? "track-row is-current" : "track-row"} {...rowProps}>
@@ -168,36 +195,14 @@ export default function TrackRow({
       <span className="track-duration">{formatDuration(track.durationMs)}</span>
       <div className="track-actions">
         {showFavorite && <FavoriteAction track={track} />}
-        {showAddToPlaylist && auth.status === "authenticated" && (
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`Añadir ${track.title} a una playlist`}
-            title="Añadir a una playlist"
-            onClick={(event) => {
-              event.stopPropagation();
-              setPlaylistSheetOpen(true);
-            }}
-          >
-            <IconListPlus size={18} />
-          </button>
-        )}
         {showDownload && <OfflineDownloadButton track={track} />}
-        {showAddToQueue && (
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`Añadir ${track.title} a la cola`}
-            onClick={(event) => {
-              event.stopPropagation();
-              playerStore.addToQueue(track);
-              showToast(`Añadida a la cola: ${track.title}`);
-            }}
-          >
-            <IconPlus size={18} />
-          </button>
-        )}
         {actions}
+        {menuItems.length > 0 && (
+          <ActionMenu
+            label={`Más acciones para ${track.title}`}
+            items={menuItems}
+          />
+        )}
       </div>
       {playlistSheetOpen && (
         <AddToPlaylistSheet

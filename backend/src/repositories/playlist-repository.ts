@@ -317,6 +317,19 @@ export class PlaylistRepository {
     }));
   }
 
+  async findUserIdByEmail(email: string): Promise<string | null> {
+    const user = await prisma.user.findFirst({
+      where: {
+        email: {
+          equals: email.trim(),
+          mode: "insensitive",
+        },
+      },
+      select: { id: true },
+    });
+    return user?.id ?? null;
+  }
+
   async setMemberRole(
     playlistId: string,
     userId: string,

@@ -415,3 +415,23 @@ export function IconCheck(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function IconMoreHorizontal(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    </SvgIcon>
+  );
+}
+
+export function IconHelpCircle(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.4 9.5a2.7 2.7 0 0 1 5.1 1c0 1.8-2.5 2.3-2.5 3.8" />
+      <circle cx="12" cy="17.2" r="0.8" fill="currentColor" stroke="none" />
+    </SvgIcon>
+  );
+}

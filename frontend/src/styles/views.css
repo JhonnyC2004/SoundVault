@@ -875,6 +875,11 @@
   align-items: end;
 }
 
+.member-form-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .notice {
   margin: 16px 0;
 }
@@ -987,8 +992,8 @@ button.sleep-pill {
   flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0;
-  margin: auto -6px 0;
+  gap: 4px;
+  margin: auto 0 0;
 }
 
 .track-title-btn {
@@ -1156,6 +1161,10 @@ button.sleep-pill {
   margin-top: 4px;
   color: var(--sv-text-muted);
   font-size: 12px;
+}
+
+.field-hint.notice-error {
+  color: var(--sv-danger);
 }
 
 .feedback-count-ok {

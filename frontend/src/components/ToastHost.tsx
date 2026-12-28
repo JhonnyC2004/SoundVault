@@ -32,6 +32,19 @@ export default function ToastHost() {
           }}
         >
           <span className="toast-message">{toast.message}</span>
+          {toast.action && (
+            <button
+              type="button"
+              className="toast-action"
+              onClick={() => {
+                const callback = toast.action?.onAction;
+                dismissToast(toast.id);
+                callback?.();
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
           <button
             type="button"
             className="icon-button toast-close"

@@ -107,6 +107,18 @@ export class ApiClient {
     });
   }
 
+  async postVoid(path: string, body: unknown): Promise<void> {
+    const csrfToken = await this.getCsrfToken();
+    await this.requestVoid(path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
   async putVoid(path: string, body: unknown): Promise<void> {
     const csrfToken = await this.getCsrfToken();
     await this.requestVoid(path, {

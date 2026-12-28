@@ -1,3 +1,5 @@
+import { getOpenModalCount } from "../utils/modal-manager";
+
 export interface PlayerShortcutActions {
   togglePlayback(): void;
   seekBy(seconds: number): void;
@@ -16,19 +18,46 @@ export interface PlayerShortcutEvent {
   preventDefault(): void;
 }
 
-const editableSelector =
-  "button, a, input, textarea, select, [contenteditable='true'], [role='textbox'], [role='button'], [role='slider']";
+const blockedTargetSelector = [
+  "button",
+  "a",
+  "input",
+  "textarea",
+  "select",
+  "[contenteditable='true']",
+  "[role='textbox']",
+  "[role='button']",
+  "[role='slider']",
+  "[role='dialog']",
+  "[role='alertdialog']",
+  "[role='menu']",
+  "[role='menuitem']",
+  "[role='listbox']",
+  "[role='tablist']",
+  "[role='tab']",
+].join(", ");
 
-function isEditableTarget(target: EventTarget | null): boolean {
+function closestMatches(target: EventTarget | null, selector: string): boolean {
   if (!target) {
     return false;
   }
   if (typeof Element !== "undefined" && target instanceof Element) {
-    return Boolean(target.closest(editableSelector));
+    return Boolean(target.closest(selector));
   }
   return "closest" in target
     && typeof target.closest === "function"
-    && Boolean(target.closest(editableSelector));
+    && Boolean(target.closest(selector));
+}
+
+function isScrollableMainFocus(target: EventTarget | null, key: string): boolean {
+  if (key !== " " && key !== "ArrowUp" && key !== "ArrowDown") {
+    return false;
+  }
+  if (!target) {
+    return false;
+  }
+  const id = "id" in target && typeof target.id === "string" ? target.id : "";
+  return id === "main-content";
 }
 
 export function handlePlayerShortcut(
@@ -40,7 +69,9 @@ export function handlePlayerShortcut(
     || event.altKey
     || event.ctrlKey
     || event.metaKey
-    || isEditableTarget(event.target)
+    || getOpenModalCount() > 0
+    || closestMatches(event.target, blockedTargetSelector)
+    || isScrollableMainFocus(event.target, event.key)
   ) {
     return false;
   }

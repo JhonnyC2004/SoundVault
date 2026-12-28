@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_TOAST_DURATION_MS, ToastStore } from "./toastStore";
+import {
+  ACTION_TOAST_DURATION_MS,
+  DEFAULT_TOAST_DURATION_MS,
+  ToastStore,
+} from "./toastStore";
 
 describe("ToastStore", () => {
   beforeEach(() => {
@@ -88,6 +92,23 @@ describe("ToastStore", () => {
     ]);
 
     store.clearAll();
+    expect(store.getSnapshot()).toHaveLength(0);
+  });
+
+  it("supports an optional action button with extended default duration", () => {
+    const store = new ToastStore();
+    const onAction = vi.fn();
+
+    const id = store.showToast("Quitada de favoritos.", {
+      action: { label: "Deshacer", onAction },
+    });
+    expect(id).not.toBe("");
+    expect(store.getSnapshot()[0]?.action?.label).toBe("Deshacer");
+
+    vi.advanceTimersByTime(DEFAULT_TOAST_DURATION_MS);
+    expect(store.getSnapshot()).toHaveLength(1);
+
+    vi.advanceTimersByTime(ACTION_TOAST_DURATION_MS - DEFAULT_TOAST_DURATION_MS);
     expect(store.getSnapshot()).toHaveLength(0);
   });
 });

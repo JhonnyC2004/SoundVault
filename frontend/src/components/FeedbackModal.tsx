@@ -4,7 +4,8 @@ import { z } from "zod";
 
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { ApiRequestError, getApiClient } from "../services/api-client";
-import { IconCheck, IconX } from "./Icons";
+import { openHelpModal } from "./HelpModal";
+import { IconCheck, IconHelpCircle, IconX } from "./Icons";
 
 const FeedbackResponseSchema = z.object({
   ticketId: z.string().uuid(),
@@ -117,27 +118,20 @@ export default function FeedbackModal({
           </button>
         </header>
 
-        <details className="help-accordion">
-          <summary>Ayuda rápida: fuentes, offline y letras</summary>
-          <dl className="help-faq-list">
-            <dt>Fuentes de audio</dt>
-            <dd>
-              <strong>Catálogo SoundVault</strong> ofrece streaming, descargas offline verificadas, favoritos y letras.
-              {" "}<strong>Audius</strong> permite explorar y descargar MP3 autorizados por el artista.
-              {" "}<strong>Música local</strong> reproduce tus archivos MP3/FLAC/WAV junto a letras <code>.lrc</code> durante esta sesión.
-            </dd>
-            <dt>Descargas offline vs. Guardar MP3</dt>
-            <dd>
-              <strong>Descargas offline</strong> guarda copias verificadas dentro de la app para escuchar sin red.
-              {" "}<strong>Guardar MP3</strong> descarga el archivo directamente a la carpeta de descargas de tu dispositivo.
-            </dd>
-            <dt>Letras sincronizadas (.lrc / TTML)</dt>
-            <dd>
-              Usa el formato <code>[00:12.50] Verso</code> o adjunta un archivo <code>.lrc</code> con el mismo nombre que tu pista local.
-              Ajusta el desfase con <code>-0.1s</code> / <code>+0.1s</code>.
-            </dd>
-          </dl>
-        </details>
+        <div className="feedback-help-callout">
+          <IconHelpCircle size={17} />
+          <span>¿Dudas sobre fuentes, offline o letras?</span>
+          <button
+            type="button"
+            className="inline-help-link"
+            onClick={() => {
+              handleClose();
+              openHelpModal();
+            }}
+          >
+            Abrir guía rápida
+          </button>
+        </div>
 
         {ticketId ? (
           <div className="lyrics-empty">

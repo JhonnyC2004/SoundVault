@@ -6,6 +6,7 @@ import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
 import { showToast } from "../stores/toastStore";
 import { formatDownloadErrorCode } from "../utils/labels";
 import ConfirmDialog from "./ConfirmDialog";
+import { openHelpModal } from "./HelpModal";
 import TrackRow from "./TrackRow";
 
 type PendingConfirm = {
@@ -120,7 +121,10 @@ export default function DownloadsView({
       <h1 id="downloads-heading">Descargas offline</h1>
       <p className="section-description">
         Aquí aparecen tus pistas verificadas de SoundVault para escuchar sin conexión.
-        Los MP3 guardados desde Audius se guardan en tu dispositivo y tus archivos propios se abren en Música local.
+        Los MP3 guardados desde Audius se guardan en tu dispositivo y tus archivos propios se abren en Música local.{" "}
+        <button type="button" className="inline-help-link" onClick={openHelpModal}>
+          ¿Cómo funciona?
+        </button>
       </p>
       {offline.isCheckingConnection && <p role="status">Verificando conexión…</p>}
       {offline.error && <p className="notice notice-error" role="alert">{offline.error}</p>}

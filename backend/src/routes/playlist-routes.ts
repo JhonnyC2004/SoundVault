@@ -11,6 +11,7 @@ import { CatalogQuerySchema } from "../validators/catalog-schemas.js";
 import {
   PlaylistAddTracksSchema,
   PlaylistCreateSchema,
+  PlaylistMemberInviteSchema,
   PlaylistMemberParamsSchema,
   PlaylistMemberUpdateSchema,
   PlaylistOrderSchema,
@@ -94,6 +95,15 @@ export function createPlaylistRoutes(
     "/:playlistId/members",
     createRequiredAuthentication(authService),
     validateParams(PlaylistParamsSchema, controller.members),
+  );
+  router.post(
+    "/:playlistId/members",
+    createRequiredAuthentication(authService),
+    validateParamsAndBody(
+      PlaylistParamsSchema,
+      PlaylistMemberInviteSchema,
+      controller.inviteMember,
+    ),
   );
   router.put(
     "/:playlistId/members/:userId",

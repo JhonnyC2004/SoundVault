@@ -46,6 +46,7 @@ export default function LoginView({
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<"displayName" | "email" | "password" | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
   const handleLogout = (): void => {
@@ -65,25 +66,30 @@ export default function LoginView({
     const trimmedEmail = email.trim();
     const trimmedName = displayName.trim();
 
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+    if (mode === "register" && trimmedName.length === 0) {
+      setInvalidField("displayName");
+      setError("Introduce un nombre visible para tu perfil.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setInvalidField("email");
       setError("Introduce un correo electrónico válido.");
       return;
     }
     if (mode === "register" && password.length < 12) {
+      setInvalidField("password");
       setError("La contraseña debe tener al menos 12 caracteres.");
       return;
     }
     if (mode === "login" && password.length === 0) {
+      setInvalidField("password");
       setError("Introduce tu contraseña.");
-      return;
-    }
-    if (mode === "register" && trimmedName.length === 0) {
-      setError("Introduce un nombre visible para tu perfil.");
       return;
     }
 
     setBusy(true);
     setError(null);
+    setInvalidField(null);
     setStatus(null);
 
     const request = mode === "login"
@@ -103,20 +109,20 @@ export default function LoginView({
     }).finally(() => setBusy(false));
   };
 
-  const handleCopyUserId = (): void => {
-    const id = auth.user?.id;
-    if (!id) {
+  const handleCopyEmail = (): void => {
+    const value = auth.user?.email;
+    if (!value) {
       return;
     }
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(id).then(() => {
-        showToast("Identificador copiado.");
+      void navigator.clipboard.writeText(value).then(() => {
+        showToast("Correo copiado.");
       }).catch(() => {
-        setError("No se pudo copiar automáticamente. Selecciona el identificador y cópialo manualmente.");
+        setError("No se pudo copiar automáticamente. Selecciona tu correo y cópialo manualmente.");
       });
       return;
     }
-    setError("Tu navegador no permite copiar automáticamente. Selecciona el identificador y cópialo manualmente.");
+    setError("Tu navegador no permite copiar automáticamente. Selecciona tu correo y cópialo manualmente.");
   };
 
   if (auth.status === "authenticated" && auth.user) {
@@ -130,22 +136,22 @@ export default function LoginView({
         </div>
         <h1 id="account-heading">Tu cuenta</h1>
         <p className="section-description">
-          Has iniciado sesión como <strong>{auth.user.displayName}</strong> ({auth.user.email}).
+          Has iniciado sesión como <strong>{auth.user.displayName}</strong>.
         </p>
         <div className="account-id-card">
-          <span className="account-id-label">ID de usuario (UUID)</span>
+          <span className="account-id-label">Correo para invitaciones</span>
           <div className="account-id-row">
-            <code className="account-id-value">{auth.user.id}</code>
+            <code className="account-id-value">{auth.user.email}</code>
             <button
               type="button"
               className="button button-secondary"
-              onClick={handleCopyUserId}
+              onClick={handleCopyEmail}
             >
-              Copiar ID
+              Copiar correo
             </button>
           </div>
           <small className="field-hint">
-            Comparte este identificador para que te inviten a playlists colaborativas.
+            Comparte este correo para que te inviten a playlists colaborativas.
           </small>
         </div>
         {status && <p className="notice" role="status">{status}</p>}
@@ -200,6 +206,8 @@ export default function LoginView({
         onKeyDown={(event) => handleTabListKeyDown(event, AUTH_TABS, mode, (next) => {
           setMode(next);
           setError(null);
+          setStatus(null);
+          setInvalidField(null);
         })}
       >
         <button
@@ -213,6 +221,8 @@ export default function LoginView({
           onClick={() => {
             setMode("login");
             setError(null);
+            setStatus(null);
+            setInvalidField(null);
           }}
         >
           Iniciar sesión
@@ -228,6 +238,8 @@ export default function LoginView({
           onClick={() => {
             setMode("register");
             setError(null);
+            setStatus(null);
+            setInvalidField(null);
           }}
         >
           Crear cuenta
@@ -249,9 +261,15 @@ export default function LoginView({
                 autoComplete="name"
                 maxLength={80}
                 required
+                aria-invalid={invalidField === "displayName" ? "true" : undefined}
                 placeholder="Cómo aparecerás en playlists"
                 value={displayName}
-                onChange={(event) => setDisplayName(event.currentTarget.value)}
+                onChange={(event) => {
+                  setDisplayName(event.currentTarget.value);
+                  if (invalidField === "displayName") {
+                    setInvalidField(null);
+                  }
+                }}
               />
             </label>
           )}
@@ -263,9 +281,15 @@ export default function LoginView({
               autoComplete="email"
               maxLength={254}
               required
+              aria-invalid={invalidField === "email" ? "true" : undefined}
               placeholder="tu@correo.com"
               value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
+              onChange={(event) => {
+                setEmail(event.currentTarget.value);
+                if (invalidField === "email") {
+                  setInvalidField(null);
+                }
+              }}
             />
           </label>
           <label htmlFor="auth-password">
@@ -278,10 +302,16 @@ export default function LoginView({
                 minLength={mode === "register" ? 12 : undefined}
                 maxLength={128}
                 required
+                aria-invalid={invalidField === "password" ? "true" : undefined}
                 aria-describedby={mode === "register" ? "auth-password-hint" : undefined}
                 placeholder={mode === "register" ? "Mínimo 12 caracteres" : "Tu contraseña"}
                 value={password}
-                onChange={(event) => setPassword(event.currentTarget.value)}
+                onChange={(event) => {
+                  setPassword(event.currentTarget.value);
+                  if (invalidField === "password") {
+                    setInvalidField(null);
+                  }
+                }}
               />
               <button
                 type="button"

@@ -6,6 +6,7 @@ import type { CatalogQuery } from "../validators/catalog-schemas.js";
 import type {
   PlaylistAddTracks,
   PlaylistCreate,
+  PlaylistMemberInvite,
   PlaylistMemberUpdate,
   PlaylistOrder,
   PlaylistParams,
@@ -126,6 +127,18 @@ export function createPlaylistController(service: PlaylistService) {
       await service.setMemberRole(
         input.params.playlistId,
         input.params.userId,
+        authenticatedUserId(response),
+        input.body,
+      );
+      response.status(204).end();
+    },
+    inviteMember: async (
+      input: { params: PlaylistParams; body: PlaylistMemberInvite },
+      _request: Request,
+      response: Response,
+    ): Promise<void> => {
+      await service.inviteMemberByEmail(
+        input.params.playlistId,
         authenticatedUserId(response),
         input.body,
       );

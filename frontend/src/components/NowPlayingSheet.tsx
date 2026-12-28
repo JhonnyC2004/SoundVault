@@ -558,7 +558,18 @@ export default function NowPlayingSheet({
                       type="button"
                       className="icon-button"
                       aria-label={`Quitar ${item.title} de la cola`}
-                      onClick={() => audiusPlayer.removeFromQueue(item.id)}
+                      onClick={() => {
+                        audiusPlayer.removeFromQueue(item.id);
+                        showToast(`Quitada de la cola: ${item.title}`, {
+                          action: {
+                            label: "Deshacer",
+                            onAction: () => {
+                              audiusPlayer.addToQueue(item);
+                              showToast(`Restaurada en la cola: ${item.title}`);
+                            },
+                          },
+                        });
+                      }}
                     >
                       <IconX size={16} />
                     </button>
@@ -694,7 +705,18 @@ export default function NowPlayingSheet({
                       className="icon-button"
                       aria-label={`Quitar ${entry.track.title} de la cola`}
                       onClick={() => {
-                        void playerStore.removeFromQueue(entry.entryId).catch((error: unknown) => {
+                        const removedTrack = entry.track;
+                        void playerStore.removeFromQueue(entry.entryId).then(() => {
+                          showToast(`Quitada de la cola: ${removedTrack.title}`, {
+                            action: {
+                              label: "Deshacer",
+                              onAction: () => {
+                                playerStore.addToQueue(removedTrack);
+                                showToast(`Restaurada en la cola: ${removedTrack.title}`);
+                              },
+                            },
+                          });
+                        }).catch((error: unknown) => {
                           console.error("Queue update failed.", error);
                           showToast("No se pudo actualizar la cola.");
                         });

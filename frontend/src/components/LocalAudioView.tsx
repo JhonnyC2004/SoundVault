@@ -13,6 +13,7 @@ import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { baseNameWithoutExt, parseId3v2Buffer } from "../utils/local-metadata";
 import ConfirmDialog from "./ConfirmDialog";
+import { openHelpModal } from "./HelpModal";
 import {
   IconDisc,
   IconFolder,
@@ -139,7 +140,10 @@ export default function LocalAudioView({
       <h1 id="local-audio-heading">Música local</h1>
       <p className="section-description">
         Abre archivos de audio (MP3, FLAC, WAV, M4A, OGG) junto con letras sincronizadas <code>.lrc</code> opcionales del mismo nombre.
-        Leemos título, artista, álbum y portada en tu navegador, y la reproducción continúa mientras navegas.
+        Leemos título, artista, álbum y portada en tu navegador, y la reproducción continúa mientras navegas.{" "}
+        <button type="button" className="inline-help-link" onClick={openHelpModal}>
+          ¿Cómo adjuntar letras?
+        </button>
       </p>
 
       <div className="form-actions local-actions">
