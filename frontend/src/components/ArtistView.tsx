@@ -108,7 +108,9 @@ function ArtistViewContent({
             Reintentar
           </button>
         </div>
-        <RouteLink href="/" navigate={navigate}>Volver al inicio</RouteLink>
+        <RouteLink href="/" navigate={navigate} className="button button-secondary">
+          Volver al inicio
+        </RouteLink>
       </section>
     );
   }
@@ -120,8 +122,19 @@ function ArtistViewContent({
     "--hero-accent": palette.accent,
   } as CSSProperties;
 
+  const goBack = (): void => {
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      navigate("/");
+    }
+  };
+
   return (
     <section aria-labelledby="artist-heading">
+      <button type="button" className="button button-ghost button-sm back-nav-btn" onClick={goBack}>
+        ← Volver
+      </button>
       <header className="hero-banner" style={heroStyle}>
         <div className="hero-copy">
           <p className="eyebrow">{offlineMode ? "Artista · Offline" : "Artista"}</p>

@@ -89,7 +89,7 @@ export default function ActionMenu({
       return undefined;
     }
 
-    const handlePointerDown = (event: MouseEvent): void => {
+    const handlePointerDown = (event: PointerEvent): void => {
       const target = event.target as Node | null;
       if (
         menuRef.current?.contains(target)
@@ -124,12 +124,12 @@ export default function ActionMenu({
       setOpen(false);
     };
 
-    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("pointerdown", handlePointerDown);
     window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("resize", handleResize);
     window.addEventListener("scroll", handleScroll, true);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("scroll", handleScroll, true);

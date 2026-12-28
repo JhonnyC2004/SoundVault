@@ -167,7 +167,7 @@ export default function LyricsEditorSheet({
               <button
                 type="button"
                 className="inline-help-link"
-                onClick={openHelpModal}
+                onClick={() => openHelpModal("lyrics")}
               >
                 Ver guía de formatos
               </button>

@@ -1,4 +1,4 @@
-import { getOpenModalCount } from "../utils/modal-manager";
+import { arePlayerShortcutsBlocked } from "../utils/modal-manager";
 
 export interface PlayerShortcutActions {
   togglePlayback(): void;
@@ -6,6 +6,9 @@ export interface PlayerShortcutActions {
   changeVolumeBy(amount: number): void;
   toggleMute(): void;
   cycleRepeatMode(): void;
+  nextTrack?(): void;
+  previousTrack?(): void;
+  focusSearch?(): void;
 }
 
 export interface PlayerShortcutEvent {
@@ -28,7 +31,6 @@ const blockedTargetSelector = [
   "[role='textbox']",
   "[role='button']",
   "[role='slider']",
-  "[role='dialog']",
   "[role='alertdialog']",
   "[role='menu']",
   "[role='menuitem']",
@@ -69,7 +71,7 @@ export function handlePlayerShortcut(
     || event.altKey
     || event.ctrlKey
     || event.metaKey
-    || getOpenModalCount() > 0
+    || arePlayerShortcutsBlocked()
     || closestMatches(event.target, blockedTargetSelector)
     || isScrollableMainFocus(event.target, event.key)
   ) {
@@ -99,6 +101,26 @@ export function handlePlayerShortcut(
     case "l":
     case "L":
       actions.cycleRepeatMode();
+      break;
+    case "n":
+    case "N":
+      if (!actions.nextTrack) {
+        return false;
+      }
+      actions.nextTrack();
+      break;
+    case "p":
+    case "P":
+      if (!actions.previousTrack) {
+        return false;
+      }
+      actions.previousTrack();
+      break;
+    case "/":
+      if (!actions.focusSearch) {
+        return false;
+      }
+      actions.focusSearch();
       break;
     default:
       return false;

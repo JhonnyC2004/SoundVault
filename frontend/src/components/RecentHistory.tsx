@@ -53,6 +53,10 @@ export default function RecentHistory({
     return () => controller.abort();
   }, [auth.status, player.historyRevision]);
 
+  const dedupedItems = items.filter((item, index) => (
+    index === 0 || items[index - 1]?.track.id !== item.track.id
+  ));
+
   return (
     <section className="recent-section" aria-labelledby="recent-heading">
       <div className="collection-heading">
@@ -82,13 +86,13 @@ export default function RecentHistory({
         </div>
       )}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {auth.status === "authenticated" && !loading && !error && items.length === 0 && (
+      {auth.status === "authenticated" && !loading && !error && dedupedItems.length === 0 && (
         <p className="empty-state">Todavía no has reproducido ninguna pista.</p>
       )}
-      {auth.status === "authenticated" && !loading && items.length > 0 && (
+      {auth.status === "authenticated" && !loading && dedupedItems.length > 0 && (
         <>
           <ul className="track-list" aria-label="Pistas reproducidas recientemente">
-            {(expanded ? items : items.slice(0, INITIAL_VISIBLE_HISTORY)).map((item) => (
+            {(expanded ? dedupedItems : dedupedItems.slice(0, INITIAL_VISIBLE_HISTORY)).map((item) => (
               <TrackRow
                 key={item.id}
                 track={item.track}
@@ -97,7 +101,7 @@ export default function RecentHistory({
               />
             ))}
           </ul>
-          {items.length > INITIAL_VISIBLE_HISTORY && (
+          {dedupedItems.length > INITIAL_VISIBLE_HISTORY && (
             <div className="recent-expand-row">
               <button
                 type="button"
@@ -107,7 +111,7 @@ export default function RecentHistory({
               >
                 {expanded
                   ? "Mostrar menos"
-                  : `Ver más (${items.length - INITIAL_VISIBLE_HISTORY})`}
+                  : `Ver más (${dedupedItems.length - INITIAL_VISIBLE_HISTORY})`}
               </button>
             </div>
           )}

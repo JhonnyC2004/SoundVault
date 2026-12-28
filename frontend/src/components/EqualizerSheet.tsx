@@ -16,6 +16,7 @@ import {
 } from "../audio/crossfade";
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { equalizerStore, useEqualizerStore } from "../stores/equalizerStore";
+import { showToast } from "../stores/toastStore";
 import { IconRotateCcw, IconSliders, IconX } from "./Icons";
 
 function formatDb(value: number): string {
@@ -37,6 +38,30 @@ export default function EqualizerSheet({
   const updateCrossfade = (next: CrossfadeSettings): void => {
     setCrossfade(next);
     saveCrossfadeSettings(next);
+  };
+
+  const handleReset = (): void => {
+    const previous = {
+      enabled: eq.enabled,
+      presetId: eq.presetId,
+      gains: [...eq.gains],
+      preampDb: eq.preampDb,
+    };
+    equalizerStore.reset();
+    showToast("Ecualizador restablecido.", {
+      action: {
+        label: "Deshacer",
+        onAction: () => {
+          equalizerStore.setEnabled(previous.enabled);
+          if (previous.presetId !== "custom") {
+            equalizerStore.selectPreset(previous.presetId);
+          }
+          previous.gains.forEach((gain, index) => equalizerStore.setBandGain(index, gain));
+          equalizerStore.setPreamp(previous.preampDb);
+          showToast("Ajustes del ecualizador restaurados.");
+        },
+      },
+    });
   };
 
   if (!open) {
@@ -69,7 +94,8 @@ export default function EqualizerSheet({
               type="button"
               className="icon-button"
               aria-label="Restablecer ecualizador"
-              onClick={() => equalizerStore.reset()}
+              title="Restablecer ecualizador"
+              onClick={handleReset}
             >
               <IconRotateCcw size={18} />
             </button>
@@ -86,7 +112,7 @@ export default function EqualizerSheet({
 
         <div className="eq-enable-row">
           <span className="eq-enable-label">
-            {eq.enabled ? "Ecualización activa" : "Bypass (sin modificar)"}
+            {eq.enabled ? "Ecualización activa" : "Desactivado (sonido original)"}
           </span>
           <button
             type="button"
@@ -131,6 +157,7 @@ export default function EqualizerSheet({
                     type="range"
                     aria-label={`Banda ${band.label}`}
                     aria-orientation="vertical"
+                    aria-valuetext={formatDb(gain)}
                     disabled={!eq.enabled}
                     min={EQ_MIN_GAIN_DB}
                     max={EQ_MAX_GAIN_DB}
@@ -153,6 +180,7 @@ export default function EqualizerSheet({
           <input
             id="eq-preamp-slider"
             type="range"
+            aria-valuetext={formatDb(eq.preampDb)}
             disabled={!eq.enabled}
             min={EQ_MIN_PREAMP_DB}
             max={EQ_MAX_PREAMP_DB}
@@ -186,6 +214,7 @@ export default function EqualizerSheet({
             <input
               type="range"
               aria-label="Duración del fundido suave en segundos"
+              aria-valuetext={`${crossfade.durationSeconds} segundos`}
               min={1}
               max={12}
               step={1}

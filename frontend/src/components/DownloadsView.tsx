@@ -53,6 +53,7 @@ export default function DownloadsView({
 }) {
   const offline = useOfflineStore();
   const [catalogTracks, setCatalogTracks] = useState<PublicTrack[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [persistenceMessage, setPersistenceMessage] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
@@ -61,9 +62,11 @@ export default function DownloadsView({
 
   useEffect(() => {
     const controller = new AbortController();
+    setCatalogLoading(true);
     void getCatalogService().listTracks(controller.signal).then((tracks) => {
       setCatalogTracks(tracks);
       setCatalogError(null);
+      setCatalogLoading(false);
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) {
         setCatalogTracks(getOfflineStore().getSnapshot().tracks
@@ -72,6 +75,7 @@ export default function DownloadsView({
         setCatalogError(offline.isOnline
           ? "No se pudo cargar el catálogo de descargas."
           : null);
+        setCatalogLoading(false);
         console.error("Download catalog request failed.", error);
       }
     });
@@ -85,7 +89,7 @@ export default function DownloadsView({
         ? "Este navegador no permite solicitar almacenamiento persistente."
         : persisted
           ? "El navegador conservará los datos offline mientras sea posible."
-          : "El navegador no concedió almacenamiento persistente; puede desalojar datos.");
+          : "El navegador no concedió almacenamiento persistente; podría liberar este espacio si el dispositivo se queda sin almacenamiento.");
     }).catch((error: unknown) => {
       setPersistenceMessage("No se pudo solicitar almacenamiento persistente.");
       console.error("Persistent storage request failed.", error);
@@ -122,7 +126,7 @@ export default function DownloadsView({
       <p className="section-description">
         Aquí aparecen tus pistas verificadas de SoundVault para escuchar sin conexión.
         Los MP3 guardados desde Audius se guardan en tu dispositivo y tus archivos propios se abren en Música local.{" "}
-        <button type="button" className="inline-help-link" onClick={openHelpModal}>
+        <button type="button" className="inline-help-link" onClick={() => openHelpModal("offline")}>
           ¿Cómo funciona?
         </button>
       </p>
@@ -354,12 +358,18 @@ export default function DownloadsView({
       <div className="collection-heading">
         <h2>Descargar pistas autorizadas</h2>
       </div>
-      {candidates.length === 0 && !catalogError && (
+      {catalogLoading && (
+        <div className="skeleton-list" role="status" aria-label="Cargando pistas descargables">
+          <div className="skeleton-row" />
+          <div className="skeleton-row" />
+        </div>
+      )}
+      {!catalogLoading && candidates.length === 0 && !catalogError && (
         <p role="status">
           {normalizedFilter ? "No hay pistas del catálogo que coincidan con tu filtro." : "No hay pistas adicionales disponibles para descargar."}
         </p>
       )}
-      {candidates.length > 0 && (
+      {!catalogLoading && candidates.length > 0 && (
         <ul className="track-list" aria-label="Pistas que se pueden descargar">
           {candidates.map((track) => (
             <TrackRow key={track.id} track={track} navigate={navigate} showAddToQueue />

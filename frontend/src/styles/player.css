@@ -218,6 +218,18 @@
   background: #fff;
 }
 
+.play-button[aria-busy="true"],
+.sheet-play-btn[aria-busy="true"] {
+  outline: 2px solid var(--sv-accent);
+  outline-offset: 2px;
+  animation: sv-busy-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes sv-busy-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.65; }
+}
+
 .progress-controls {
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr) 38px;

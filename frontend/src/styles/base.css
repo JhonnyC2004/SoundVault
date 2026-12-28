@@ -351,6 +351,11 @@ a {
   white-space: nowrap;
 }
 
+.back-nav-btn {
+  margin-bottom: 12px;
+  padding-left: 6px;
+}
+
 .status-feedback {
   margin: 4px 0 0;
   color: var(--sv-text-muted);
@@ -857,6 +862,11 @@ a {
   border: 1px solid var(--sv-border);
   border-radius: var(--sv-radius-sm);
   background: var(--sv-bg-elevated);
+}
+
+.help-guide-card.is-highlighted {
+  border-color: var(--sv-accent);
+  background: var(--sv-accent-soft);
 }
 
 .help-guide-card dt {

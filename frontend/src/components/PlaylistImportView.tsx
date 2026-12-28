@@ -12,14 +12,32 @@ import { useAuthStore } from "../stores/authStore";
 import { IconCheck, IconUpload } from "./Icons";
 import RouteLink from "./RouteLink";
 
+const IMPORT_DRAFT_KEY = "sv.importDraft";
+
+function loadImportDraft(): { playlistName: string; rawText: string } {
+  try {
+    const raw = window.sessionStorage.getItem(IMPORT_DRAFT_KEY);
+    if (!raw) {
+      return { playlistName: "Lista importada", rawText: "" };
+    }
+    const parsed = JSON.parse(raw) as { playlistName?: unknown; rawText?: unknown };
+    return {
+      playlistName: typeof parsed.playlistName === "string" ? parsed.playlistName : "Lista importada",
+      rawText: typeof parsed.rawText === "string" ? parsed.rawText : "",
+    };
+  } catch {
+    return { playlistName: "Lista importada", rawText: "" };
+  }
+}
+
 export default function PlaylistImportView({
   navigate,
 }: {
   navigate: (path: string) => void;
 }) {
   const auth = useAuthStore();
-  const [rawText, setRawText] = useState("");
-  const [playlistName, setPlaylistName] = useState("Lista importada");
+  const [rawText, setRawText] = useState(() => loadImportDraft().rawText);
+  const [playlistName, setPlaylistName] = useState(() => loadImportDraft().playlistName);
   const [results, setResults] = useState<TrackMatchResult[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -27,6 +45,7 @@ export default function PlaylistImportView({
 
   const handleFile = (event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) {
       return;
     }
@@ -94,7 +113,19 @@ export default function PlaylistImportView({
       {auth.status !== "authenticated" && (
         <p className="notice" role="status">
           Puedes buscar coincidencias sin iniciar sesión; para guardar la playlist necesitarás tu cuenta.{" "}
-          <RouteLink href="/login" navigate={navigate}>Iniciar sesión</RouteLink>
+          <RouteLink
+            href="/login?next=/import"
+            navigate={(path) => {
+              try {
+                window.sessionStorage.setItem(IMPORT_DRAFT_KEY, JSON.stringify({ playlistName, rawText }));
+              } catch {
+                // Ignore storage quota errors.
+              }
+              navigate(path);
+            }}
+          >
+            Iniciar sesión
+          </RouteLink>
         </p>
       )}
 

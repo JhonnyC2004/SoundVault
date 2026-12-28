@@ -6,9 +6,11 @@ import { IconX } from "./Icons";
 const SHORTCUTS = [
   { keys: "Espacio", label: "Reproducir o pausar el reproductor activo" },
   { keys: "← / →", label: "Retroceder o avanzar 5 segundos" },
+  { keys: "N / P", label: "Pista siguiente o anterior" },
   { keys: "↑ / ↓", label: "Subir o bajar volumen" },
   { keys: "M", label: "Silenciar o activar sonido" },
   { keys: "L", label: "Cambiar modo de repetición (Catálogo)" },
+  { keys: "/", label: "Ir a Buscar y enfocar el buscador" },
   { keys: "Alt + ↑ / ↓", label: "Reordenar pista seleccionada en playlist" },
   { keys: "Esc", label: "Cerrar la ventana o menú superior" },
   { keys: "?", label: "Abrir esta guía de atajos" },

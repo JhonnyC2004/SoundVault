@@ -182,6 +182,7 @@ export default function FavoritesView({
           </ul>
           {nextCursor && (
             <button
+              type="button"
               className="button button-secondary load-more"
               disabled={loadingMore}
               onClick={loadMore}

@@ -11,15 +11,13 @@ import ActionMenu from "./components/ActionMenu";
 import AddToPlaylistSheet from "./components/AddToPlaylistSheet";
 import AlbumView from "./components/AlbumView";
 import ArtistView from "./components/ArtistView";
-import ConfirmDialog from "./components/ConfirmDialog";
 import DiscoverSection from "./components/DiscoverSection";
 import DownloadsView from "./components/DownloadsView";
 import EqualizerSheet from "./components/EqualizerSheet";
 import FavoritesView from "./components/FavoritesView";
 import FeedbackModal from "./components/FeedbackModal";
-import HelpModal, { OPEN_HELP_EVENT } from "./components/HelpModal";
+import HelpModal, { OPEN_HELP_EVENT, type HelpTopic } from "./components/HelpModal";
 import {
-  IconChevronDown,
   IconChevronUp,
   IconDisc,
   IconDownload,
@@ -56,6 +54,7 @@ import LyricsView from "./components/LyricsView";
 import NowPlayingSheet from "./components/NowPlayingSheet";
 import PlaylistImportView from "./components/PlaylistImportView";
 import { LibraryView, PlaylistDetailView } from "./components/PlaylistViews";
+import QueueList from "./components/QueueList";
 import RecentHistory from "./components/RecentHistory";
 import RouteLink from "./components/RouteLink";
 import SearchView from "./components/SearchView";
@@ -104,9 +103,12 @@ function usePathname(): [string, (path: string) => void] {
   }, []);
 
   const navigate = (path: string): void => {
-    if (path !== window.location.pathname) {
-      window.history.pushState(null, "", path);
-      setPathname(path);
+    const resolved = new URL(path, window.location.origin);
+    const nextRelative = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+    const currentRelative = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextRelative !== currentRelative) {
+      window.history.pushState(null, "", nextRelative);
+      setPathname(resolved.pathname);
       window.scrollTo({ top: 0, behavior: "auto" });
     }
   };
@@ -577,12 +579,10 @@ function QueuePanel({
   localState: LocalPlayerState;
 }) {
   const player = usePlayerStore();
-  const audiusPlayer = getAudiusPlayer();
   const localPlayer = getLocalFilePlayer();
   const isCompactPanel = useIsCompactPanel();
   const drawerRef = useAccessibleDialog({ open: isCompactPanel, onClose });
   const [tab, setTab] = useState<SidePanelTab>("queue");
-  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const resolvedSource = resolveActiveSource(
     activeSource,
@@ -593,36 +593,6 @@ function QueuePanel({
   );
   const isAudius = resolvedSource === "audius";
   const isLocal = resolvedSource === "local";
-  const currentQueueLength = isAudius
-    ? audius.queue.length
-    : isLocal
-      ? local.tracks.length
-      : player.queue.length;
-
-  const executeClearQueue = (): void => {
-    setConfirmClearOpen(false);
-    if (isAudius) {
-      audiusPlayer.clearQueue();
-      onQueueCleared("audius");
-      showToast("Cola de Audius vaciada.");
-    } else if (isLocal) {
-      localPlayer.clearQueue();
-      onQueueCleared("local");
-      showToast("Lista local vaciada.");
-    } else {
-      playerStore.clearQueue();
-      onQueueCleared("catalog");
-      showToast("Cola vaciada.");
-    }
-  };
-
-  const requestClearQueue = (): void => {
-    if (currentQueueLength >= 2) {
-      setConfirmClearOpen(true);
-    } else {
-      executeClearQueue();
-    }
-  };
 
   const panelContent = (
     <aside
@@ -676,228 +646,12 @@ function QueuePanel({
           aria-labelledby="panel-tab-queue"
           className="queue-content"
         >
-          {isAudius ? (
-            <>
-              <div className="queue-panel-header">
-                <h2>Siguiente en Audius ({audius.queue.length})</h2>
-                {audius.queue.length > 0 && (
-                  <button
-                    type="button"
-                    className="button button-ghost button-sm"
-                    onClick={requestClearQueue}
-                  >
-                    Vaciar cola
-                  </button>
-                )}
-              </div>
-              {audius.queue.length === 0 && <p className="empty-state">La cola está vacía.</p>}
-              <ol className="queue-list">
-                {audius.queue.map((item, index) => (
-                  <li
-                    className={index === audius.currentIndex ? "queue-entry current" : "queue-entry"}
-                    key={item.id}
-                  >
-                    <button
-                      type="button"
-                      className="queue-track"
-                      aria-current={index === audius.currentIndex ? "true" : undefined}
-                      onClick={() => audiusPlayer.playFromQueue(audius.queue, index)}
-                    >
-                      <strong>{item.title}</strong>
-                      <span>{item.artist}</span>
-                    </button>
-                    <div className="queue-actions">
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Mover ${item.title} arriba`}
-                        disabled={index === 0}
-                        onClick={() => audiusPlayer.moveQueueEntry(index, index - 1)}
-                      >
-                        <IconChevronUp size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Mover ${item.title} abajo`}
-                        disabled={index === audius.queue.length - 1}
-                        onClick={() => audiusPlayer.moveQueueEntry(index, index + 1)}
-                      >
-                        <IconChevronDown size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Quitar ${item.title} de la cola`}
-                        onClick={() => {
-                          audiusPlayer.removeFromQueue(item.id);
-                          showToast(`Quitada de la cola: ${item.title}`, {
-                            action: {
-                              label: "Deshacer",
-                              onAction: () => {
-                                audiusPlayer.addToQueue(item);
-                                showToast(`Restaurada en la cola: ${item.title}`);
-                              },
-                            },
-                          });
-                        }}
-                      >
-                        <IconX size={16} />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </>
-          ) : isLocal ? (
-            <>
-              <div className="queue-panel-header">
-                <h2>Lista local ({local.tracks.length})</h2>
-                {local.tracks.length > 0 && (
-                  <button
-                    type="button"
-                    className="button button-ghost button-sm"
-                    onClick={requestClearQueue}
-                  >
-                    Vaciar cola
-                  </button>
-                )}
-              </div>
-              {local.tracks.length === 0 && <p className="empty-state">La lista local está vacía.</p>}
-              <ol className="queue-list">
-                {local.tracks.map((item, index) => (
-                  <li
-                    className={item.id === local.activeTrackId ? "queue-entry current" : "queue-entry"}
-                    key={item.id}
-                  >
-                    <button
-                      type="button"
-                      className="queue-track"
-                      aria-current={item.id === local.activeTrackId ? "true" : undefined}
-                      onClick={() => localPlayer.playTrack(item)}
-                    >
-                      <strong>{item.title}</strong>
-                      <span>{item.artist}</span>
-                    </button>
-                    <div className="queue-actions">
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Mover ${item.title} arriba`}
-                        disabled={index === 0}
-                        onClick={() => localPlayer.moveTrack(index, index - 1)}
-                      >
-                        <IconChevronUp size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Mover ${item.title} abajo`}
-                        disabled={index === local.tracks.length - 1}
-                        onClick={() => localPlayer.moveTrack(index, index + 1)}
-                      >
-                        <IconChevronDown size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Quitar ${item.title} de la lista`}
-                        onClick={() => {
-                          localPlayer.removeTrack(item.id);
-                          showToast(`Quitada de la lista local: ${item.title}`);
-                        }}
-                      >
-                        <IconX size={16} />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </>
-          ) : (
-            <>
-              <div className="queue-panel-header">
-                <h2>Siguiente en la cola</h2>
-                {player.queue.length > 0 && (
-                  <button
-                    type="button"
-                    className="button button-ghost button-sm"
-                    onClick={requestClearQueue}
-                  >
-                    Vaciar cola
-                  </button>
-                )}
-              </div>
-              {player.queue.length === 0 && <p className="empty-state">La cola está vacía.</p>}
-              <ol className="queue-list">
-                {player.queue.map((entry, index) => (
-                  <li
-                    className={entry.entryId === player.currentEntryId ? "queue-entry current" : "queue-entry"}
-                    key={entry.entryId}
-                  >
-                    <button
-                      type="button"
-                      className="queue-track"
-                      aria-current={entry.entryId === player.currentEntryId ? "true" : undefined}
-                      onClick={() => {
-                        void playerStore.playEntry(entry.entryId).catch((error: unknown) => {
-                          console.error("Queue playback failed.", error);
-                          showToast("No se pudo reproducir la pista de la cola.");
-                        });
-                      }}
-                    >
-                      <strong>{entry.track.title}</strong>
-                      <span>{entry.track.artist.name}</span>
-                    </button>
-                    <div className="queue-actions">
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Mover ${entry.track.title} arriba`}
-                        disabled={index === 0}
-                        onClick={() => playerStore.moveQueueEntry(entry.entryId, index - 1)}
-                      >
-                        <IconChevronUp size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Mover ${entry.track.title} abajo`}
-                        disabled={index === player.queue.length - 1}
-                        onClick={() => playerStore.moveQueueEntry(entry.entryId, index + 1)}
-                      >
-                        <IconChevronDown size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={`Quitar ${entry.track.title} de la cola`}
-                        onClick={() => {
-                          const removedTrack = entry.track;
-                          void playerStore.removeFromQueue(entry.entryId).then(() => {
-                            showToast(`Quitada de la cola: ${removedTrack.title}`, {
-                              action: {
-                                label: "Deshacer",
-                                onAction: () => {
-                                  playerStore.addToQueue(removedTrack);
-                                  showToast(`Restaurada en la cola: ${removedTrack.title}`);
-                                },
-                              },
-                            });
-                          }).catch((error: unknown) => {
-                            console.error("Queue update failed.", error);
-                            showToast("No se pudo actualizar la cola.");
-                          });
-                        }}
-                      >
-                        <IconX size={16} />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
+          <QueueList
+            source={resolvedSource}
+            audius={audius}
+            local={local}
+            onQueueCleared={onQueueCleared}
+          />
         </div>
       ) : (
         <div
@@ -937,15 +691,6 @@ function QueuePanel({
           )}
         </div>
       )}
-      <ConfirmDialog
-        open={confirmClearOpen}
-        title="¿Vaciar la cola?"
-        message={`Se quitarán las ${currentQueueLength} pistas de la cola actual y se detendrá la reproducción.`}
-        confirmLabel="Vaciar cola"
-        danger
-        onConfirm={executeClearQueue}
-        onCancel={() => setConfirmClearOpen(false)}
-      />
     </aside>
   );
 
@@ -1194,6 +939,7 @@ function BottomPlayer({
           <input
             type="range"
             aria-label="Progreso de reproducción"
+            aria-valuetext={`${formatTime(currentTime)} de ${formatTime(duration)}`}
             disabled={!hasActiveTrack}
             min="0"
             max={Math.max(duration, 0.1)}
@@ -1303,6 +1049,7 @@ function BottomPlayer({
           className="volume-control"
           type="range"
           aria-label="Volumen"
+          aria-valuetext={`${Math.round((muted ? 0 : volume) * 100)} %`}
           min="0"
           max="1"
           step="0.05"
@@ -1330,6 +1077,7 @@ export default function App() {
   const [equalizerOpen, setEqualizerOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [helpTopic, setHelpTopic] = useState<HelpTopic | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [sleepEndAt, setSleepEndAt] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -1381,10 +1129,25 @@ export default function App() {
     changeVolumeBy: (amount) => getPlaybackCoordinator().changeVolumeBy(amount),
     toggleMute: () => getPlaybackCoordinator().toggleMute(),
     cycleRepeatMode: () => getPlaybackCoordinator().cycleRepeatMode(),
+    nextTrack: () => getPlaybackCoordinator().nextTrack(),
+    previousTrack: () => getPlaybackCoordinator().previousTrack(),
+    focusSearch: () => {
+      if (window.location.pathname !== "/search") {
+        window.history.pushState(null, "", "/search");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }
+      window.requestAnimationFrame(() => {
+        document.querySelector<HTMLInputElement>("#main-content input[type='search']")?.focus();
+      });
+    },
   }), []);
 
   useEffect(() => {
-    const onOpenHelp = (): void => setHelpOpen(true);
+    const onOpenHelp = (event: Event): void => {
+      const detail = (event as CustomEvent<HelpTopic | undefined>).detail ?? null;
+      setHelpTopic(detail);
+      setHelpOpen(true);
+    };
     window.addEventListener(OPEN_HELP_EVENT, onOpenHelp);
     return () => window.removeEventListener(OPEN_HELP_EVENT, onOpenHelp);
   }, []);
@@ -1719,7 +1482,11 @@ export default function App() {
       />
       <HelpModal
         open={helpOpen}
-        onClose={() => setHelpOpen(false)}
+        topic={helpTopic}
+        onClose={() => {
+          setHelpOpen(false);
+          setHelpTopic(null);
+        }}
         onOpenFeedback={() => setFeedbackOpen(true)}
       />
       <ShortcutsModal

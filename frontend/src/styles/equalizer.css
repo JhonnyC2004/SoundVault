@@ -12,6 +12,10 @@
   -webkit-backdrop-filter: blur(10px);
 }
 
+.help-backdrop {
+  z-index: 150;
+}
+
 .confirm-backdrop {
   z-index: 160;
 }

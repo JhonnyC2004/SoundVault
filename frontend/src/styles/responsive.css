@@ -13,15 +13,12 @@
 /* ---------- Touch target minimum floor (44x44 px) ---------- */
 
 .layout-toggle-btn,
-.queue-actions .icon-button,
-.lyrics-tool-icon {
+.queue-actions .icon-button {
   min-width: 44px;
   min-height: 44px;
 }
 
 .sleep-menu-option,
-.lyrics-chip-btn,
-.lyrics-lang-select,
 .sheet-mode-tab,
 .share-line-option,
 .eq-preset-pill,
@@ -32,6 +29,18 @@
 .audius-play-chip,
 .audius-dl-btn {
   min-height: 44px;
+}
+
+@media (pointer: coarse), (max-width: 1000px) {
+  .lyrics-tool-icon {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .lyrics-chip-btn,
+  .lyrics-lang-select {
+    min-height: 44px;
+  }
 }
 
 .recent-chip-remove {
@@ -164,9 +173,9 @@
   }
 
   .bottom-player {
-    grid-template-columns: minmax(150px, 1fr) minmax(240px, 1.4fr) auto;
-    gap: 12px;
-    padding: 10px 16px;
+    grid-template-columns: minmax(120px, 1fr) minmax(220px, 1.35fr) auto;
+    gap: 10px;
+    padding: 10px 14px;
   }
 
   .volume-control {
@@ -503,7 +512,7 @@
   }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .compact-utilities {
     flex-wrap: wrap;
     gap: 4px 8px;
@@ -512,7 +521,9 @@
   .compact-utility-actions {
     margin-left: auto;
   }
+}
 
+@media (max-width: 380px) {
   .catalog-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;

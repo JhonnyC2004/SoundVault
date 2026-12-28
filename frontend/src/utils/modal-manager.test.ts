@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  arePlayerShortcutsBlocked,
   getOpenModalCount,
   isTopModalLayer,
   popModalLayer,
@@ -90,5 +91,21 @@ describe("modal-manager", () => {
     popModalLayer("base-el");
     expect(bgRoot.hasAttribute("inert")).toBe(false);
     expect(dataset.modalOpen).toBeUndefined();
+  });
+
+  it("allows player shortcuts only when the topmost modal opts in", () => {
+    expect(arePlayerShortcutsBlocked()).toBe(false);
+
+    pushModalLayer("now-playing", null, { allowPlayerShortcuts: true });
+    expect(arePlayerShortcutsBlocked()).toBe(false);
+
+    pushModalLayer("child-form", null, { allowPlayerShortcuts: false });
+    expect(arePlayerShortcutsBlocked()).toBe(true);
+
+    popModalLayer("child-form");
+    expect(arePlayerShortcutsBlocked()).toBe(false);
+
+    popModalLayer("now-playing");
+    expect(arePlayerShortcutsBlocked()).toBe(false);
   });
 });

@@ -16,12 +16,21 @@ const FOCUSABLE_SELECTOR = [
 ].join(", ");
 
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+  const modalFocusable = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
     .filter((element) => (
       !element.hasAttribute("inert")
       && element.getAttribute("aria-hidden") !== "true"
       && element.offsetParent !== null
     ));
+  const toastHost = document.querySelector<HTMLElement>(".toast-host");
+  const toastActions = toastHost
+    ? Array.from(toastHost.querySelectorAll<HTMLElement>(".toast-action, .toast-close"))
+      .filter((element) => (
+        !element.hasAttribute("inert")
+        && element.offsetParent !== null
+      ))
+    : [];
+  return [...modalFocusable, ...toastActions];
 }
 
 export interface AccessibleDialogOptions {
@@ -32,6 +41,11 @@ export interface AccessibleDialogOptions {
    * Return true if the Escape key was consumed and the dialog should remain open.
    */
   onEscapeIntercept?: () => boolean;
+  /**
+   * When true, global player transport shortcuts remain active while this layer is topmost
+   * (e.g. NowPlayingSheet). Child modals pushed on top still block shortcuts.
+   */
+  allowPlayerShortcuts?: boolean;
 }
 
 /**
@@ -42,6 +56,7 @@ export function useAccessibleDialog({
   open,
   onClose,
   onEscapeIntercept,
+  allowPlayerShortcuts = false,
 }: AccessibleDialogOptions): RefObject<HTMLDivElement | null> {
   const modalId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -59,7 +74,7 @@ export function useAccessibleDialog({
       ? document.activeElement
       : null;
 
-    pushModalLayer(modalId, containerRef.current);
+    pushModalLayer(modalId, containerRef.current, { allowPlayerShortcuts });
 
     const frame = window.requestAnimationFrame(() => {
       const container = containerRef.current;
@@ -104,11 +119,11 @@ export function useAccessibleDialog({
         const active = document.activeElement;
 
         if (event.shiftKey) {
-          if (active === first || !container.contains(active)) {
+          if (active === first || !focusable.includes(active as HTMLElement)) {
             event.preventDefault();
             last.focus();
           }
-        } else if (active === last || !container.contains(active)) {
+        } else if (active === last || !focusable.includes(active as HTMLElement)) {
           event.preventDefault();
           first.focus();
         }
@@ -132,7 +147,7 @@ export function useAccessibleDialog({
         document.getElementById("main-content")?.focus();
       }
     };
-  }, [open, modalId]);
+  }, [open, modalId, allowPlayerShortcuts]);
 
   return containerRef;
 }

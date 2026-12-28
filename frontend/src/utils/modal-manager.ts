@@ -1,6 +1,11 @@
 interface ModalLayerEntry {
   id: string;
   element: HTMLElement | null;
+  allowPlayerShortcuts: boolean;
+}
+
+export interface ModalLayerOptions {
+  allowPlayerShortcuts?: boolean;
 }
 
 const modalStack: ModalLayerEntry[] = [];
@@ -45,12 +50,18 @@ function syncBackgroundInert(): void {
   }
 }
 
-export function pushModalLayer(id: string, element: HTMLElement | null = null): void {
+export function pushModalLayer(
+  id: string,
+  element: HTMLElement | null = null,
+  options: ModalLayerOptions = {},
+): void {
+  const allowPlayerShortcuts = Boolean(options.allowPlayerShortcuts);
   const existing = modalStack.find((entry) => entry.id === id);
   if (existing) {
     existing.element = element;
+    existing.allowPlayerShortcuts = allowPlayerShortcuts;
   } else {
-    modalStack.push({ id, element });
+    modalStack.push({ id, element, allowPlayerShortcuts });
   }
   syncBackgroundInert();
 }
@@ -78,4 +89,11 @@ export function isTopModalLayer(id: string): boolean {
 
 export function getOpenModalCount(): number {
   return modalStack.length;
+}
+
+export function arePlayerShortcutsBlocked(): boolean {
+  if (modalStack.length === 0) {
+    return false;
+  }
+  return !modalStack[modalStack.length - 1]?.allowPlayerShortcuts;
 }

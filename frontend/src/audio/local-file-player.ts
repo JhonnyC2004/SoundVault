@@ -55,6 +55,7 @@ function revokeTrackUrls(track: LocalAudioTrack): void {
 export class LocalFilePlayerService {
   private audio: HTMLAudioElement | null = null;
   private readonly listeners = new Set<Listener>();
+  private readonly pendingRevokes = new Map<string, ReturnType<typeof setTimeout>>();
   private lastNonzeroVolume = 1;
   private fadeMultiplier = 1;
   private state: LocalPlayerState = {
@@ -115,12 +116,26 @@ export class LocalFilePlayerService {
     this.update({ tracks, track: activeTrack });
   }
 
-  removeTrack(trackId: string): void {
+  removeTrack(trackId: string, deferRevoke = false): void {
     const target = this.state.tracks.find((item) => item.id === trackId);
     if (!target) {
       return;
     }
-    revokeTrackUrls(target);
+    if (deferRevoke) {
+      const existingTimer = this.pendingRevokes.get(trackId);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+      }
+      const timer = setTimeout(() => {
+        this.pendingRevokes.delete(trackId);
+        if (!this.state.tracks.some((item) => item.id === trackId)) {
+          revokeTrackUrls(target);
+        }
+      }, 6500);
+      this.pendingRevokes.set(trackId, timer);
+    } else {
+      revokeTrackUrls(target);
+    }
     const tracks = this.state.tracks.filter((item) => item.id !== trackId);
     const wasActive = this.state.activeTrackId === trackId
       || this.state.track?.id === trackId;
@@ -129,6 +144,23 @@ export class LocalFilePlayerService {
       this.stop();
       return;
     }
+    this.update({ tracks });
+  }
+
+  restoreTrack(track: LocalAudioTrack, index?: number): void {
+    const pendingTimer = this.pendingRevokes.get(track.id);
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      this.pendingRevokes.delete(track.id);
+    }
+    if (this.state.tracks.some((item) => item.id === track.id)) {
+      return;
+    }
+    const tracks = [...this.state.tracks];
+    const targetIndex = typeof index === "number"
+      ? Math.max(0, Math.min(index, tracks.length))
+      : tracks.length;
+    tracks.splice(targetIndex, 0, track);
     this.update({ tracks });
   }
 

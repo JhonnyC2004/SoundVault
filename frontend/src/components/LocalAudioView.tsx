@@ -141,6 +141,9 @@ export default function LocalAudioView({
         ? "LRC"
         : "PLAIN";
       player.attachLyricToTrack(targetId, text, format);
+      showToast("Letras adjuntadas a la pista activa.");
+    }).catch(() => {
+      showToast("No se pudo leer el archivo de letras.");
     });
   };
 
@@ -160,7 +163,7 @@ export default function LocalAudioView({
       <p className="section-description">
         Abre archivos de audio (MP3, FLAC, WAV, M4A, OGG) junto con letras sincronizadas <code>.lrc</code> opcionales del mismo nombre.
         Leemos título, artista, álbum y portada en tu navegador, y la reproducción continúa mientras navegas.{" "}
-        <button type="button" className="inline-help-link" onClick={openHelpModal}>
+        <button type="button" className="inline-help-link" onClick={() => openHelpModal("lyrics")}>
           ¿Cómo adjuntar letras?
         </button>
       </p>
@@ -254,7 +257,7 @@ export default function LocalAudioView({
         </p>
       ) : (
         <ul className="track-list" aria-label="Archivos de audio locales">
-          {tracks.map((track) => {
+          {tracks.map((track, index) => {
             const isCurrent = state.activeTrackId === track.id;
             const isPlayingCurrent = isCurrent && state.isPlaying;
             return (
@@ -302,8 +305,16 @@ export default function LocalAudioView({
                     className="icon-button"
                     aria-label={`Quitar ${track.title} de la lista local`}
                     onClick={() => {
-                      player.removeTrack(track.id);
-                      showToast(`Quitada de la lista local: ${track.title}`);
+                      player.removeTrack(track.id, true);
+                      showToast(`Quitada de la lista local: ${track.title}`, {
+                        action: {
+                          label: "Deshacer",
+                          onAction: () => {
+                            player.restoreTrack(track, index);
+                            showToast(`Restaurada en lista local: ${track.title}`);
+                          },
+                        },
+                      });
                     }}
                   >
                     <IconX size={16} />

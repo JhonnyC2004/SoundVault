@@ -1,26 +1,42 @@
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { IconHelpCircle, IconX } from "./Icons";
 
+export type HelpTopic = "sources" | "offline" | "lyrics" | "playlists" | "controls";
+
 export const OPEN_HELP_EVENT = "sv:open-help";
 
-export function openHelpModal(): void {
+export function openHelpModal(topic?: HelpTopic): void {
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(OPEN_HELP_EVENT));
+    window.dispatchEvent(new CustomEvent<HelpTopic | undefined>(OPEN_HELP_EVENT, { detail: topic }));
   }
 }
 
 export default function HelpModal({
   open,
+  topic,
   onClose,
   onOpenFeedback,
 }: {
   open: boolean;
+  topic?: HelpTopic | null;
   onClose: () => void;
   onOpenFeedback?: () => void;
 }) {
   const dialogRef = useAccessibleDialog({ open, onClose });
+  const topicRefs = useRef<Partial<Record<HelpTopic, HTMLDivElement | null>>>({});
+
+  useEffect(() => {
+    if (!open || !topic) {
+      return;
+    }
+    const target = topicRefs.current[topic];
+    if (target && typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({ block: "nearest" });
+    }
+  }, [open, topic]);
 
   if (!open) {
     return null;
@@ -28,7 +44,7 @@ export default function HelpModal({
 
   return createPortal(
     <div
-      className="eq-backdrop"
+      className="eq-backdrop help-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="help-dialog-title"
@@ -58,7 +74,10 @@ export default function HelpModal({
         </header>
 
         <dl className="help-guide-list">
-          <div className="help-guide-card">
+          <div
+            ref={(el) => { topicRefs.current.sources = el; }}
+            className={topic === "sources" ? "help-guide-card is-highlighted" : "help-guide-card"}
+          >
             <dt>Fuentes de audio</dt>
             <dd>
               <strong>Catálogo SoundVault</strong> incluye streaming, descargas offline verificadas, favoritos, playlists y letras sincronizadas.
@@ -66,26 +85,38 @@ export default function HelpModal({
               {" "}<strong>Música local</strong> reproduce tus propios archivos (MP3, FLAC, WAV, M4A, OGG) directamente en el navegador.
             </dd>
           </div>
-          <div className="help-guide-card">
+          <div
+            ref={(el) => { topicRefs.current.offline = el; }}
+            className={topic === "offline" ? "help-guide-card is-highlighted" : "help-guide-card"}
+          >
             <dt>Descargas offline vs. Guardar MP3</dt>
             <dd>
-              <strong>Descargas offline</strong> guarda copias verificadas dentro de la app para escuchar sin conexión. Usa <em>Proteger descargas offline</em> para pedir al navegador que no borre tu bóveda automáticamente.
+              <strong>Descargas offline</strong> guarda copias verificadas dentro de la app para escuchar sin conexión. Usa <em>Proteger descargas offline</em> para pedir al navegador que no libere tu bóveda automáticamente.
               {" "}<strong>Guardar MP3</strong> en Audius descarga el archivo directamente a la carpeta de descargas de tu dispositivo.
             </dd>
           </div>
-          <div className="help-guide-card">
+          <div
+            ref={(el) => { topicRefs.current.lyrics = el; }}
+            className={topic === "lyrics" ? "help-guide-card is-highlighted" : "help-guide-card"}
+          >
             <dt>Letras sincronizadas (.lrc y TTML)</dt>
             <dd>
               En el editor usa <code>[00:12.50] Verso</code> para LRC o etiquetas TTML por palabra. En Música local, selecciona un archivo <code>.lrc</code> con el mismo nombre o usa <em>Adjuntar .lrc</em>. Ajusta el desfase en tiempo real con <code>-0.1s</code> / <code>+0.1s</code>.
             </dd>
           </div>
-          <div className="help-guide-card">
+          <div
+            ref={(el) => { topicRefs.current.playlists = el; }}
+            className={topic === "playlists" ? "help-guide-card is-highlighted" : "help-guide-card"}
+          >
             <dt>Playlists colaborativas y menú contextual</dt>
             <dd>
-              Invita colaboradores escribiendo su <strong>correo electrónico</strong> en la pestaña <em>Miembros</em> con rol Lector o Editor. Usa el botón <code>⋯</code> en cada pista o tarjeta para añadir a playlists, enviar a la cola o reordenar pistas.
+              Invita colaboradores escribiendo su <strong>correo electrónico</strong> en la pestaña <em>Miembros</em> con rol Lector o Editor. Usa el botón <code>⋯</code> en pistas del catálogo, playlists y cola para añadir a playlists, enviar a la cola o reordenar.
             </dd>
           </div>
-          <div className="help-guide-card">
+          <div
+            ref={(el) => { topicRefs.current.controls = el; }}
+            className={topic === "controls" ? "help-guide-card is-highlighted" : "help-guide-card"}
+          >
             <dt>Gestos en móvil y atajos de escritorio</dt>
             <dd>
               En el reproductor expandido, desliza hacia abajo para minimizar o desliza izquierda/derecha sobre la portada para cambiar de pista. En escritorio, pulsa <code>?</code> para ver los atajos de teclado.

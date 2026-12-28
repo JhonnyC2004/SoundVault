@@ -96,7 +96,9 @@ function AlbumViewContent({
             Reintentar
           </button>
         </div>
-        <RouteLink href="/" navigate={navigate}>Volver al inicio</RouteLink>
+        <RouteLink href="/" navigate={navigate} className="button button-secondary">
+          Volver al inicio
+        </RouteLink>
       </section>
     );
   }
@@ -110,8 +112,19 @@ function AlbumViewContent({
     "--hero-accent": palette.accent,
   } as CSSProperties;
 
+  const goBack = (): void => {
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      navigate("/");
+    }
+  };
+
   return (
     <section aria-labelledby="album-heading">
+      <button type="button" className="button button-ghost button-sm back-nav-btn" onClick={goBack}>
+        ← Volver
+      </button>
       <header className="hero-banner hero-album" style={heroStyle}>
         <div
           className="hero-album-cover"

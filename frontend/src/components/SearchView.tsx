@@ -373,7 +373,7 @@ export default function SearchView({
         {source === "audius"
           ? "Streaming abierto de Audius. Los archivos descargables se guardan como MP3 en tu dispositivo, aparte de la bóveda offline verificada."
           : "Catálogo autorizado de SoundVault con descargas offline verificadas dentro de la app. Para archivos propios, abre Música local en Biblioteca."}{" "}
-        <button type="button" className="inline-help-link" onClick={openHelpModal}>
+        <button type="button" className="inline-help-link" onClick={() => openHelpModal("sources")}>
           ¿Cómo funcionan las fuentes?
         </button>
       </p>

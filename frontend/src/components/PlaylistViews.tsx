@@ -80,15 +80,26 @@ export function LibraryView({
   const [creating, setCreating] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [confirmDiscardCreate, setConfirmDiscardCreate] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+
+  const requestCloseCreate = (): void => {
+    if (creating) {
+      return;
+    }
+    if (name.trim().length > 0 || description.trim().length > 0) {
+      setConfirmDiscardCreate(true);
+      return;
+    }
+    setCreateOpen(false);
+    setCreateError(null);
+  };
+
   const createDialogRef = useAccessibleDialog({
     open: createOpen,
-    onClose: () => {
-      setCreateOpen(false);
-      setCreateError(null);
-    },
+    onClose: requestCloseCreate,
   });
 
   useEffect(() => {
@@ -278,7 +289,7 @@ export function LibraryView({
           aria-labelledby="create-playlist-title"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
-              setCreateOpen(false);
+              requestCloseCreate();
             }
           }}
         >
@@ -292,7 +303,7 @@ export function LibraryView({
                 type="button"
                 className="icon-button"
                 aria-label="Cerrar creación de playlist"
-                onClick={() => setCreateOpen(false)}
+                onClick={requestCloseCreate}
               >
                 <IconX size={20} />
               </button>
@@ -347,16 +358,26 @@ export function LibraryView({
                 <button
                   type="button"
                   className="button button-secondary"
-                  onClick={() => {
-                    setCreateOpen(false);
-                    setCreateError(null);
-                  }}
+                  onClick={requestCloseCreate}
                 >
                   Cancelar
                 </button>
               </div>
             </form>
           </div>
+          <ConfirmDialog
+            open={confirmDiscardCreate}
+            title="¿Descartar nueva playlist?"
+            message="Tienes datos sin guardar. Si cierras ahora, se perderá lo escrito."
+            confirmLabel="Descartar"
+            danger
+            onCancel={() => setConfirmDiscardCreate(false)}
+            onConfirm={() => {
+              setConfirmDiscardCreate(false);
+              setCreateOpen(false);
+              setCreateError(null);
+            }}
+          />
         </div>,
         document.body,
       )}
@@ -428,7 +449,7 @@ export function PlaylistDetailView({
             }
           } catch (catalogError: unknown) {
             if (!controller.signal.aborted) {
-              setError(messageFromError(catalogError, "No se pudo cargar el catálogo de pistas."));
+              setTracksError(messageFromError(catalogError, "No se pudo cargar el catálogo de pistas."));
             }
           }
           const result = await getPlaylistService().listMembers(
@@ -669,8 +690,10 @@ export function PlaylistDetailView({
   const playlistProgress = playlist ? offline.playlistProgress[playlist.id] : undefined;
 
   return (
-    <section aria-labelledby="playlist-heading">
-      <RouteLink href="/library" navigate={navigate}>← Biblioteca</RouteLink>
+    <section aria-labelledby={playlist ? "playlist-heading" : undefined}>
+      <RouteLink href="/library" navigate={navigate} className="button button-ghost button-sm back-nav-btn">
+        ← Biblioteca
+      </RouteLink>
       {loading && <p role="status">Cargando playlist…</p>}
       {error && (
         <div className="notice notice-error notice-with-action" role="alert">
@@ -895,7 +918,11 @@ export function PlaylistDetailView({
           </p>
           {tracks.length === 0 && <p className="empty-state">Esta playlist todavía no tiene pistas.</p>}
           {tracks.length > 0 && (
-            <ul className="track-list playlist-track-list" aria-label="Pistas de la playlist">
+            <ul
+              className="track-list playlist-track-list"
+              aria-label="Pistas de la playlist"
+              aria-describedby={canEdit ? "reorder-help" : undefined}
+            >
               {tracks.map(({ track }, index) => (
                 <TrackRow
                   key={track.id}

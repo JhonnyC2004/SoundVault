@@ -54,6 +54,7 @@ function FavoriteAction({ track }: { track: PublicTrack }) {
   return (
     <>
       <button
+        type="button"
         className={isFavorite ? "icon-button active-control" : "icon-button"}
         aria-label={isFavorite ? `Quitar ${track.title} de favoritos` : `Añadir ${track.title} a favoritos`}
         aria-pressed={isFavorite}

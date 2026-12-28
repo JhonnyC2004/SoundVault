@@ -76,8 +76,8 @@
 .lyric-translation {
   display: block;
   margin-top: 3px;
-  color: rgb(255 255 255 / 62%);
-  font-size: 0.62em;
+  color: rgb(242 238 232 / 80%);
+  font-size: max(13px, 0.64em);
   font-weight: 500;
   letter-spacing: 0;
   text-shadow: none;
@@ -127,7 +127,7 @@
 }
 
 .lyric-line.is-past {
-  color: rgb(242 238 232 / 54%);
+  color: rgb(242 238 232 / 68%);
 }
 
 .lyric-line.is-active {

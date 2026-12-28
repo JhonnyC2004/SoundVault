@@ -92,4 +92,24 @@ describe("player keyboard shortcuts", () => {
     expect(actions.togglePlayback).not.toHaveBeenCalled();
     expect(actions.changeVolumeBy).not.toHaveBeenCalled();
   });
+
+  it("supports next, previous, and search focus shortcuts", () => {
+    const actions = {
+      togglePlayback: vi.fn(),
+      seekBy: vi.fn(),
+      changeVolumeBy: vi.fn(),
+      toggleMute: vi.fn(),
+      cycleRepeatMode: vi.fn(),
+      nextTrack: vi.fn(),
+      previousTrack: vi.fn(),
+      focusSearch: vi.fn(),
+    };
+
+    expect(handlePlayerShortcut(shortcutEvent("n"), actions)).toBe(true);
+    expect(handlePlayerShortcut(shortcutEvent("P"), actions)).toBe(true);
+    expect(handlePlayerShortcut(shortcutEvent("/"), actions)).toBe(true);
+    expect(actions.nextTrack).toHaveBeenCalledTimes(1);
+    expect(actions.previousTrack).toHaveBeenCalledTimes(1);
+    expect(actions.focusSearch).toHaveBeenCalledTimes(1);
+  });
 });

@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 
 import type { PublicTrack } from "../schemas/track";
 import { getCatalogService, type DiscoverResponse } from "../services/catalog-service";
-import { playerStore } from "../stores/playerStore";
+import { playerStore, usePlayerStore } from "../stores/playerStore";
 import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { formatIsoDateEs } from "../utils/labels";
-import { IconDisc, IconPlay, IconRadio } from "./Icons";
+import { IconDisc, IconPause, IconPlay, IconRadio } from "./Icons";
 import RouteLink from "./RouteLink";
 
 function MixRow({
@@ -20,6 +20,7 @@ function MixRow({
   tracks: PublicTrack[];
   navigate: (path: string) => void;
 }) {
+  const player = usePlayerStore();
   if (tracks.length === 0) {
     return null;
   }
@@ -41,7 +42,7 @@ function MixRow({
           <p className="eyebrow">{eyebrow}</p>
           <h2>{title}</h2>
         </div>
-        <button className="button button-secondary discover-play-all" onClick={playMix}>
+        <button type="button" className="button button-secondary discover-play-all" onClick={playMix}>
           <IconPlay size={15} />
           <span>Reproducir</span>
         </button>
@@ -49,8 +50,10 @@ function MixRow({
       <div className="discover-strip">
         {tracks.slice(0, 8).map((track) => {
           const palette = deriveAmbientPalette(track.album?.title ?? track.artist.name ?? track.title);
+          const isCurrent = player.track?.id === track.id;
+          const isPlayingCurrent = isCurrent && player.isPlaying;
           return (
-            <article key={track.id} className="discover-card">
+            <article key={track.id} className={isCurrent ? "discover-card is-current" : "discover-card"}>
                 <div
                   className="discover-card-cover"
                   style={{
@@ -65,15 +68,19 @@ function MixRow({
                   <button
                     type="button"
                     className="catalog-card-play"
-                    aria-label={`Reproducir ${track.title}`}
+                    aria-label={isPlayingCurrent ? `Pausar ${track.title}` : `Reproducir ${track.title}`}
                     onClick={() => {
+                      if (isCurrent) {
+                        playerStore.togglePlayback();
+                        return;
+                      }
                       void playerStore.play(track).catch((error: unknown) => {
                         console.error("Discover track playback failed.", error);
                         showToast("No se pudo reproducir la pista.");
                       });
                     }}
                   >
-                    <IconPlay size={18} />
+                    {isPlayingCurrent ? <IconPause size={18} /> : <IconPlay size={18} />}
                   </button>
                 </div>
                 <RouteLink
@@ -100,7 +107,7 @@ export default function DiscoverSection({
   navigate: (path: string) => void;
 }) {
   const [discover, setDiscover] = useState<DiscoverResponse | null>(null);
-  const [radioStatus, setRadioStatus] = useState<string | null>(null);
+  const [startingRadio, setStartingRadio] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -120,19 +127,19 @@ export default function DiscoverSection({
 
   const startRadio = (): void => {
     const seed = discover.dailyMix[0];
-    if (!seed) {
+    if (!seed || startingRadio) {
       return;
     }
-    setRadioStatus("Creando radio…");
+    setStartingRadio(true);
     void getCatalogService().getRadio(seed.id).then((radio) => {
       void playerStore.setQueue([seed, ...radio.items], 0).catch((error: unknown) => {
         console.error("Radio playback failed.", error);
         showToast("No se pudo iniciar la reproducción de la radio.");
       });
-      setRadioStatus(`Radio iniciada (${radio.items.length + 1} pistas)`);
+      showToast(`Radio iniciada (${radio.items.length + 1} pistas).`);
     }).catch(() => {
-      setRadioStatus("No se pudo iniciar la radio.");
-    });
+      showToast("No se pudo iniciar la radio.");
+    }).finally(() => setStartingRadio(false));
   };
 
   return (
@@ -142,12 +149,16 @@ export default function DiscoverSection({
           <p className="eyebrow">Mix del día · {formatIsoDateEs(discover.dateKey)}</p>
           <h2 className="discover-main-title">Para ti hoy</h2>
         </div>
-        <button className="button button-primary discover-radio-btn" onClick={startRadio}>
+        <button
+          type="button"
+          className="button button-primary discover-radio-btn"
+          disabled={startingRadio}
+          onClick={startRadio}
+        >
           <IconRadio size={17} />
-          <span>Iniciar radio</span>
+          <span>{startingRadio ? "Creando radio…" : "Iniciar radio"}</span>
         </button>
       </div>
-      {radioStatus && <p className="status-feedback" role="status">{radioStatus}</p>}
       <MixRow
         eyebrow="Selección diaria"
         title="Mix Diario"
