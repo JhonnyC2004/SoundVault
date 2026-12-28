@@ -17,6 +17,20 @@ describe("backend environment configuration", () => {
     });
   });
 
+  it("accepts comma-separated web and Capacitor origins", () => {
+    const parsed = BackendEnvSchema.safeParse({
+      ...validEnvironment,
+      CORS_ORIGIN: "http://localhost:5173,https://localhost,capacitor://localhost",
+    });
+    expect(parsed.success).toBe(true);
+    expect(
+      BackendEnvSchema.safeParse({
+        ...validEnvironment,
+        CORS_ORIGIN: "not-a-url",
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejects invalid ports and short signing secrets", () => {
     expect(
       BackendEnvSchema.safeParse({

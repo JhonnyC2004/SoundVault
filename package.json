@@ -10,7 +10,10 @@
     "dev": "npm run dev --workspace @soundvault/frontend",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "mobile:sync": "npm run cap:sync --workspace @soundvault/frontend",
+    "mobile:android": "npm run cap:open:android --workspace @soundvault/frontend",
+    "mobile:ios": "npm run cap:open:ios --workspace @soundvault/frontend"
   },
   "overrides": {
     "deepmerge-ts": "8.0.2",

@@ -5,6 +5,7 @@ import App from "./App";
 import "./styles.css";
 import { getOfflineStore } from "./stores/offlineStore";
 import { playerStore } from "./stores/playerStore";
+import { initNativeBridge, isNativeMobileApp } from "./utils/capacitor-bridge";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
@@ -17,6 +18,7 @@ const renderApp = (): void => {
       <App />
     </StrictMode>,
   );
+  initNativeBridge();
 };
 
 void Promise.all([
@@ -27,7 +29,7 @@ void Promise.all([
   renderApp();
 });
 
-if ("serviceWorker" in navigator) {
+if (!isNativeMobileApp() && "serviceWorker" in navigator) {
   if (import.meta.env.PROD) {
     void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
       console.error("Service worker registration failed.", error);

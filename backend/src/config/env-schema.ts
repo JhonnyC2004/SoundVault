@@ -1,5 +1,22 @@
 import { z } from "zod";
 
+const OriginEntrySchema = z.string().trim().refine((value) => {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:"
+      || parsed.protocol === "https:"
+      || parsed.protocol === "capacitor:"
+      || parsed.protocol === "ionic:";
+  } catch {
+    return false;
+  }
+}, "Invalid CORS origin URL.");
+
+const CorsOriginSchema = z.string().trim().min(1).refine((value) => {
+  const entries = value.split(",").map((item) => item.trim()).filter(Boolean);
+  return entries.length > 0 && entries.every((entry) => OriginEntrySchema.safeParse(entry).success);
+}, "CORS_ORIGIN must contain one or more comma-separated origin URLs.");
+
 export const BackendEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -9,7 +26,7 @@ export const BackendEnvSchema = z.object({
   JWT_ISSUER: z.string().min(1).default("soundvault"),
   JWT_AUDIENCE: z.string().min(1).default("soundvault-api"),
   SESSION_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
-  CORS_ORIGIN: z.string().url(),
+  CORS_ORIGIN: CorsOriginSchema,
   AUDIO_STORAGE_DIR: z.string().min(1).default("./.data/audio"),
   AUDIO_STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(900_000),

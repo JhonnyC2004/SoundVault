@@ -45,3 +45,17 @@ backend/storage/audio/
 *.flac
 *.aiff
 *.wma
+
+# Capacitor native build artifacts
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/local.properties
+frontend/android/app/src/main/assets/public/
+frontend/ios/App/Pods/
+frontend/ios/App/App/public/
+frontend/ios/App/CapApp-SPM/symlinks/
+frontend/ios/DerivedData/
+*.apk
+*.aab
+*.ipa
