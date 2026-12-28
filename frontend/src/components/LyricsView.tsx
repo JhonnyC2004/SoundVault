@@ -158,11 +158,14 @@ function LyricsViewContent({
     if (!element || !container) {
       return;
     }
+    const prefersReducedMotion = typeof window !== "undefined"
+      && typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     programmaticScroll.current = true;
     const targetTop = element.offsetTop - container.clientHeight * 0.34;
     container.scrollTo({
       top: Math.max(0, targetTop),
-      behavior: "smooth",
+      behavior: prefersReducedMotion ? "auto" : "smooth",
     });
     const resetTimer = window.setTimeout(() => {
       programmaticScroll.current = false;
@@ -328,12 +331,15 @@ function LyricsViewContent({
           onScroll={handleUserScroll}
         >
           {parsed.lines.map((line, index) => {
+            const prefersReducedMotion = typeof window !== "undefined"
+              && typeof window.matchMedia === "function"
+              && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             const distance = parsed.synced && activeIndex >= 0
               ? Math.abs(index - activeIndex)
               : 0;
             const isActive = parsed.synced && index === activeIndex;
             const isPast = parsed.synced && activeIndex >= 0 && index < activeIndex;
-            const blurLevel = !parsed.synced || autoScrollPaused || distance === 0
+            const blurLevel = !parsed.synced || prefersReducedMotion || autoScrollPaused || distance === 0
               ? 0
               : Math.min(1.4, distance * 0.45);
 

@@ -64,11 +64,11 @@
 @media (max-width: 1000px) {
   .app-shell,
   .app-shell.panel-visible {
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: 88px minmax(0, 1fr);
   }
 
   .sidebar {
-    padding: 20px 10px calc(var(--sv-player-height) + 20px);
+    padding: 20px 8px calc(var(--sv-player-height) + 20px);
   }
 
   .sidebar > a {
@@ -76,8 +76,7 @@
     padding: 0;
   }
 
-  .brand-name,
-  .nav-label {
+  .brand-name {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -122,8 +121,18 @@
   }
 
   .nav-item {
+    flex-direction: column;
     justify-content: center;
-    padding: 0;
+    gap: 3px;
+    min-height: 54px;
+    padding: 6px 4px;
+  }
+
+  .nav-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    text-align: center;
   }
 
   .side-panel {
@@ -132,7 +141,7 @@
     top: 0;
     right: 0;
     bottom: var(--sv-player-height);
-    width: min(360px, calc(100vw - 76px));
+    width: min(360px, calc(100vw - 88px));
     height: auto;
     box-shadow: -20px 0 50px rgb(0 0 0 / 50%);
   }
@@ -339,10 +348,25 @@
     gap: 12px;
   }
 
+  .catalog-card-actions {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin: auto 0 0;
+  }
+
   .search-source-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
     width: 100%;
+  }
+
+  .playlist-detail-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .playlist-detail-tabs .source-tab {
+    padding: 0 6px;
+    font-size: 12.5px;
   }
 
   .source-tab {
@@ -407,8 +431,16 @@
   }
 
   :root[data-modal-open="true"] .toast-host {
-    top: max(12px, env(safe-area-inset-top, 0px));
+    top: calc(64px + env(safe-area-inset-top, 0px));
     bottom: auto;
+  }
+}
+
+@media (max-width: 640px) and (pointer: coarse) {
+  .bottom-player .progress-controls input[type="range"] {
+    min-height: 28px;
+    padding: 12px 0;
+    margin: -8px 0;
   }
 }
 

@@ -83,21 +83,22 @@ export default function LyricsEditorSheet({
       }}
     >
       <div ref={dialogRef} tabIndex={-1} className="eq-sheet lyrics-editor-sheet">
-        <form onSubmit={handleSubmit}>
-          <header className="eq-header">
-            <div>
-              <h2 id="lyrics-editor-title">Editar letras</h2>
-              <span className="eq-subtitle">{track.title} · {track.artist.name}</span>
-            </div>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Cerrar editor de letras"
-              onClick={onClose}
-            >
-              <IconX size={20} />
-            </button>
-          </header>
+        <header className="eq-header">
+          <div>
+            <h2 id="lyrics-editor-title">Editar letras</h2>
+            <span className="eq-subtitle">{track.title} · {track.artist.name}</span>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Cerrar editor de letras"
+            onClick={onClose}
+          >
+            <IconX size={20} />
+          </button>
+        </header>
+
+        <form className="feedback-form" onSubmit={handleSubmit} noValidate>
 
           <div className="lyrics-editor-row">
             <label className="filter-field">

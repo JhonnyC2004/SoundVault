@@ -724,7 +724,7 @@ export function PlaylistDetailView({
 
           {canEdit && (
             <div
-              className="search-source-tabs"
+              className="search-source-tabs playlist-detail-tabs"
               role="tablist"
               aria-label="Secciones de la playlist"
               onKeyDown={(event) => handleTabListKeyDown(event, detailTabs, detailTab, setDetailTab)}
@@ -859,6 +859,7 @@ export function PlaylistDetailView({
                 <TrackRow
                   key={track.id}
                   track={track}
+                  navigate={navigate}
                   showFavorite={false}
                   rowProps={{
                     tabIndex: canEdit ? 0 : undefined,

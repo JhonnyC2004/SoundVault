@@ -44,7 +44,13 @@ function SearchResult({
   navigate: (path: string) => void;
 }) {
   if (item.type === "track") {
-    return <TrackRow track={searchTrackToPublicTrack(item)} />;
+    return (
+      <TrackRow
+        track={searchTrackToPublicTrack(item)}
+        navigate={navigate}
+        showAddToQueue
+      />
+    );
   }
   const href = item.type === "artist"
     ? `/artists/${item.id}`

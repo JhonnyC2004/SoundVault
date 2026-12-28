@@ -119,6 +119,7 @@ export default function NowPlayingSheet({
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const touchStartY = useRef<number | null>(null);
   const touchStartX = useRef<number | null>(null);
+  const touchAllowDismiss = useRef(false);
   const timerWrapRef = useRef<HTMLDivElement | null>(null);
   const timerMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -202,6 +203,7 @@ export default function NowPlayingSheet({
       onQueueCleared?.("catalog");
       showToast("Cola vaciada.");
     }
+    onClose();
   };
 
   const requestClearQueue = (): void => {
@@ -245,6 +247,7 @@ export default function NowPlayingSheet({
       ? (local.track!.coverUrl ?? null)
       : (player.track?.coverUrl ?? null);
   const isPlaying = isAudius ? audius.isPlaying : isLocal ? local.isPlaying : player.isPlaying;
+  const isLoading = isAudius ? audius.isLoading : isCatalog ? player.isLoading : false;
   const currentTime = isAudius ? audius.currentTime : isLocal ? local.currentTime : player.currentTime;
   const duration = isAudius
     ? (audius.duration || audius.track!.durationSeconds)
@@ -354,8 +357,18 @@ export default function NowPlayingSheet({
   };
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>): void => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("input, button, a, select, textarea")) {
+      touchStartY.current = null;
+      touchStartX.current = null;
+      touchAllowDismiss.current = false;
+      return;
+    }
     touchStartY.current = event.touches[0]?.clientY ?? null;
     touchStartX.current = event.touches[0]?.clientX ?? null;
+    const onHeader = Boolean(target?.closest(".sheet-grab-bar, .sheet-header"));
+    const scrollable = target?.closest<HTMLElement>(".lyrics-scroll, .local-lyrics-card, .sheet-queue-list, .sheet-body");
+    touchAllowDismiss.current = tab === "artwork" || onHeader || !scrollable || scrollable.scrollTop <= 0;
   };
 
   const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>): void => {
@@ -363,10 +376,12 @@ export default function NowPlayingSheet({
     const endY = event.changedTouches[0]?.clientY;
     const startX = touchStartX.current;
     const endX = event.changedTouches[0]?.clientX;
+    const allowDismiss = touchAllowDismiss.current;
     touchStartY.current = null;
     touchStartX.current = null;
+    touchAllowDismiss.current = false;
 
-    if (startY !== null && endY !== undefined && endY - startY > 90) {
+    if (allowDismiss && startY !== null && endY !== undefined && endY - startY > 90) {
       onClose();
       return;
     }
@@ -801,7 +816,8 @@ export default function NowPlayingSheet({
         <button
           type="button"
           className="sheet-play-btn"
-          aria-label={isPlaying ? "Pausar" : "Reproducir"}
+          aria-label={isLoading ? "Cargando pista" : isPlaying ? "Pausar" : "Reproducir"}
+          aria-busy={isLoading || undefined}
           disabled={!hasActiveTrack}
           onClick={handleTogglePlay}
         >
@@ -928,7 +944,7 @@ export default function NowPlayingSheet({
             <IconChevronDown size={24} />
           </button>
           <div className="sheet-context">
-            <span className="sheet-context-label">Reproduciendo</span>
+            <span className="sheet-context-label">{isLoading ? "Cargando…" : "Reproduciendo"}</span>
             <strong>{contextTitle}</strong>
           </div>
           <div className="sheet-header-actions">

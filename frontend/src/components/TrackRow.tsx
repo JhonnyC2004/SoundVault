@@ -18,8 +18,10 @@ import {
   IconListPlus,
   IconPause,
   IconPlay,
+  IconPlus,
 } from "./Icons";
 import OfflineDownloadButton from "./OfflineDownloadButton";
+import RouteLink from "./RouteLink";
 
 function formatDuration(durationMs: number): string {
   const seconds = Math.floor(durationMs / 1000);
@@ -67,16 +69,20 @@ function FavoriteAction({ track }: { track: PublicTrack }) {
 export default function TrackRow({
   track,
   actions,
+  navigate,
   showFavorite = true,
   showAddToPlaylist = true,
   showDownload = true,
+  showAddToQueue = false,
   rowProps,
 }: {
   track: PublicTrack;
   actions?: ReactNode;
+  navigate?: (path: string) => void;
   showFavorite?: boolean;
   showAddToPlaylist?: boolean;
   showDownload?: boolean;
+  showAddToQueue?: boolean;
   rowProps?: Omit<LiHTMLAttributes<HTMLLIElement>, "children" | "className">;
 }) {
   const auth = useAuthStore();
@@ -122,8 +128,42 @@ export default function TrackRow({
         )}
       </button>
       <div className="track-info">
-        <strong>{track.title}</strong>
-        <span>{track.artist.name}{track.album ? ` · ${track.album.title}` : ""}</span>
+        <button
+          type="button"
+          className="track-title-btn"
+          onClick={playOrToggle}
+        >
+          <strong>{track.title}</strong>
+        </button>
+        <span className="track-meta-line">
+          {navigate ? (
+            <>
+              <RouteLink
+                href={`/artists/${track.artist.id}`}
+                navigate={navigate}
+                className="track-meta-link"
+              >
+                {track.artist.name}
+              </RouteLink>
+              {track.album && (
+                <>
+                  {" · "}
+                  <RouteLink
+                    href={`/albums/${track.album.id}`}
+                    navigate={navigate}
+                    className="track-meta-link"
+                  >
+                    {track.album.title}
+                  </RouteLink>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {track.artist.name}{track.album ? ` · ${track.album.title}` : ""}
+            </>
+          )}
+        </span>
       </div>
       <span className="track-duration">{formatDuration(track.durationMs)}</span>
       <div className="track-actions">
@@ -143,6 +183,20 @@ export default function TrackRow({
           </button>
         )}
         {showDownload && <OfflineDownloadButton track={track} />}
+        {showAddToQueue && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={`Añadir ${track.title} a la cola`}
+            onClick={(event) => {
+              event.stopPropagation();
+              playerStore.addToQueue(track);
+              showToast(`Añadida a la cola: ${track.title}`);
+            }}
+          >
+            <IconPlus size={18} />
+          </button>
+        )}
         {actions}
       </div>
       {playlistSheetOpen && (

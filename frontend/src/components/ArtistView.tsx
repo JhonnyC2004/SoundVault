@@ -149,6 +149,7 @@ function ArtistViewContent({
               <TrackRow
                 key={track.id}
                 track={track}
+                navigate={navigate}
                 actions={(
                   <button
                     type="button"

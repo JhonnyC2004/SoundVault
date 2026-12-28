@@ -45,7 +45,11 @@ function downloadLabel(state: string): string {
   }
 }
 
-export default function DownloadsView() {
+export default function DownloadsView({
+  navigate,
+}: {
+  navigate?: (path: string) => void;
+}) {
   const offline = useOfflineStore();
   const [catalogTracks, setCatalogTracks] = useState<PublicTrack[]>([]);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -107,11 +111,16 @@ export default function DownloadsView() {
     .filter(({ id }) => !downloadedIds.has(id))
     .filter((track) => matchesFilter(track.title, track.artist.name));
 
+  const storageRatio = offline.storage.quotaBytes && offline.storage.quotaBytes > 0 && offline.storage.browserUsageBytes !== null
+    ? Math.min(100, Math.max(0, (offline.storage.browserUsageBytes / offline.storage.quotaBytes) * 100))
+    : null;
+
   return (
     <section aria-labelledby="downloads-heading">
       <h1 id="downloads-heading">Descargas offline</h1>
       <p className="section-description">
-        Las pistas solo aparecen disponibles después de guardar y verificar sus bytes.
+        Aquí aparecen tus pistas verificadas de SoundVault para escuchar sin conexión.
+        Los MP3 guardados desde Audius se guardan en tu dispositivo y tus archivos propios se abren en Música local.
       </p>
       {offline.isCheckingConnection && <p role="status">Verificando conexión…</p>}
       {offline.error && <p className="notice notice-error" role="alert">{offline.error}</p>}
@@ -129,17 +138,31 @@ export default function DownloadsView() {
       )}
 
       <section className="storage-summary" aria-labelledby="storage-heading">
-        <div>
-          <h2 id="storage-heading">Almacenamiento</h2>
+        <div className="storage-summary-copy">
+          <h2 id="storage-heading">Almacenamiento offline</h2>
           <p>
             Descargas verificadas: {formatBytes(offline.storage.storedBytes)}
             {" · "}Uso del navegador: {formatBytes(offline.storage.browserUsageBytes)}
-            {" · "}Cuota estimada: {formatBytes(offline.storage.quotaBytes)}
+            {" · "}Capacidad disponible: {formatBytes(offline.storage.availableBytes)}
           </p>
-          <p>Espacio disponible estimado: {formatBytes(offline.storage.availableBytes)}.</p>
+          {storageRatio !== null && (
+            <div
+              className="storage-bar"
+              role="progressbar"
+              aria-label="Espacio utilizado por el navegador"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(storageRatio)}
+            >
+              <div className="storage-bar-fill" style={{ width: `${Math.max(2, storageRatio)}%` }} />
+            </div>
+          )}
+          <small className="field-hint">
+            Proteger descargas pide al navegador que no borre automáticamente tus pistas guardadas.
+          </small>
         </div>
         <button type="button" className="button button-secondary" onClick={requestPersistence}>
-          Solicitar conservación
+          Proteger descargas offline
         </button>
       </section>
       {persistenceMessage && <p className="notice" role="status">{persistenceMessage}</p>}
@@ -169,7 +192,9 @@ export default function DownloadsView() {
             <TrackRow
               key={record.trackId}
               track={record.track}
+              navigate={navigate}
               showDownload={false}
+              showAddToQueue
               actions={(
                 <>
                   <span className="offline-badge">Verificada</span>
@@ -215,6 +240,7 @@ export default function DownloadsView() {
                 <TrackRow
                   key={record.trackId}
                   track={record.track}
+                  navigate={navigate}
                   showDownload={false}
                   actions={(
                     <>
@@ -331,7 +357,9 @@ export default function DownloadsView() {
       )}
       {candidates.length > 0 && (
         <ul className="track-list" aria-label="Pistas que se pueden descargar">
-          {candidates.map((track) => <TrackRow key={track.id} track={track} />)}
+          {candidates.map((track) => (
+            <TrackRow key={track.id} track={track} navigate={navigate} showAddToQueue />
+          ))}
         </ul>
       )}
 

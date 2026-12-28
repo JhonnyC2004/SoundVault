@@ -141,7 +141,9 @@ export default function FavoritesView({
               <TrackRow
                 key={track.id}
                 track={track}
+                navigate={navigate}
                 showFavorite={false}
+                showAddToQueue
                 actions={(
                   <button
                     type="button"

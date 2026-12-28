@@ -29,10 +29,12 @@ export default function FeedbackModal({
   const [sending, setSending] = useState(false);
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
 
   const handleClose = (): void => {
     setTicketId(null);
     setError(null);
+    setEmailError(null);
     setSending(false);
     onClose();
   };
@@ -43,6 +45,7 @@ export default function FeedbackModal({
     if (!open) {
       setTicketId(null);
       setError(null);
+      setEmailError(null);
       setSending(false);
     }
   }, [open]);
@@ -53,6 +56,12 @@ export default function FeedbackModal({
 
   const handleSubmit = (event: FormEvent): void => {
     event.preventDefault();
+    const trimmedEmail = email.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setEmailError("Introduce un correo electrónico válido o déjalo vacío.");
+      return;
+    }
+    setEmailError(null);
     if (message.trim().length < 5) {
       setError("Cuéntanos un poco más (mínimo 5 caracteres).");
       return;
@@ -108,6 +117,28 @@ export default function FeedbackModal({
           </button>
         </header>
 
+        <details className="help-accordion">
+          <summary>Ayuda rápida: fuentes, offline y letras</summary>
+          <dl className="help-faq-list">
+            <dt>Fuentes de audio</dt>
+            <dd>
+              <strong>Catálogo SoundVault</strong> ofrece streaming, descargas offline verificadas, favoritos y letras.
+              {" "}<strong>Audius</strong> permite explorar y descargar MP3 autorizados por el artista.
+              {" "}<strong>Música local</strong> reproduce tus archivos MP3/FLAC/WAV junto a letras <code>.lrc</code> durante esta sesión.
+            </dd>
+            <dt>Descargas offline vs. Guardar MP3</dt>
+            <dd>
+              <strong>Descargas offline</strong> guarda copias verificadas dentro de la app para escuchar sin red.
+              {" "}<strong>Guardar MP3</strong> descarga el archivo directamente a la carpeta de descargas de tu dispositivo.
+            </dd>
+            <dt>Letras sincronizadas (.lrc / TTML)</dt>
+            <dd>
+              Usa el formato <code>[00:12.50] Verso</code> o adjunta un archivo <code>.lrc</code> con el mismo nombre que tu pista local.
+              Ajusta el desfase con <code>-0.1s</code> / <code>+0.1s</code>.
+            </dd>
+          </dl>
+        </details>
+
         {ticketId ? (
           <div className="lyrics-empty">
             <IconCheck size={32} className="active-control" />
@@ -139,9 +170,21 @@ export default function FeedbackModal({
               <input
                 type="email"
                 placeholder="tu@correo.com"
+                aria-invalid={emailError ? "true" : undefined}
+                aria-describedby={emailError ? "feedback-email-error" : undefined}
                 value={email}
-                onChange={(event) => setEmail(event.currentTarget.value)}
+                onChange={(event) => {
+                  setEmail(event.currentTarget.value);
+                  if (emailError) {
+                    setEmailError(null);
+                  }
+                }}
               />
+              {emailError && (
+                <small id="feedback-email-error" className="field-hint notice-error" role="alert">
+                  {emailError}
+                </small>
+              )}
             </label>
             <label className="lyrics-editor-textarea-label">
               Mensaje

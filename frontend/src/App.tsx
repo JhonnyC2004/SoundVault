@@ -107,6 +107,43 @@ function usePathname(): [string, (path: string) => void] {
   return [pathname, navigate];
 }
 
+function resolveRouteTitle(pathname: string): string {
+  if (pathname === "/") {
+    return "Inicio";
+  }
+  if (pathname === "/search") {
+    return "Buscar";
+  }
+  if (pathname === "/library") {
+    return "Biblioteca";
+  }
+  if (pathname === "/import") {
+    return "Importar playlist";
+  }
+  if (pathname === "/local") {
+    return "Música local";
+  }
+  if (pathname === "/favorites") {
+    return "Favoritos";
+  }
+  if (pathname === "/downloads") {
+    return "Descargas offline";
+  }
+  if (pathname === "/login") {
+    return "Tu cuenta";
+  }
+  if (pathname.startsWith("/playlists/")) {
+    return "Playlist";
+  }
+  if (pathname.startsWith("/artists/")) {
+    return "Artista";
+  }
+  if (pathname.startsWith("/albums/")) {
+    return "Álbum";
+  }
+  return "SoundVault";
+}
+
 function isNavHrefActive(pathname: string, href: string): boolean {
   if (pathname === href) {
     return true;
@@ -221,42 +258,8 @@ function TrackCatalog({
   return (
     <section aria-labelledby="catalog-heading">
       <div className="section-heading">
-        <div>
-          <h1 id="catalog-heading">Catálogo</h1>
-        </div>
-        <div className="heading-actions">
-          <div className="layout-toggle" role="group" aria-label="Vista del catálogo">
-            <button
-              type="button"
-              className={layout === "list" ? "layout-toggle-btn active" : "layout-toggle-btn"}
-              aria-label="Vista de lista"
-              aria-pressed={layout === "list"}
-              onClick={() => updateLayout("list")}
-            >
-              <IconList size={17} />
-            </button>
-            <button
-              type="button"
-              className={layout === "grid" ? "layout-toggle-btn active" : "layout-toggle-btn"}
-              aria-label="Vista de cuadrícula"
-              aria-pressed={layout === "grid"}
-              onClick={() => updateLayout("grid")}
-            >
-              <IconGrid size={17} />
-            </button>
-          </div>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => onNavigate("/search")}
-          >
-            Buscar música
-          </button>
-        </div>
+        <h1 id="catalog-heading">Inicio</h1>
       </div>
-      <p className="section-description">
-        Música autorizada para escuchar desde tu biblioteca.
-      </p>
       {loading && (
         <div className="skeleton-list" role="status" aria-label="Cargando catálogo">
           <div className="skeleton-row" />
@@ -319,7 +322,31 @@ function TrackCatalog({
       )}
       {!loading && !error && tracks.length > 0 && (
         <div className="collection-heading">
-          <h2>Todas las pistas</h2>
+          <h2>
+            {usingOfflineCatalog
+              ? `Pistas disponibles offline (${tracks.length})`
+              : "Todas las pistas"}
+          </h2>
+          <div className="layout-toggle" role="group" aria-label="Vista del catálogo">
+            <button
+              type="button"
+              className={layout === "list" ? "layout-toggle-btn active" : "layout-toggle-btn"}
+              aria-label="Vista de lista"
+              aria-pressed={layout === "list"}
+              onClick={() => updateLayout("list")}
+            >
+              <IconList size={17} />
+            </button>
+            <button
+              type="button"
+              className={layout === "grid" ? "layout-toggle-btn active" : "layout-toggle-btn"}
+              aria-label="Vista de cuadrícula"
+              aria-pressed={layout === "grid"}
+              onClick={() => updateLayout("grid")}
+            >
+              <IconGrid size={17} />
+            </button>
+          </div>
         </div>
       )}
       {!loading && !error && tracks.length === 0 && (
@@ -331,19 +358,8 @@ function TrackCatalog({
             <TrackRow
               key={track.id}
               track={track}
-              actions={(
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={`Añadir ${track.title} a la cola`}
-                  onClick={() => {
-                    playerStore.addToQueue(track);
-                    showToast(`Añadida a la cola: ${track.title}`);
-                  }}
-                >
-                  <IconPlus size={18} />
-                </button>
-              )}
+              navigate={onNavigate}
+              showAddToQueue
             />
           ))}
         </ul>
@@ -484,7 +500,7 @@ function MainRoute({
     return <FavoritesView navigate={navigate} />;
   }
   if (pathname === "/downloads") {
-    return <DownloadsView />;
+    return <DownloadsView navigate={navigate} />;
   }
   if (pathname === "/login") {
     return <LoginView navigate={navigate} />;
@@ -932,6 +948,7 @@ function BottomPlayer({
       ? (local.track!.coverUrl ?? null)
       : (player.track?.coverUrl ?? null);
   const isPlaying = isAudius ? audius.isPlaying : isLocal ? local.isPlaying : player.isPlaying;
+  const isLoading = isAudius ? audius.isLoading : isCatalog ? player.isLoading : false;
   const currentTime = isAudius ? audius.currentTime : isLocal ? local.currentTime : player.currentTime;
   const duration = isAudius
     ? (audius.duration || audius.track!.durationSeconds)
@@ -1018,7 +1035,7 @@ function BottomPlayer({
         </div>
         <div className="now-playing-info" aria-live="polite">
           <strong>{title}</strong>
-          <span>{artist}</span>
+          <span>{isLoading ? `${artist} · Cargando…` : artist}</span>
           {isCatalog && player.sourceKind === "offline" && (
             <span className="offline-badge">Disponible sin conexión</span>
           )}
@@ -1053,7 +1070,8 @@ function BottomPlayer({
           <button
             type="button"
             className="play-button"
-            aria-label={isPlaying ? "Pausar" : "Reproducir"}
+            aria-label={isLoading ? "Cargando pista" : isPlaying ? "Pausar" : "Reproducir"}
+            aria-busy={isLoading || undefined}
             disabled={!hasActiveTrack}
             onClick={handleTogglePlay}
           >
@@ -1247,6 +1265,11 @@ export default function App() {
     coordinator.getActiveSource,
   );
   const [clearedSource, setClearedSource] = useState<ActivePlaybackSource | null>(null);
+  const routeTitle = resolveRouteTitle(pathname);
+
+  useEffect(() => {
+    document.title = routeTitle === "SoundVault" ? "SoundVault" : `${routeTitle} — SoundVault`;
+  }, [routeTitle]);
 
   useEffect(() => {
     if (activeSource !== null && clearedSource !== null) {
@@ -1398,6 +1421,12 @@ export default function App() {
 
   return (
     <>
+      <a href="#main-content" className="skip-link">
+        Saltar al contenido principal
+      </a>
+      <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+        {routeTitle}
+      </div>
       <div
         className={panelOpen ? "app-shell panel-visible" : "app-shell"}
         data-modal-inert-root=""
@@ -1461,7 +1490,11 @@ export default function App() {
             </button>
           </div>
         </nav>
-        <main className={panelOpen ? "main-content with-panel" : "main-content"}>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={panelOpen ? "main-content with-panel" : "main-content"}
+        >
           <div className="compact-utilities" aria-label="Accesos de cuenta y soporte">
             <RouteLink
               href="/login"

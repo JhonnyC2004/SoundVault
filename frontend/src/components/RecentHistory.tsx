@@ -89,7 +89,12 @@ export default function RecentHistory({
         <>
           <ul className="track-list" aria-label="Pistas reproducidas recientemente">
             {(expanded ? items : items.slice(0, INITIAL_VISIBLE_HISTORY)).map((item) => (
-              <TrackRow key={item.id} track={item.track} />
+              <TrackRow
+                key={item.id}
+                track={item.track}
+                navigate={navigate}
+                showAddToQueue
+              />
             ))}
           </ul>
           {items.length > INITIAL_VISIBLE_HISTORY && (

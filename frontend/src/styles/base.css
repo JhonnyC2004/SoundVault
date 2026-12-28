@@ -57,6 +57,26 @@ a {
   text-decoration: none;
 }
 
+.skip-link {
+  position: fixed;
+  z-index: 250;
+  top: 12px;
+  left: 12px;
+  padding: 10px 16px;
+  border-radius: var(--sv-radius-sm);
+  background: var(--sv-accent);
+  color: var(--sv-accent-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-160%);
+  transition: transform var(--sv-transition);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
 /* ---------- Shell & Navigation ---------- */
 
 .app-shell {
