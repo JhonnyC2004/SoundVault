@@ -1174,24 +1174,30 @@ button.sleep-pill {
   box-shadow: var(--sv-shadow-float);
 }
 
+.auth-brand-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  font-family: var(--sv-font-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--sv-text);
+}
+
 .auth-title {
   margin: 0 0 8px;
+  text-align: center;
   font-family: var(--sv-font-display);
   font-size: clamp(26px, 4vw, 32px);
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 
-.auth-brand-header {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-  font-family: var(--sv-font-display);
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--sv-text);
+.main-content section.auth-view.auth-card > .section-description {
+  text-align: center;
 }
 
 .account-view {
@@ -1538,34 +1544,44 @@ button.sleep-pill {
 }
 
 .password-input-wrap {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
 }
 
 .password-input-wrap input {
-  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
+  padding-right: 48px;
 }
 
 .password-toggle-btn {
-  flex: 0 0 auto;
-  min-width: 76px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--sv-border-strong);
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
   border-radius: var(--sv-radius-sm);
-  background: var(--sv-surface-raised);
-  color: var(--sv-text);
-  font-size: 13px;
-  font-weight: 600;
+  background: transparent;
+  color: var(--sv-text-muted);
   cursor: pointer;
-  transition: background-color var(--sv-transition), border-color var(--sv-transition);
+  transition: color var(--sv-transition), background-color var(--sv-transition);
 }
 
-.password-toggle-btn:hover {
-  background: var(--sv-surface-hover);
-  border-color: var(--sv-accent-border);
+@media (hover: hover) and (pointer: fine) {
+  .password-toggle-btn:hover {
+    color: var(--sv-text);
+    background: rgb(255 255 255 / 6%);
+  }
+}
+
+.password-toggle-btn:active {
+  transform: translateY(-50%) scale(0.94);
 }
 
 .recent-expand-row {

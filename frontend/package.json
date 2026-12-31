@@ -24,6 +24,7 @@
     "@fontsource/ibm-plex-sans": "^6.0.2",
     "@fontsource/newsreader": "^6.0.3",
     "dexie": "4.4.7",
+    "lucide-react": "^1.98.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "zod": "4.6.7"

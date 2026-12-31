@@ -7,6 +7,23 @@ body {
   background: var(--sv-bg);
   color: var(--sv-text);
   overscroll-behavior: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.sidebar::-webkit-scrollbar,
+.side-panel::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.sidebar,
+.side-panel {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 html {

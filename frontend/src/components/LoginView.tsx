@@ -1,3 +1,4 @@
+import { Eye, EyeOff, Keyboard, LifeBuoy } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ApiRequestError } from "../services/api-client";
@@ -77,8 +78,12 @@ function resolveAuthErrorMessage(error: unknown, mode: AuthMode): string {
 
 export default function LoginView({
   navigate,
+  onOpenFeedback,
+  onOpenShortcuts,
 }: {
   navigate: (path: string) => void;
+  onOpenFeedback?: () => void;
+  onOpenShortcuts?: () => void;
 }) {
   const auth = useAuthStore();
   const favorites = useFavoritesStore();
@@ -346,6 +351,36 @@ export default function LoginView({
               <span>Fuentes de audio, bóveda offline y controles</span>
             </span>
           </button>
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              className="account-link-row"
+              onClick={onOpenShortcuts}
+            >
+              <span className="account-link-icon" aria-hidden="true">
+                <Keyboard size={18} strokeWidth={1.85} />
+              </span>
+              <span className="account-link-text">
+                <strong>Atajos de teclado</strong>
+                <span>Controles rápidos y navegación</span>
+              </span>
+            </button>
+          )}
+          {onOpenFeedback && (
+            <button
+              type="button"
+              className="account-link-row"
+              onClick={onOpenFeedback}
+            >
+              <span className="account-link-icon" aria-hidden="true">
+                <LifeBuoy size={18} strokeWidth={1.85} />
+              </span>
+              <span className="account-link-text">
+                <strong>Feedback y soporte</strong>
+                <span>Reportar un problema o enviar sugerencias</span>
+              </span>
+            </button>
+          )}
         </nav>
 
         {status && <p className="notice" role="status">{status}</p>}
@@ -523,11 +558,12 @@ export default function LoginView({
               <button
                 type="button"
                 className="password-toggle-btn"
+                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                 aria-pressed={showPassword}
                 aria-controls="auth-password"
                 onClick={() => setShowPassword((prev) => !prev)}
               >
-                {showPassword ? "Ocultar" : "Mostrar"}
+                {showPassword ? <EyeOff size={18} strokeWidth={1.85} /> : <Eye size={18} strokeWidth={1.85} />}
               </button>
             </div>
             {mode === "register" && (

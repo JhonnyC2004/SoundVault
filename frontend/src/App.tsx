@@ -24,7 +24,6 @@ import {
   IconGrid,
   IconHeart,
   IconHeartFilled,
-  IconHelpCircle,
   IconHome,
   IconLibrary,
   IconList,
@@ -495,9 +494,13 @@ function TrackCatalog({
 function MainRoute({
   pathname,
   navigate,
+  onOpenFeedback,
+  onOpenShortcuts,
 }: {
   pathname: string;
   navigate: (path: string) => void;
+  onOpenFeedback: () => void;
+  onOpenShortcuts: () => void;
 }) {
   if (pathname === "/") {
     return <TrackCatalog onNavigate={navigate} />;
@@ -521,7 +524,13 @@ function MainRoute({
     return <DownloadsView navigate={navigate} />;
   }
   if (pathname === "/login") {
-    return <LoginView navigate={navigate} />;
+    return (
+      <LoginView
+        navigate={navigate}
+        onOpenFeedback={onOpenFeedback}
+        onOpenShortcuts={onOpenShortcuts}
+      />
+    );
   }
 
   const playlistMatch = pathname.match(/^\/playlists\/([^/]+)$/);
@@ -1453,7 +1462,8 @@ export default function App() {
           tabIndex={-1}
           className={panelOpen ? "main-content with-panel" : "main-content"}
         >
-          <div className="compact-utilities" aria-label="Accesos de cuenta y ayuda">
+          {pathname !== "/login" && (
+          <div className="compact-utilities" aria-label="Accesos de cuenta">
             <RouteLink
               href="/"
               navigate={navigate}
@@ -1469,38 +1479,16 @@ export default function App() {
               <RouteLink
                 href="/login"
                 navigate={navigate}
-                ariaCurrent={pathname === "/login" ? "page" : undefined}
+                ariaCurrent={undefined}
                 className="compact-utility-link compact-utility-account"
               >
                 {auth.status === "authenticated" && auth.user
                   ? auth.user.displayName
                   : "Cuenta"}
               </RouteLink>
-              <button
-                type="button"
-                className="compact-utility-link"
-                aria-label="Abrir ayuda y guía rápida"
-                onClick={() => setHelpOpen(true)}
-              >
-                <IconHelpCircle size={16} />
-                <span>Ayuda</span>
-              </button>
-              <button
-                type="button"
-                className="compact-utility-link compact-utility-shortcuts"
-                onClick={() => setShortcutsOpen(true)}
-              >
-                Atajos
-              </button>
-              <button
-                type="button"
-                className="compact-utility-link"
-                onClick={() => setFeedbackOpen(true)}
-              >
-                Soporte
-              </button>
             </div>
           </div>
+          )}
           {!offline.isOnline && (
             <p className="network-banner" role="status">
               <IconWifiOff size={16} />
@@ -1508,7 +1496,12 @@ export default function App() {
             </p>
           )}
           <div key={pathname} className="route-view">
-            <MainRoute pathname={pathname} navigate={navigate} />
+            <MainRoute
+              pathname={pathname}
+              navigate={navigate}
+              onOpenFeedback={() => setFeedbackOpen(true)}
+              onOpenShortcuts={() => setShortcutsOpen(true)}
+            />
           </div>
         </main>
         {panelOpen && (

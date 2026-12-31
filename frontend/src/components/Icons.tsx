@@ -1,3 +1,10 @@
+import {
+  Download,
+  Heart,
+  Home,
+  Library,
+  Search,
+} from "lucide-react";
 import { useId, type SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
@@ -49,60 +56,36 @@ export function SoundVaultLogo({ size = 24 }: { size?: number }) {
   );
 }
 
-export function IconHome(props: IconProps) {
+export function IconHome({ size = 20, strokeWidth = 1.85, className }: IconProps) {
+  return <Home size={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" />;
+}
+
+export function IconSearch({ size = 20, strokeWidth = 1.85, className }: IconProps) {
+  return <Search size={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" />;
+}
+
+export function IconLibrary({ size = 20, strokeWidth = 1.85, className }: IconProps) {
+  return <Library size={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" />;
+}
+
+export function IconHeart({ size = 20, strokeWidth = 1.85, className }: IconProps) {
+  return <Heart size={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" />;
+}
+
+export function IconHeartFilled({ size = 20, strokeWidth = 1.85, className }: IconProps) {
   return (
-    <SvgIcon {...props}>
-      <path d="M3 10.5 12 3l9 7.5" />
-      <path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5" />
-      <path d="M9.5 21v-6h5v6" />
-    </SvgIcon>
+    <Heart
+      size={size}
+      strokeWidth={strokeWidth}
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    />
   );
 }
 
-export function IconSearch(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </SvgIcon>
-  );
-}
-
-export function IconLibrary(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M4 19V5" />
-      <path d="M8.5 19V5" />
-      <path d="M13 19V8" />
-      <path d="m17 6 3 13" />
-    </SvgIcon>
-  );
-}
-
-export function IconHeart(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M12 20.4s-7.4-4.7-9.2-8.7C1.5 8.7 3.3 5.5 6.8 5.5c2 0 3.5 1 5.2 2.9 1.7-1.9 3.2-2.9 5.2-2.9 3.5 0 5.3 3.2 4 6.2-1.8 4-9.2 8.7-9.2 8.7Z" />
-    </SvgIcon>
-  );
-}
-
-export function IconHeartFilled(props: IconProps) {
-  return (
-    <SvgIcon {...props} fill="currentColor" stroke="currentColor">
-      <path d="M12 20.4s-7.4-4.7-9.2-8.7C1.5 8.7 3.3 5.5 6.8 5.5c2 0 3.5 1 5.2 2.9 1.7-1.9 3.2-2.9 5.2-2.9 3.5 0 5.3 3.2 4 6.2-1.8 4-9.2 8.7-9.2 8.7Z" />
-    </SvgIcon>
-  );
-}
-
-export function IconDownload(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M12 4v11" />
-      <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
-      <path d="M5 19.5h14" />
-    </SvgIcon>
-  );
+export function IconDownload({ size = 20, strokeWidth = 1.85, className }: IconProps) {
+  return <Download size={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" />;
 }
 
 export function IconPlay(props: IconProps) {
