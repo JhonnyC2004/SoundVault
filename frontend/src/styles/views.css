@@ -991,8 +991,13 @@ button.sleep-pill {
 }
 
 .track-title-btn {
-  display: inline-block;
+  display: block;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1000,6 +1005,13 @@ button.sleep-pill {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.track-title-btn strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .track-title-btn:hover strong {

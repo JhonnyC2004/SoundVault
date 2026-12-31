@@ -70,17 +70,49 @@ export class AudiusPlayerService {
     return true;
   }
 
-  restoreQueueEntry(track: AudiusTrackItem, index: number): void {
+  restoreQueueEntry(track: AudiusTrackItem, index: number, makeCurrent = false): void {
     if (this.state.queue.some((item) => item.id === track.id)) {
       return;
     }
     const queue = [...this.state.queue];
     const targetIndex = Math.max(0, Math.min(index, queue.length));
     queue.splice(targetIndex, 0, track);
+    if (makeCurrent || this.state.currentIndex < 0) {
+      this.update({
+        queue,
+        currentIndex: targetIndex,
+        track,
+        isPlaying: false,
+        isLoading: false,
+        currentTime: 0,
+        duration: track.durationSeconds,
+        error: null,
+      });
+      return;
+    }
     const nextIndex = this.state.currentIndex >= targetIndex
       ? this.state.currentIndex + 1
       : this.state.currentIndex;
     this.update({ queue, currentIndex: nextIndex });
+  }
+
+  restoreQueueSnapshot(tracks: readonly AudiusTrackItem[], activeIndex: number): void {
+    if (tracks.length === 0) {
+      return;
+    }
+    const queue = [...tracks];
+    const safeIndex = activeIndex >= 0 && activeIndex < queue.length ? activeIndex : 0;
+    const activeTrack = queue[safeIndex] ?? null;
+    this.update({
+      queue,
+      currentIndex: activeTrack ? safeIndex : -1,
+      track: activeTrack,
+      isPlaying: false,
+      isLoading: false,
+      currentTime: 0,
+      duration: activeTrack?.durationSeconds ?? 0,
+      error: null,
+    });
   }
 
   removeFromQueue(trackId: string): void {

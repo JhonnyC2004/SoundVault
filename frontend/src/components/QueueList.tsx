@@ -50,16 +50,21 @@ export default function QueueList({
   const executeClearQueue = (): void => {
     setConfirmClearOpen(false);
     if (isAudius) {
-      const singleItem = audius.queue.length === 1 ? audius.queue[0] : null;
+      const snapshot = [...audius.queue];
+      const prevIndex = audius.currentIndex;
       audiusPlayer.clearQueue();
       onQueueCleared?.("audius");
-      if (singleItem) {
+      if (snapshot.length > 0) {
         showToast("Cola de Audius vaciada.", {
           action: {
             label: "Deshacer",
             onAction: () => {
-              audiusPlayer.restoreQueueEntry(singleItem, 0);
-              showToast(`Restaurada en la cola: ${singleItem.title}`);
+              audiusPlayer.restoreQueueSnapshot(snapshot, prevIndex);
+              showToast(
+                snapshot.length === 1
+                  ? `Restaurada en la cola: ${snapshot[0]!.title}`
+                  : `Cola de Audius restaurada (${snapshot.length} pistas).`,
+              );
             },
           },
         });
@@ -67,35 +72,43 @@ export default function QueueList({
         showToast("Cola de Audius vaciada.");
       }
     } else if (isLocal) {
-      const singleItem = local.tracks.length === 1 ? local.tracks[0] : null;
-      if (singleItem) {
-        localPlayer.removeTrack(singleItem.id, true);
-        onQueueCleared?.("local");
+      const snapshot = [...local.tracks];
+      const prevActiveId = local.activeTrackId;
+      localPlayer.clearQueue(true);
+      onQueueCleared?.("local");
+      if (snapshot.length > 0) {
         showToast("Lista local vaciada.", {
           action: {
             label: "Deshacer",
             onAction: () => {
-              localPlayer.restoreTrack(singleItem, 0);
-              showToast(`Restaurada en lista local: ${singleItem.title}`);
+              localPlayer.restoreQueueSnapshot(snapshot, prevActiveId);
+              showToast(
+                snapshot.length === 1
+                  ? `Restaurada en lista local: ${snapshot[0]!.title}`
+                  : `Lista local restaurada (${snapshot.length} pistas).`,
+              );
             },
           },
         });
       } else {
-        localPlayer.clearQueue();
-        onQueueCleared?.("local");
         showToast("Lista local vaciada.");
       }
     } else {
-      const singleEntry = player.queue.length === 1 ? player.queue[0] : null;
+      const snapshot = player.queue.map((entry) => entry.track);
+      const prevIndex = player.queue.findIndex((entry) => entry.entryId === player.currentEntryId);
       playerStore.clearQueue();
       onQueueCleared?.("catalog");
-      if (singleEntry) {
+      if (snapshot.length > 0) {
         showToast("Cola vaciada.", {
           action: {
             label: "Deshacer",
             onAction: () => {
-              playerStore.restoreQueueEntry(singleEntry.track, 0);
-              showToast(`Restaurada en la cola: ${singleEntry.track.title}`);
+              playerStore.restoreQueueSnapshot(snapshot, prevIndex);
+              showToast(
+                snapshot.length === 1
+                  ? `Restaurada en la cola: ${snapshot[0]!.title}`
+                  : `Cola restaurada (${snapshot.length} pistas).`,
+              );
             },
           },
         });
@@ -191,13 +204,19 @@ export default function QueueList({
                         className="icon-button"
                         aria-label={`Quitar ${item.title} de la cola`}
                         onClick={() => {
+                          const wasCurrent = index === audius.currentIndex
+                            || audius.track?.id === item.id;
                           audiusPlayer.removeFromQueue(item.id);
                           showToast(`Quitada de la cola: ${item.title}`, {
                             action: {
                               label: "Deshacer",
                               onAction: () => {
-                                audiusPlayer.restoreQueueEntry(item, index);
-                                showToast(`Restaurada en la cola: ${item.title}`);
+                                audiusPlayer.restoreQueueEntry(item, index, wasCurrent);
+                                showToast(
+                                  wasCurrent
+                                    ? `Restaurada y lista para reproducir: ${item.title}`
+                                    : `Restaurada en la cola: ${item.title}`,
+                                );
                               },
                             },
                           });
@@ -271,13 +290,19 @@ export default function QueueList({
                         className="icon-button"
                         aria-label={`Quitar ${item.title} de la lista`}
                         onClick={() => {
+                          const wasActive = local.activeTrackId === item.id
+                            || local.track?.id === item.id;
                           localPlayer.removeTrack(item.id, true);
                           showToast(`Quitada de la lista local: ${item.title}`, {
                             action: {
                               label: "Deshacer",
                               onAction: () => {
-                                localPlayer.restoreTrack(item, index);
-                                showToast(`Restaurada en lista local: ${item.title}`);
+                                localPlayer.restoreTrack(item, index, wasActive);
+                                showToast(
+                                  wasActive
+                                    ? `Restaurada y lista para reproducir: ${item.title}`
+                                    : `Restaurada en lista local: ${item.title}`,
+                                );
                               },
                             },
                           });
@@ -357,13 +382,18 @@ export default function QueueList({
                         aria-label={`Quitar ${entry.track.title} de la cola`}
                         onClick={() => {
                           const removedTrack = entry.track;
+                          const wasCurrent = entry.entryId === player.currentEntryId;
                           void playerStore.removeFromQueue(entry.entryId).then(() => {
                             showToast(`Quitada de la cola: ${removedTrack.title}`, {
                               action: {
                                 label: "Deshacer",
                                 onAction: () => {
-                                  playerStore.restoreQueueEntry(removedTrack, index);
-                                  showToast(`Restaurada en la cola: ${removedTrack.title}`);
+                                  playerStore.restoreQueueEntry(removedTrack, index, wasCurrent);
+                                  showToast(
+                                    wasCurrent
+                                      ? `Restaurada y lista para reproducir: ${removedTrack.title}`
+                                      : `Restaurada en la cola: ${removedTrack.title}`,
+                                  );
                                 },
                               },
                             });

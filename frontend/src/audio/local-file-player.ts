@@ -147,7 +147,7 @@ export class LocalFilePlayerService {
     this.update({ tracks });
   }
 
-  restoreTrack(track: LocalAudioTrack, index?: number): void {
+  restoreTrack(track: LocalAudioTrack, index?: number, makeActive = false): void {
     const pendingTimer = this.pendingRevokes.get(track.id);
     if (pendingTimer) {
       clearTimeout(pendingTimer);
@@ -161,7 +161,43 @@ export class LocalFilePlayerService {
       ? Math.max(0, Math.min(index, tracks.length))
       : tracks.length;
     tracks.splice(targetIndex, 0, track);
+    if (makeActive || !this.state.activeTrackId) {
+      this.update({
+        tracks,
+        activeTrackId: track.id,
+        track,
+        isPlaying: false,
+        currentTime: 0,
+        duration: 0,
+        error: null,
+      });
+      return;
+    }
     this.update({ tracks });
+  }
+
+  restoreQueueSnapshot(tracks: readonly LocalAudioTrack[], activeTrackId: string | null): void {
+    if (tracks.length === 0) {
+      return;
+    }
+    for (const track of tracks) {
+      const pendingTimer = this.pendingRevokes.get(track.id);
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        this.pendingRevokes.delete(track.id);
+      }
+    }
+    const restored = [...tracks];
+    const active = restored.find((item) => item.id === activeTrackId) ?? restored[0] ?? null;
+    this.update({
+      tracks: restored,
+      activeTrackId: active?.id ?? null,
+      track: active,
+      isPlaying: false,
+      currentTime: 0,
+      duration: 0,
+      error: null,
+    });
   }
 
   moveTrack(fromIndex: number, toIndex: number): void {
@@ -185,16 +221,33 @@ export class LocalFilePlayerService {
     this.update({ tracks });
   }
 
-  clearQueue(): void {
-    this.clearAll();
+  clearQueue(deferRevoke = false): void {
+    this.clearAll(deferRevoke);
   }
 
-  clearAll(): void {
+  clearAll(deferRevoke = false): void {
     if (this.audio) {
       this.audio.pause();
       this.audio.src = "";
     }
-    this.state.tracks.forEach(revokeTrackUrls);
+    const removed = [...this.state.tracks];
+    if (deferRevoke) {
+      for (const track of removed) {
+        const existingTimer = this.pendingRevokes.get(track.id);
+        if (existingTimer) {
+          clearTimeout(existingTimer);
+        }
+        const timer = setTimeout(() => {
+          this.pendingRevokes.delete(track.id);
+          if (!this.state.tracks.some((item) => item.id === track.id)) {
+            revokeTrackUrls(track);
+          }
+        }, 6500);
+        this.pendingRevokes.set(track.id, timer);
+      }
+    } else {
+      removed.forEach(revokeTrackUrls);
+    }
     getPlaybackCoordinator().clearIfActive("local");
     this.update({
       tracks: [],

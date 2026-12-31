@@ -30,6 +30,14 @@ function loadImportDraft(): { playlistName: string; rawText: string } {
   }
 }
 
+function clearImportDraft(): void {
+  try {
+    window.sessionStorage.removeItem(IMPORT_DRAFT_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 export default function PlaylistImportView({
   navigate,
 }: {
@@ -42,6 +50,16 @@ export default function PlaylistImportView({
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [canRetryAnalyze, setCanRetryAnalyze] = useState(false);
+
+  const resetForm = (): void => {
+    setRawText("");
+    setPlaylistName("Lista importada");
+    setResults(null);
+    setError(null);
+    setCanRetryAnalyze(false);
+    clearImportDraft();
+  };
 
   const handleFile = (event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
@@ -63,15 +81,18 @@ export default function PlaylistImportView({
     const imported = parsePlaylistImportText(rawText);
     if (imported.length === 0) {
       setError("No se detectaron pistas. Usa CSV, JSON o líneas 'Artista - Título'.");
+      setCanRetryAnalyze(false);
       return;
     }
     setBusy(true);
     setError(null);
+    setCanRetryAnalyze(false);
     void getCatalogService().listTracks().then((catalog) => {
       const matched = matchImportedTracks(imported, catalog);
       setResults(matched);
     }).catch(() => {
       setError("No se pudo consultar el catálogo autorizado de SoundVault.");
+      setCanRetryAnalyze(true);
     }).finally(() => setBusy(false));
   };
 
@@ -92,6 +113,7 @@ export default function PlaylistImportView({
       visibility: "PRIVATE",
     }).then(async (playlist) => {
       await getPlaylistService().addTracks(playlist.id, uniqueMatchedIds);
+      clearImportDraft();
       navigate(`/playlists/${playlist.id}`);
     }).catch((requestError: unknown) => {
       setError(
@@ -161,7 +183,21 @@ export default function PlaylistImportView({
           />
         </label>
 
-        {error && <p className="notice-error" role="alert">{error}</p>}
+        {error && (
+          <div className={canRetryAnalyze ? "notice notice-error notice-with-action" : "notice notice-error"} role="alert">
+            <span>{error}</span>
+            {canRetryAnalyze && (
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={busy}
+                onClick={analyze}
+              >
+                Reintentar
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="form-actions">
           <button
@@ -172,6 +208,16 @@ export default function PlaylistImportView({
           >
             {busy ? "Comparando…" : "Buscar coincidencias"}
           </button>
+          {(rawText.trim() || results !== null || playlistName !== "Lista importada") && (
+            <button
+              type="button"
+              className="button button-ghost"
+              disabled={busy || creating}
+              onClick={resetForm}
+            >
+              Limpiar
+            </button>
+          )}
           <RouteLink href="/library" navigate={navigate} className="button button-secondary">
             Volver a Biblioteca
           </RouteLink>

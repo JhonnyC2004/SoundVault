@@ -199,7 +199,7 @@ export class PlayerService {
     return entry;
   }
 
-  restoreQueueEntry(trackInput: PublicTrack, index: number): QueueEntry {
+  restoreQueueEntry(trackInput: PublicTrack, index: number, makeCurrent = false): QueueEntry {
     const track = PublicTrackSchema.parse(trackInput);
     const entry = { entryId: crypto.randomUUID(), track };
     const queue = [...this.state.queue];
@@ -212,8 +212,45 @@ export class PlayerService {
     } else {
       this.queueOrder = queue.map(({ entryId }) => entryId);
     }
+    if (makeCurrent || !this.state.currentEntryId) {
+      this.update({
+        queue,
+        currentEntryId: entry.entryId,
+        track,
+        currentTime: 0,
+        duration: 0,
+        isPlaying: false,
+        isLoading: false,
+        error: null,
+      });
+      return entry;
+    }
     this.update({ queue });
     return entry;
+  }
+
+  restoreQueueSnapshot(tracksInput: readonly PublicTrack[], activeIndex: number): void {
+    if (tracksInput.length === 0) {
+      return;
+    }
+    const parsedTracks = tracksInput.map((item) => PublicTrackSchema.parse(item));
+    const entries: QueueEntry[] = parsedTracks.map((track) => ({
+      entryId: crypto.randomUUID(),
+      track,
+    }));
+    const safeIndex = activeIndex >= 0 && activeIndex < entries.length ? activeIndex : 0;
+    const activeEntry = entries[safeIndex] ?? null;
+    this.queueOrder = entries.map(({ entryId }) => entryId);
+    this.update({
+      queue: entries,
+      currentEntryId: activeEntry?.entryId ?? null,
+      track: activeEntry?.track ?? null,
+      currentTime: 0,
+      duration: 0,
+      isPlaying: false,
+      isLoading: false,
+      error: null,
+    });
   }
 
   removeFromQueue(entryId: string): Promise<void> {

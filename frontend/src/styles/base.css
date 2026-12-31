@@ -98,7 +98,7 @@ a {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 24px 14px calc(var(--sv-player-height) + 24px);
+  padding: 24px 14px calc(var(--sv-player-height) + 40px);
   border-right: 1px solid var(--sv-border);
   background: var(--sv-surface);
   backdrop-filter: var(--sv-glass-blur);
@@ -845,8 +845,9 @@ a {
   color: var(--sv-text);
 }
 
-.help-sheet {
+.eq-sheet.help-sheet {
   width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -858,6 +859,7 @@ a {
   display: grid;
   gap: 8px;
   margin: 0;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;

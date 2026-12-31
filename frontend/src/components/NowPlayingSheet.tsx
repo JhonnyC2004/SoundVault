@@ -466,7 +466,6 @@ export default function NowPlayingSheet({
         listClassName="queue-list sheet-queue-list"
         emptyClassName="sheet-empty"
         onQueueCleared={onQueueCleared}
-        onAfterClear={onClose}
       />
     </div>
   );
