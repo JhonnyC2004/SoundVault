@@ -6,6 +6,7 @@ import { playerStore } from "../stores/playerStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { handleTabListKeyDown } from "../utils/tablist";
 import ConfirmDialog from "./ConfirmDialog";
+import { openHelpModal } from "./HelpModal";
 import {
   IconChevronDown,
   IconChevronUp,
@@ -1064,6 +1065,16 @@ export function PlaylistDetailView({
               className="members-section"
             >
               <h2 id="members-heading">Miembros</h2>
+              <p className="section-description">
+                Invita colaboradores por correo con rol Lector o Editor.{" "}
+                <button
+                  type="button"
+                  className="inline-help-link"
+                  onClick={() => openHelpModal("playlists")}
+                >
+                  Cómo funcionan los permisos
+                </button>
+              </p>
               {members.length === 0 && <p className="section-description">No hay miembros añadidos.</p>}
               <ul className="member-list">
                 {members.map((member) => (

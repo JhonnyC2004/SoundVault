@@ -11,7 +11,7 @@ const SHORTCUTS = [
   { keys: "M", label: "Silenciar o activar sonido" },
   { keys: "L", label: "Cambiar modo de repetición (Catálogo)" },
   { keys: "/", label: "Ir a Buscar y enfocar el buscador" },
-  { keys: "Alt + ↑ / ↓", label: "Reordenar pista seleccionada en playlist" },
+  { keys: "Alt + ↑ / ↓", label: "Reordenar pista seleccionada en playlist o cola" },
   { keys: "Esc", label: "Cerrar la ventana o menú superior" },
   { keys: "?", label: "Abrir esta guía de atajos" },
 ] as const;

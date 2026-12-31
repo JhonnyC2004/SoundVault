@@ -83,9 +83,8 @@ export function formatPlaybackError(code: string | null): string {
     case "OFFLINE_TRACK_UNAVAILABLE":
       return "Esta pista no está descargada y no hay conexión. Mantuvimos tu cola.";
     case "AUDIO_PLAYBACK_FAILED":
-      return "No se pudo reproducir el audio. Revisa tu conexión o vuelve a intentarlo.";
     default:
-      return code;
+      return "No se pudo reproducir el audio. Revisa tu conexión o vuelve a intentarlo.";
   }
 }
 

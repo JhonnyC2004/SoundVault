@@ -30,7 +30,7 @@ function MixRow({
       return;
     }
     void playerStore.setQueue(tracks, 0).catch((error: unknown) => {
-      console.error("Mix playback failed.", error);
+      console.error("Mix playback failed.", error instanceof Error ? error.message : String(error));
       showToast("No se pudo reproducir el mix.");
     });
   };

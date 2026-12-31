@@ -515,8 +515,12 @@ export default function SearchView({
                       onClick={() => {
                         const prevQueue = [...audiusState.queue];
                         const prevIndex = audiusState.currentIndex;
+                        const isDifferentQueue = prevQueue.length > 0 && (
+                          prevQueue.length !== audiusItems.length
+                          || prevQueue.some((item, itemIdx) => item.id !== audiusItems[itemIdx]?.id)
+                        );
                         audiusPlayer.playFromQueue(audiusItems, index);
-                        if (prevQueue.length > 0 && prevQueue[0]?.id !== audiusItems[0]?.id) {
+                        if (isDifferentQueue) {
                           showToast("Cola de Audius actualizada.", {
                             action: {
                               label: "Deshacer",
@@ -549,8 +553,12 @@ export default function SearchView({
                         onClick={() => {
                           const prevQueue = [...audiusState.queue];
                           const prevIndex = audiusState.currentIndex;
+                          const isDifferentQueue = prevQueue.length > 0 && (
+                            prevQueue.length !== audiusItems.length
+                            || prevQueue.some((item, itemIdx) => item.id !== audiusItems[itemIdx]?.id)
+                          );
                           audiusPlayer.playFromQueue(audiusItems, index);
-                          if (prevQueue.length > 0 && prevQueue[0]?.id !== audiusItems[0]?.id) {
+                          if (isDifferentQueue) {
                             showToast("Cola de Audius actualizada.", {
                               action: {
                                 label: "Deshacer",

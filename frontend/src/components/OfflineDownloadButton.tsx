@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { PublicTrack } from "../schemas/track";
 import { OfflineStorageError } from "../services/offline-storage";
 import { getOfflineStore, useOfflineStore } from "../stores/offlineStore";
+import { showToast } from "../stores/toastStore";
 import ConfirmDialog from "./ConfirmDialog";
 import { IconCheck, IconDownload, IconRotateCcw, IconX } from "./Icons";
 
@@ -18,7 +19,6 @@ function messageFor(error: unknown): string {
 
 export default function OfflineDownloadButton({ track }: { track: PublicTrack }) {
   const offline = useOfflineStore();
-  const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const record = offline.tracks.find(({ trackId }) => trackId === track.id);
   const progress = offline.progress[track.id];
@@ -33,9 +33,8 @@ export default function OfflineDownloadButton({ track }: { track: PublicTrack })
     : null;
 
   const download = (): void => {
-    setError(null);
     void getOfflineStore().downloadTrack(track).catch((downloadError: unknown) => {
-      setError(messageFor(downloadError));
+      showToast(messageFor(downloadError));
       console.error("Offline track download failed.", downloadError);
     });
   };
@@ -52,7 +51,6 @@ export default function OfflineDownloadButton({ track }: { track: PublicTrack })
         >
           <IconCheck size={17} />
         </button>
-        {error && <span className="track-action-error" role="alert">{error}</span>}
         <ConfirmDialog
           open={confirmOpen}
           title="Eliminar descarga offline"
@@ -62,7 +60,7 @@ export default function OfflineDownloadButton({ track }: { track: PublicTrack })
           onConfirm={() => {
             setConfirmOpen(false);
             void getOfflineStore().deleteTrack(track.id).catch((removeError: unknown) => {
-              setError("No se pudo eliminar la descarga offline.");
+              showToast("No se pudo eliminar la descarga offline.");
               console.error("Offline track deletion failed.", removeError);
             });
           }}
@@ -72,42 +70,39 @@ export default function OfflineDownloadButton({ track }: { track: PublicTrack })
   }
 
   return (
-    <>
-      <button
-        type="button"
-        className={isError
-          ? "icon-button offline-download-button is-error"
-          : "icon-button offline-download-button"}
-        aria-label={isActive
-          ? `Cancelar descarga de ${track.title}${percent !== null ? ` (${percent}%)` : ""}`
-          : isError
-            ? `Reintentar descarga de ${track.title}`
-            : `Descargar ${track.title} para escuchar offline`}
-        title={isActive
-          ? `Cancelar descarga${percent !== null ? ` (${percent}%)` : ""}`
-          : isError
-            ? "Reintentar descarga offline"
-            : "Descargar para escuchar offline"}
-        onClick={() => {
-          if (isActive) {
-            getOfflineStore().cancelTrack(track.id);
-          } else {
-            download();
-          }
-        }}
-      >
-        {isActive ? (
-          <>
-            <IconX size={16} />
-            {percent !== null && <span className="offline-dl-pct" aria-hidden="true">{percent}</span>}
-          </>
-        ) : isError ? (
-          <IconRotateCcw size={16} />
-        ) : (
-          <IconDownload size={16} />
-        )}
-      </button>
-      {error && <span className="track-action-error" role="alert">{error}</span>}
-    </>
+    <button
+      type="button"
+      className={isError
+        ? "icon-button offline-download-button is-error"
+        : "icon-button offline-download-button"}
+      aria-label={isActive
+        ? `Cancelar descarga de ${track.title}${percent !== null ? ` (${percent}%)` : ""}`
+        : isError
+          ? `Reintentar descarga de ${track.title}`
+          : `Descargar ${track.title} para escuchar offline`}
+      title={isActive
+        ? `Cancelar descarga${percent !== null ? ` (${percent}%)` : ""}`
+        : isError
+          ? "Reintentar descarga offline"
+          : "Descargar para escuchar offline"}
+      onClick={() => {
+        if (isActive) {
+          getOfflineStore().cancelTrack(track.id);
+        } else {
+          download();
+        }
+      }}
+    >
+      {isActive ? (
+        <>
+          <IconX size={16} />
+          {percent !== null && <span className="offline-dl-pct" aria-hidden="true">{percent}</span>}
+        </>
+      ) : isError ? (
+        <IconRotateCcw size={16} />
+      ) : (
+        <IconDownload size={16} />
+      )}
+    </button>
   );
 }

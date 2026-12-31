@@ -439,7 +439,7 @@ export default function QueueList({
                               },
                             });
                           }).catch((error: unknown) => {
-                            console.error("Queue update failed.", error);
+                            console.error("Queue update failed.", error instanceof Error ? error.message : String(error));
                             showToast(`Quitada de la cola: ${removedTrack.title} (no se pudo reproducir la siguiente).`, {
                               action: {
                                 label: "Deshacer",

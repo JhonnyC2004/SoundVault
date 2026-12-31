@@ -163,6 +163,10 @@ export class LocalFilePlayerService {
       : tracks.length;
     tracks.splice(targetIndex, 0, track);
     if (makeActive || !this.state.activeTrackId) {
+      if (this.audio) {
+        this.audio.src = track.url;
+        this.audio.load();
+      }
       this.update({
         tracks,
         activeTrackId: track.id,
@@ -190,6 +194,10 @@ export class LocalFilePlayerService {
     }
     const restored = [...tracks];
     const active = restored.find((item) => item.id === activeTrackId) ?? restored[0] ?? null;
+    if (this.audio && active) {
+      this.audio.src = active.url;
+      this.audio.load();
+    }
     this.update({
       tracks: restored,
       activeTrackId: active?.id ?? null,
@@ -286,6 +294,25 @@ export class LocalFilePlayerService {
     });
   }
 
+  retryCurrentTrack(): void {
+    const track = this.state.track;
+    if (!track) {
+      return;
+    }
+    getPlaybackCoordinator().activate("local");
+    const audio = this.ensureAudio();
+    this.update({ error: null });
+    audio.volume = (this.state.muted ? 0 : this.state.volume) * this.fadeMultiplier;
+    audio.src = track.url;
+    audio.load();
+    const eq = getEqualizerService();
+    eq.attachMediaElement(audio);
+    eq.resumeIfNeeded();
+    void audio.play().catch(() => {
+      this.update({ error: "El navegador no pudo decodificar este archivo de audio." });
+    });
+  }
+
   togglePlayback(): void {
     const track = this.state.track;
     if (!track) {
@@ -295,6 +322,10 @@ export class LocalFilePlayerService {
     if (this.state.isPlaying) {
       audio.pause();
       return;
+    }
+    if (!audio.currentSrc && !audio.getAttribute("src")) {
+      audio.src = track.url;
+      audio.load();
     }
     getPlaybackCoordinator().activate("local");
     audio.volume = (this.state.muted ? 0 : this.state.volume) * this.fadeMultiplier;

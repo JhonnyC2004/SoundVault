@@ -86,11 +86,11 @@
   width: 48px;
   height: 28px;
   padding: 0;
-  border: 1px solid var(--sv-border-strong);
+  border: 1px solid rgb(242 238 232 / 34%);
   border-radius: 999px;
-  background: rgb(255 255 255 / 12%);
+  background: rgb(242 238 232 / 14%);
   cursor: pointer;
-  transition: background-color var(--sv-transition);
+  transition: background-color var(--sv-transition), border-color var(--sv-transition);
 }
 
 .eq-switch.is-on {
@@ -105,12 +105,13 @@
   width: 22px;
   height: 22px;
   border-radius: 999px;
-  background: #fff;
+  background: #f2eee8;
   box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
-  transition: transform var(--sv-transition);
+  transition: transform var(--sv-transition), background-color var(--sv-transition);
 }
 
 .eq-switch.is-on .eq-switch-thumb {
+  background: var(--sv-accent-ink);
   transform: translateX(20px);
 }
 
@@ -167,9 +168,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.eq-bands.is-bypassed,
-.eq-preamp.is-bypassed {
-  opacity: 0.62;
+.eq-bands.is-bypassed .eq-band-value,
+.eq-preamp.is-bypassed .eq-preamp-header {
+  color: var(--sv-text-muted);
+}
+
+.eq-bands.is-bypassed .eq-slider-track,
+.eq-preamp.is-bypassed input[type="range"] {
+  opacity: 0.48;
 }
 
 .eq-bands.is-bypassed .eq-vertical-slider,

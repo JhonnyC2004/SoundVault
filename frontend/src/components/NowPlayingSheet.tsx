@@ -33,6 +33,7 @@ import {
   IconVolume,
   IconVolumeMute,
 } from "./Icons";
+import { openHelpModal } from "./HelpModal";
 import LyricsView from "./LyricsView";
 import QueueList from "./QueueList";
 import SyncedLyricsPanel from "./SyncedLyricsPanel";
@@ -182,9 +183,9 @@ export default function NowPlayingSheet({
 
   const handleRetryPlayback = (): void => {
     if (isAudius && audius.track) {
-      audiusPlayer.togglePlayback();
+      audiusPlayer.retryCurrentTrack();
     } else if (isLocal && local.track) {
-      localPlayer.togglePlayback();
+      localPlayer.retryCurrentTrack();
     } else if (isCatalog && player.track) {
       void playerStore.play(player.track).catch(() => undefined);
     }
@@ -607,7 +608,14 @@ export default function NowPlayingSheet({
       </div>
       {hasActiveTrack && !isCatalog && (
         <p className="sheet-source-hint" role="note">
-          Aleatorio y repetir solo están disponibles en el catálogo SoundVault.
+          Aleatorio y repetir solo están disponibles en el catálogo SoundVault.{" "}
+          <button
+            type="button"
+            className="inline-help-link"
+            onClick={() => openHelpModal("controls")}
+          >
+            Ver gestos y atajos
+          </button>
         </p>
       )}
 

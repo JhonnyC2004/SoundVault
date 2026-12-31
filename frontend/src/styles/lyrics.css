@@ -147,7 +147,7 @@
   background: linear-gradient(
     90deg,
     #f7f3ed var(--sv-word-progress),
-    rgb(242 238 232 / 54%) var(--sv-word-progress)
+    rgb(242 238 232 / 70%) var(--sv-word-progress)
   );
   -webkit-background-clip: text;
   background-clip: text;

@@ -78,6 +78,11 @@ export class AudiusPlayerService {
     const targetIndex = Math.max(0, Math.min(index, queue.length));
     queue.splice(targetIndex, 0, track);
     if (makeCurrent || this.state.currentIndex < 0) {
+      if (this.audio) {
+        this.audio.crossOrigin = "anonymous";
+        this.audio.src = getAudiusService().streamUrl(track.id);
+        this.audio.load();
+      }
       this.update({
         queue,
         currentIndex: targetIndex,
@@ -103,6 +108,11 @@ export class AudiusPlayerService {
     const queue = [...tracks];
     const safeIndex = activeIndex >= 0 && activeIndex < queue.length ? activeIndex : 0;
     const activeTrack = queue[safeIndex] ?? null;
+    if (this.audio && activeTrack) {
+      this.audio.crossOrigin = "anonymous";
+      this.audio.src = getAudiusService().streamUrl(activeTrack.id);
+      this.audio.load();
+    }
     this.update({
       queue,
       currentIndex: activeTrack ? safeIndex : -1,
@@ -196,14 +206,40 @@ export class AudiusPlayerService {
     });
   }
 
+  retryCurrentTrack(): void {
+    const track = this.state.track;
+    if (!track) {
+      return;
+    }
+    getPlaybackCoordinator().activate("audius");
+    const audio = this.ensureAudio();
+    this.update({ isLoading: true, isPlaying: false, error: null });
+    audio.crossOrigin = "anonymous";
+    audio.volume = (this.state.muted ? 0 : this.state.volume) * this.fadeMultiplier;
+    audio.src = getAudiusService().streamUrl(track.id);
+    audio.load();
+    const eq = getEqualizerService();
+    eq.attachMediaElement(audio);
+    eq.resumeIfNeeded();
+    void audio.play().catch(() => {
+      this.update({ isLoading: false, error: "AUDIO_PLAYBACK_FAILED" });
+    });
+  }
+
   togglePlayback(): void {
-    if (!this.state.track) {
+    const track = this.state.track;
+    if (!track) {
       return;
     }
     const audio = this.ensureAudio();
     if (this.state.isPlaying) {
       audio.pause();
     } else {
+      if (!audio.currentSrc && !audio.getAttribute("src")) {
+        audio.crossOrigin = "anonymous";
+        audio.src = getAudiusService().streamUrl(track.id);
+        audio.load();
+      }
       getPlaybackCoordinator().activate("audius");
       const eq = getEqualizerService();
       eq.attachMediaElement(audio);

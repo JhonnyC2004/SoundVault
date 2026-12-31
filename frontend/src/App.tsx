@@ -827,9 +827,9 @@ function BottomPlayer({
 
   const handleRetryPlayback = (): void => {
     if (isAudius && audius.track) {
-      audiusPlayer.togglePlayback();
+      audiusPlayer.retryCurrentTrack();
     } else if (isLocal && local.track) {
-      localPlayer.togglePlayback();
+      localPlayer.retryCurrentTrack();
     } else if (player.track) {
       void playerStore.play(player.track).catch(() => undefined);
     }
