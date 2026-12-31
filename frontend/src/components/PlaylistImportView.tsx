@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 
 import { ApiRequestError } from "../services/api-client";
 import { getCatalogService } from "../services/catalog-service";
@@ -51,6 +51,21 @@ export default function PlaylistImportView({
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [canRetryAnalyze, setCanRetryAnalyze] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (!rawText.trim() && playlistName === "Lista importada") {
+        clearImportDraft();
+        return;
+      }
+      try {
+        window.sessionStorage.setItem(IMPORT_DRAFT_KEY, JSON.stringify({ playlistName, rawText }));
+      } catch {
+        // Ignore storage quota errors.
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [playlistName, rawText]);
 
   const resetForm = (): void => {
     setRawText("");

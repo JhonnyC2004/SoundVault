@@ -57,6 +57,21 @@ a {
   text-decoration: none;
 }
 
+.empty-state a:not(.button),
+.section-description a:not(.button),
+.notice a:not(.button) {
+  color: var(--sv-accent-bright);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.empty-state a:not(.button):hover,
+.section-description a:not(.button):hover,
+.notice a:not(.button):hover {
+  color: var(--sv-text);
+}
+
 .skip-link {
   position: fixed;
   z-index: 250;
@@ -98,7 +113,7 @@ a {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 24px 14px calc(var(--sv-player-height) + 40px);
+  padding: 24px 14px calc(var(--sv-player-height) + 64px);
   border-right: 1px solid var(--sv-border);
   background: var(--sv-surface);
   backdrop-filter: var(--sv-glass-blur);

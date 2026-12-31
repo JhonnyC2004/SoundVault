@@ -15,6 +15,7 @@ export interface SyncedLyricsPanelProps {
   currentTime: number;
   onSeek: (seconds: number) => void;
   compact?: boolean;
+  fillHeight?: boolean;
   ariaLabel?: string;
 }
 
@@ -24,6 +25,7 @@ export default function SyncedLyricsPanel({
   currentTime,
   onSeek,
   compact = false,
+  fillHeight = false,
   ariaLabel = "Letras sincronizadas",
 }: SyncedLyricsPanelProps) {
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -126,7 +128,11 @@ export default function SyncedLyricsPanel({
       )}
       <div
         ref={containerRef}
-        className={compact ? "local-lyrics-card local-lyrics-card-compact" : "local-lyrics-card"}
+        className={[
+          "local-lyrics-card",
+          compact ? "local-lyrics-card-compact" : "",
+          fillHeight ? "local-lyrics-card-fill" : "",
+        ].filter(Boolean).join(" ")}
         aria-label={ariaLabel}
         onScroll={handleUserScroll}
       >

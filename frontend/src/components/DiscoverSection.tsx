@@ -42,7 +42,12 @@ function MixRow({
           <p className="eyebrow">{eyebrow}</p>
           <h2>{title}</h2>
         </div>
-        <button type="button" className="button button-secondary discover-play-all" onClick={playMix}>
+        <button
+          type="button"
+          className="button button-secondary discover-play-all"
+          aria-label={`Reproducir ${title}`}
+          onClick={playMix}
+        >
           <IconPlay size={15} />
           <span>Reproducir</span>
         </button>

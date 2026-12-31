@@ -372,7 +372,7 @@ export default function SearchView({
       <p className="section-description">
         {source === "audius"
           ? "Streaming abierto de Audius. Los archivos descargables se guardan como MP3 en tu dispositivo, aparte de la bóveda offline verificada."
-          : "Catálogo autorizado de SoundVault con descargas offline verificadas dentro de la app. Para archivos propios, abre Música local en Biblioteca."}{" "}
+          : "Catálogo autorizado de SoundVault con descargas offline verificadas dentro de la app. Para archivos propios, usa el acceso a Música local."}{" "}
         <button type="button" className="inline-help-link" onClick={() => openHelpModal("sources")}>
           ¿Cómo funcionan las fuentes?
         </button>
@@ -512,7 +512,22 @@ export default function SearchView({
                       style={{
                         background: `linear-gradient(135deg, ${palette.coverStart}, ${palette.coverEnd})`,
                       }}
-                      onClick={() => audiusPlayer.playFromQueue(audiusItems, index)}
+                      onClick={() => {
+                        const prevQueue = [...audiusState.queue];
+                        const prevIndex = audiusState.currentIndex;
+                        audiusPlayer.playFromQueue(audiusItems, index);
+                        if (prevQueue.length > 0 && prevQueue[0]?.id !== audiusItems[0]?.id) {
+                          showToast("Cola de Audius actualizada.", {
+                            action: {
+                              label: "Deshacer",
+                              onAction: () => {
+                                audiusPlayer.restoreQueueSnapshot(prevQueue, prevIndex);
+                                showToast("Cola de Audius anterior restaurada.");
+                              },
+                            },
+                          });
+                        }
+                      }}
                     >
                       {track.artworkUrl ? (
                         <>
@@ -531,7 +546,22 @@ export default function SearchView({
                       <button
                         type="button"
                         className="track-title-btn"
-                        onClick={() => audiusPlayer.playFromQueue(audiusItems, index)}
+                        onClick={() => {
+                          const prevQueue = [...audiusState.queue];
+                          const prevIndex = audiusState.currentIndex;
+                          audiusPlayer.playFromQueue(audiusItems, index);
+                          if (prevQueue.length > 0 && prevQueue[0]?.id !== audiusItems[0]?.id) {
+                            showToast("Cola de Audius actualizada.", {
+                              action: {
+                                label: "Deshacer",
+                                onAction: () => {
+                                  audiusPlayer.restoreQueueSnapshot(prevQueue, prevIndex);
+                                  showToast("Cola de Audius anterior restaurada.");
+                                },
+                              },
+                            });
+                          }
+                        }}
                       >
                         <strong>{track.title}</strong>
                       </button>
@@ -567,7 +597,7 @@ export default function SearchView({
                           aria-label={`Guardar archivo MP3 de ${track.title}`}
                         >
                           <IconDownload size={15} />
-                          <span>Guardar MP3</span>
+                          <span><span className="audius-dl-label-full">Guardar </span>MP3</span>
                         </a>
                       )}
                     </div>

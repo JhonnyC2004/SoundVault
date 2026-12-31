@@ -2,7 +2,7 @@
 
 .discover-section {
   display: grid;
-  gap: 24px;
+  gap: 18px;
   margin: 0 0 38px;
 }
 
@@ -14,8 +14,17 @@
   gap: 14px;
 }
 
+.discover-hero-row {
+  margin-bottom: -8px;
+}
+
+.discover-hero-row .eyebrow,
+.discover-block-heading .eyebrow {
+  margin: 0;
+}
+
 .discover-main-title {
-  margin: 2px 0 0;
+  margin: 12px 0 0;
   font-family: var(--sv-font-display);
   font-size: clamp(24px, 3.2vw, 32px);
   font-weight: 600;
@@ -38,11 +47,11 @@
 
 .discover-block {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 .discover-block-heading h2 {
-  margin: 2px 0 0;
+  margin: 12px 0 0;
   font-size: 19px;
 }
 
@@ -1323,4 +1332,10 @@ button.sleep-pill {
   height: 28px;
   place-items: center;
   color: var(--sv-accent-bright);
+}
+
+.local-lyrics-card-fill {
+  max-height: none;
+  height: 100%;
+  min-height: 0;
 }

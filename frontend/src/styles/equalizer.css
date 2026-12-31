@@ -169,7 +169,7 @@
 
 .eq-bands.is-bypassed,
 .eq-preamp.is-bypassed {
-  opacity: 0.42;
+  opacity: 0.62;
 }
 
 .eq-bands.is-bypassed .eq-vertical-slider,

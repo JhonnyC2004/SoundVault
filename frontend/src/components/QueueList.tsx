@@ -440,7 +440,19 @@ export default function QueueList({
                             });
                           }).catch((error: unknown) => {
                             console.error("Queue update failed.", error);
-                            showToast("No se pudo actualizar la cola.");
+                            showToast(`Quitada de la cola: ${removedTrack.title} (no se pudo reproducir la siguiente).`, {
+                              action: {
+                                label: "Deshacer",
+                                onAction: () => {
+                                  playerStore.restoreQueueEntry(removedTrack, index, wasCurrent);
+                                  showToast(
+                                    wasCurrent
+                                      ? `Restaurada y lista para reproducir: ${removedTrack.title}`
+                                      : `Restaurada en la cola: ${removedTrack.title}`,
+                                  );
+                                },
+                              },
+                            });
                           });
                         }}
                       >

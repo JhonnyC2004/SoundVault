@@ -427,6 +427,7 @@ export default function NowPlayingSheet({
         </div>
       ) : isLocal && local.track?.lyricsContent ? (
         <SyncedLyricsPanel
+          fillHeight
           content={local.track.lyricsContent}
           format={local.track.lyricsFormat ?? "PLAIN"}
           currentTime={local.currentTime}
@@ -484,7 +485,7 @@ export default function NowPlayingSheet({
               {subtitle}
             </button>
           ) : (
-            <span className="sheet-artist-link">{subtitle}</span>
+            <span className="sheet-artist-static">{subtitle}</span>
           )}
         </div>
         {isCatalog && player.track && auth.status === "authenticated" && (() => {
