@@ -64,9 +64,11 @@
 
   .progress-controls input[type="range"],
   .sheet-progress input[type="range"],
+  #eq-preamp-slider,
+  .eq-crossfade input[type="range"],
   .volume-control {
     min-height: 44px;
-    padding: 18px 0;
+    padding: 14px 0;
     background-clip: content-box;
   }
 }
@@ -166,9 +168,10 @@
     z-index: 101;
     top: 0;
     right: 0;
-    bottom: var(--sv-player-height);
+    bottom: 0;
     width: min(360px, calc(100vw - 88px));
     height: auto;
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
     box-shadow: -20px 0 50px rgb(0 0 0 / 50%);
   }
 
@@ -316,8 +319,9 @@
   .side-panel {
     top: 0;
     right: 0;
-    bottom: calc(var(--sv-mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    bottom: 0;
     width: min(100vw, 420px);
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
   }
 
   .bottom-player {
@@ -412,11 +416,18 @@
   .track-row {
     grid-template-columns: 44px minmax(0, 1fr) auto;
     gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .track-row > .track-duration {
+    display: none;
   }
 
   .track-actions {
-    grid-column: 2 / -1;
+    grid-column: 3;
+    flex-wrap: nowrap;
     justify-content: flex-end;
+    gap: 0;
   }
 
   .catalog-grid {
@@ -514,12 +525,27 @@
 
 @media (max-width: 420px) {
   .compact-utilities {
-    flex-wrap: wrap;
-    gap: 4px 8px;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .mobile-brand-link {
+    font-size: 16px;
+    gap: 6px;
   }
 
   .compact-utility-actions {
     margin-left: auto;
+    gap: 0;
+  }
+
+  .compact-utility-link {
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+
+  .compact-utility-account {
+    max-width: 68px;
   }
 }
 
@@ -530,12 +556,13 @@
   }
 
   .catalog-card {
-    padding: 8px;
+    padding: 6px;
   }
 
   .catalog-card-actions {
-    flex-wrap: wrap;
-    gap: 2px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0;
   }
 }
 

@@ -830,7 +830,8 @@ a {
 
 .inline-help-link {
   display: inline;
-  padding: 0;
+  padding: 6px 2px;
+  margin: -6px -2px;
   border: 0;
   background: transparent;
   color: var(--sv-accent-bright);
