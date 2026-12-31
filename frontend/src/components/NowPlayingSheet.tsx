@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 import { getAudiusPlayer, type AudiusPlayerState } from "../audio/audius-player";
 import { getLocalFilePlayer, type LocalPlayerState } from "../audio/local-file-player";
-import type { ActivePlaybackSource } from "../audio/playback-coordinator";
+import { getPlaybackCoordinator, type ActivePlaybackSource } from "../audio/playback-coordinator";
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { getAudiusService } from "../services/audius-service";
 import { useAuthStore } from "../stores/authStore";
@@ -37,6 +37,7 @@ import { openHelpModal } from "./HelpModal";
 import LyricsView from "./LyricsView";
 import QueueList from "./QueueList";
 import SyncedLyricsPanel from "./SyncedLyricsPanel";
+import TrackCover from "./TrackCover";
 
 type SheetTab = "artwork" | "lyrics" | "queue";
 type RightPanelTab = "lyrics" | "queue";
@@ -287,6 +288,7 @@ export default function NowPlayingSheet({
       localPlayer.setVolume(value);
     } else {
       playerStore.setVolume(value);
+      getPlaybackCoordinator().setMasterVolume(value, "catalog");
     }
   };
 
@@ -297,6 +299,8 @@ export default function NowPlayingSheet({
       localPlayer.toggleMute();
     } else {
       playerStore.toggleMute();
+      const snap = playerStore.getSnapshot();
+      getPlaybackCoordinator().setMasterVolume(snap.muted ? 0 : snap.volume, "catalog");
     }
   };
 
@@ -391,10 +395,15 @@ export default function NowPlayingSheet({
       <div className={isPlaying ? "sheet-artwork-card is-playing" : "sheet-artwork-card"}>
         <div className="sheet-artwork-glow" aria-hidden="true" />
         {coverUrl ? (
-          <img
+          <TrackCover
             className="sheet-artwork-image"
             src={coverUrl}
             alt={`Portada de ${title}`}
+            fallback={(
+              <div className="sheet-artwork-vinyl" aria-hidden="true">
+                <IconDisc size={86} />
+              </div>
+            )}
           />
         ) : (
           <div className="sheet-artwork-vinyl" aria-hidden="true">

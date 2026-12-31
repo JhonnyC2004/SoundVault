@@ -6,6 +6,7 @@ export interface CoordinatedTransportAdapter {
   seekBy(seconds: number): void;
   changeVolumeBy(amount: number): void;
   toggleMute(): void;
+  applyVolume?(volume: number, muted: boolean): void;
   cycleRepeatMode?(): void;
   nextTrack(): void;
   previousTrack(): void;
@@ -17,9 +18,13 @@ class PlaybackCoordinator {
   private readonly adapters = new Map<ActivePlaybackSource, CoordinatedTransportAdapter>();
   private readonly listeners = new Set<Listener>();
   private activeSource: ActivePlaybackSource | null = null;
+  private masterVolume = 1;
+  private masterMuted = false;
+  private lastNonzeroVolume = 1;
 
   register(source: ActivePlaybackSource, adapter: CoordinatedTransportAdapter): () => void {
     this.adapters.set(source, adapter);
+    adapter.applyVolume?.(this.masterMuted ? 0 : this.masterVolume, this.masterMuted);
     return () => {
       if (this.adapters.get(source) === adapter) {
         this.adapters.delete(source);
@@ -29,10 +34,35 @@ class PlaybackCoordinator {
 
   getActiveSource = (): ActivePlaybackSource | null => this.activeSource;
 
+  getMasterVolume = (): number => this.masterVolume;
+
+  getMasterMuted = (): boolean => this.masterMuted;
+
   subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
+
+  /**
+   * Keeps volume and mute synchronized across Catalog, Audius, and Local engines.
+   */
+  setMasterVolume(volume: number, origin?: ActivePlaybackSource): void {
+    const safe = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : this.masterVolume;
+    if (safe > 0) {
+      this.lastNonzeroVolume = safe;
+    }
+    this.masterVolume = safe;
+    this.masterMuted = safe === 0;
+    for (const [kind, adapter] of this.adapters.entries()) {
+      if (kind !== origin) {
+        adapter.applyVolume?.(safe, this.masterMuted);
+      }
+    }
+  }
+
+  toggleMasterMute(origin?: ActivePlaybackSource): void {
+    this.setMasterVolume(this.masterMuted ? this.lastNonzeroVolume : 0, origin);
+  }
 
   /**
    * Claims exclusive audio output for `source` and pauses all other registered engines.
@@ -41,6 +71,8 @@ class PlaybackCoordinator {
     for (const [kind, adapter] of this.adapters.entries()) {
       if (kind !== source) {
         adapter.pause();
+      } else {
+        adapter.applyVolume?.(this.masterMuted ? 0 : this.masterVolume, this.masterMuted);
       }
     }
     if (this.activeSource !== source) {

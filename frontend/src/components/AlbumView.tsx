@@ -8,6 +8,7 @@ import { showToast } from "../stores/toastStore";
 import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { IconDisc, IconPlay } from "./Icons";
 import RouteLink from "./RouteLink";
+import TrackCover from "./TrackCover";
 import TrackRow from "./TrackRow";
 
 function formatTotalMinutes(tracks: readonly PublicTrack[]): string {
@@ -134,7 +135,7 @@ function AlbumViewContent({
           aria-hidden="true"
         >
           {firstTrack.coverUrl ? (
-            <img src={firstTrack.coverUrl} alt="" />
+            <TrackCover src={firstTrack.coverUrl} fallback={<IconDisc size={58} />} />
           ) : (
             <IconDisc size={58} />
           )}

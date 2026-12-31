@@ -1,9 +1,12 @@
-const CACHE_NAME = "soundvault-app-shell-v3";
+const CACHE_NAME = "soundvault-app-shell-v4";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
   "/icons/soundvault.svg",
+  "/icons/apple-touch-icon.png",
+  "/icons/icon-192.webp",
+  "/icons/icon-512.webp",
 ];
 
 function isDevModulePath(pathname) {
@@ -34,7 +37,26 @@ self.addEventListener("install", (event) => {
         && !path.startsWith("/api/")
         && !isDevModulePath(path)
       ));
-      await Promise.all(assetPaths.map((path) => cache.add(path)));
+      await Promise.allSettled(assetPaths.map((path) => cache.add(path)));
+      const cssPaths = assetPaths.filter((path) => path.includes(".css"));
+      const fontPaths = new Set();
+      for (const cssPath of cssPaths) {
+        try {
+          const cssResponse = await cache.match(cssPath);
+          if (!cssResponse) {
+            continue;
+          }
+          const cssText = await cssResponse.text();
+          for (const match of cssText.matchAll(/url\(["']?(\/[^)"']+\.woff2(?:\?[^)"']*)?)["']?\)/g)) {
+            if (match[1] && !isDevModulePath(match[1])) {
+              fontPaths.add(match[1]);
+            }
+          }
+        } catch {
+          // Ignore individual CSS parse failures during SW install.
+        }
+      }
+      await Promise.allSettled(Array.from(fontPaths, (path) => cache.add(path)));
     }),
   );
   self.skipWaiting();
@@ -90,6 +112,7 @@ self.addEventListener("fetch", (event) => {
     request.destination === "script"
     || request.destination === "style"
     || request.destination === "font"
+    || request.destination === "image"
   ) {
     event.respondWith(
       caches.match(request).then((cached) => {

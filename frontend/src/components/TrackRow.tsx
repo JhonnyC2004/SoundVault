@@ -23,6 +23,7 @@ import {
 } from "./Icons";
 import OfflineDownloadButton from "./OfflineDownloadButton";
 import RouteLink from "./RouteLink";
+import TrackCover from "./TrackCover";
 
 function formatDuration(durationMs: number): string {
   const seconds = Math.floor(durationMs / 1000);
@@ -144,7 +145,11 @@ export default function TrackRow({
       >
         {track.coverUrl ? (
           <>
-            <img src={track.coverUrl} alt="" loading="lazy" />
+            <TrackCover
+              src={track.coverUrl}
+              loading="lazy"
+              fallback={isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
+            />
             <span className="track-play-overlay" aria-hidden="true">
               {isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
             </span>

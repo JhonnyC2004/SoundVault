@@ -33,6 +33,8 @@ export class AudiusPlayerService {
   private readonly listeners = new Set<Listener>();
   private lastNonzeroVolume = 1;
   private fadeMultiplier = 1;
+  private pendingRestoreSrc: string | null = null;
+  private lastLoadStartedAt = 0;
   private state: AudiusPlayerState = {
     track: null,
     queue: [],
@@ -79,8 +81,10 @@ export class AudiusPlayerService {
     queue.splice(targetIndex, 0, track);
     if (makeCurrent || this.state.currentIndex < 0) {
       if (this.audio) {
+        this.pendingRestoreSrc = getAudiusService().streamUrl(track.id);
+        this.lastLoadStartedAt = Date.now();
         this.audio.crossOrigin = "anonymous";
-        this.audio.src = getAudiusService().streamUrl(track.id);
+        this.audio.src = this.pendingRestoreSrc;
         this.audio.load();
       }
       this.update({
@@ -109,8 +113,10 @@ export class AudiusPlayerService {
     const safeIndex = activeIndex >= 0 && activeIndex < queue.length ? activeIndex : 0;
     const activeTrack = queue[safeIndex] ?? null;
     if (this.audio && activeTrack) {
+      this.pendingRestoreSrc = getAudiusService().streamUrl(activeTrack.id);
+      this.lastLoadStartedAt = Date.now();
       this.audio.crossOrigin = "anonymous";
-      this.audio.src = getAudiusService().streamUrl(activeTrack.id);
+      this.audio.src = this.pendingRestoreSrc;
       this.audio.load();
     }
     this.update({
@@ -196,6 +202,8 @@ export class AudiusPlayerService {
     });
     audio.crossOrigin = "anonymous";
     audio.volume = (this.state.muted ? 0 : this.state.volume) * this.fadeMultiplier;
+    this.pendingRestoreSrc = null;
+    this.lastLoadStartedAt = Date.now();
     audio.src = getAudiusService().streamUrl(track.id);
     audio.load();
     const eq = getEqualizerService();
@@ -216,6 +224,8 @@ export class AudiusPlayerService {
     this.update({ isLoading: true, isPlaying: false, error: null });
     audio.crossOrigin = "anonymous";
     audio.volume = (this.state.muted ? 0 : this.state.volume) * this.fadeMultiplier;
+    this.pendingRestoreSrc = null;
+    this.lastLoadStartedAt = Date.now();
     audio.src = getAudiusService().streamUrl(track.id);
     audio.load();
     const eq = getEqualizerService();
@@ -298,7 +308,18 @@ export class AudiusPlayerService {
     this.seek(Math.max(0, this.state.currentTime + seconds));
   }
 
-  setVolume(volume: number): void {
+  applyCoordinatedVolume(volume: number, muted: boolean): void {
+    const safe = Math.max(0, Math.min(1, volume));
+    if (safe > 0) {
+      this.lastNonzeroVolume = safe;
+    }
+    if (this.audio) {
+      this.audio.volume = (muted ? 0 : safe) * this.fadeMultiplier;
+    }
+    this.update({ volume: safe, muted });
+  }
+
+  setVolume(volume: number, broadcast = true): void {
     const safe = Math.max(0, Math.min(1, volume));
     if (safe > 0) {
       this.lastNonzeroVolume = safe;
@@ -307,6 +328,9 @@ export class AudiusPlayerService {
       this.audio.volume = safe * this.fadeMultiplier;
     }
     this.update({ volume: safe, muted: safe === 0 });
+    if (broadcast) {
+      getPlaybackCoordinator().setMasterVolume(safe, "audius");
+    }
   }
 
   setFadeMultiplier(multiplier: number): void {
@@ -399,6 +423,15 @@ export class AudiusPlayerService {
       }
     });
     audio.addEventListener("error", () => {
+      const currentAttr = audio.getAttribute("src") ?? "";
+      // Ignore synthetic error events emitted when programmatically clearing/switching src or aborting a pending stream.
+      if (!currentAttr || audio.error?.code === 1) {
+        return;
+      }
+      if (this.pendingRestoreSrc && Date.now() - this.lastLoadStartedAt < 4000) {
+        this.pendingRestoreSrc = null;
+        return;
+      }
       this.update({
         isPlaying: false,
         isLoading: false,
@@ -430,6 +463,7 @@ export function getAudiusPlayer(): AudiusPlayerService {
       seekBy: (seconds) => instance.seekBy(seconds),
       changeVolumeBy: (amount) => instance.changeVolumeBy(amount),
       toggleMute: () => instance.toggleMute(),
+      applyVolume: (volume, muted) => instance.applyCoordinatedVolume(volume, muted),
       nextTrack: () => instance.nextTrack(),
       previousTrack: () => instance.previousTrack(),
     });

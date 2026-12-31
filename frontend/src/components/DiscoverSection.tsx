@@ -8,6 +8,7 @@ import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { formatIsoDateEs } from "../utils/labels";
 import { IconDisc, IconPause, IconPlay, IconRadio } from "./Icons";
 import RouteLink from "./RouteLink";
+import TrackCover from "./TrackCover";
 
 function MixRow({
   title,
@@ -66,7 +67,11 @@ function MixRow({
                   }}
                 >
                   {track.coverUrl ? (
-                    <img src={track.coverUrl} alt="" loading="lazy" />
+                    <TrackCover
+                      src={track.coverUrl}
+                      loading="lazy"
+                      fallback={<IconDisc size={38} className="catalog-card-disc" />}
+                    />
                   ) : (
                     <IconDisc size={38} className="catalog-card-disc" />
                   )}

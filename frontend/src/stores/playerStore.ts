@@ -81,6 +81,9 @@ export const playerStore = {
   cycleRepeatMode(): void {
     getPlayerService().cycleRepeatMode();
   },
+  refreshMediaSession(): void {
+    getPlayerService().refreshMediaSession();
+  },
 };
 
 export function usePlayerStore(): PlayerState {

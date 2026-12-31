@@ -58,6 +58,7 @@ import QueueList from "./components/QueueList";
 import RecentHistory from "./components/RecentHistory";
 import RouteLink from "./components/RouteLink";
 import SearchView from "./components/SearchView";
+import TrackCover from "./components/TrackCover";
 import ShortcutsModal from "./components/ShortcutsModal";
 import SyncedLyricsPanel from "./components/SyncedLyricsPanel";
 import ToastHost from "./components/ToastHost";
@@ -395,7 +396,11 @@ function TrackCatalog({
                   }}
                 >
                   {track.coverUrl ? (
-                    <img src={track.coverUrl} alt="" loading="lazy" />
+                    <TrackCover
+                      src={track.coverUrl}
+                      loading="lazy"
+                      fallback={<IconDisc size={44} className="catalog-card-disc" />}
+                    />
                   ) : (
                     <IconDisc size={44} className="catalog-card-disc" />
                   )}
@@ -863,7 +868,7 @@ function BottomPlayer({
           }}
         >
           {coverUrl ? (
-            <img src={coverUrl} alt="" />
+            <TrackCover src={coverUrl} fallback={<IconDisc size={24} />} />
           ) : (
             <IconDisc size={24} />
           )}
@@ -1045,6 +1050,8 @@ function BottomPlayer({
               localPlayer.toggleMute();
             } else {
               playerStore.toggleMute();
+              const snap = playerStore.getSnapshot();
+              getPlaybackCoordinator().setMasterVolume(snap.muted ? 0 : snap.volume, "catalog");
             }
           }}
         >
@@ -1067,6 +1074,7 @@ function BottomPlayer({
               localPlayer.setVolume(nextVol);
             } else {
               playerStore.setVolume(nextVol);
+              getPlaybackCoordinator().setMasterVolume(nextVol, "catalog");
             }
           }}
         />
@@ -1227,6 +1235,7 @@ export default function App() {
       return;
     }
     if (activeSource !== "audius" && activeSource !== "local") {
+      playerStore.refreshMediaSession();
       return;
     }
     const session = navigator.mediaSession;
@@ -1291,6 +1300,7 @@ export default function App() {
       return;
     }
     if (activeSource !== "audius" && activeSource !== "local") {
+      playerStore.refreshMediaSession();
       return;
     }
     const session = navigator.mediaSession;

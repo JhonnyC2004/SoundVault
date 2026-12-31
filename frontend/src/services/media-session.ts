@@ -77,6 +77,11 @@ export class MediaSessionController {
     }
   }
 
+  forceRefresh(): void {
+    this.lastTrackId = null;
+    this.lastPlaybackState = null;
+  }
+
   update(track: PublicTrack | null, isPlaying: boolean): void {
     if (!this.port) {
       return;

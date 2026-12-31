@@ -913,6 +913,17 @@ export class PlayerService {
     }
   }
 
+  refreshMediaSession(): void {
+    this.mediaSession?.forceRefresh();
+    this.mediaSession?.update(this.state.track, this.state.isPlaying);
+  }
+
+  applyCoordinatedVolume(volume: number, muted: boolean): void {
+    const safe = Math.max(0, Math.min(1, volume));
+    this.engine.setVolume(safe);
+    this.update({ volume: safe, muted });
+  }
+
   private async loadOfflineSnapshot(trackId: string): Promise<PublicTrack | null> {
     try {
       return await this.persistence?.getTrackSnapshot(trackId) ?? null;
@@ -939,8 +950,15 @@ export function getPlayerService(): PlayerService {
       pause: () => instance.pause(),
       togglePlayback: () => instance.togglePlayback(),
       seekBy: (seconds) => instance.seekBy(seconds),
-      changeVolumeBy: (amount) => instance.changeVolumeBy(amount),
-      toggleMute: () => instance.toggleMute(),
+      changeVolumeBy: (amount) => {
+        instance.changeVolumeBy(amount);
+        getPlaybackCoordinator().setMasterVolume(instance.getSnapshot().volume, "catalog");
+      },
+      toggleMute: () => {
+        instance.toggleMute();
+        getPlaybackCoordinator().setMasterVolume(instance.getSnapshot().volume, "catalog");
+      },
+      applyVolume: (volume, muted) => instance.applyCoordinatedVolume(volume, muted),
       cycleRepeatMode: () => instance.cycleRepeatMode(),
       nextTrack: () => instance.nextTrack(),
       previousTrack: () => instance.previousTrack(),

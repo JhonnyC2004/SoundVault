@@ -27,6 +27,7 @@ import {
 import { openHelpModal } from "./HelpModal";
 import { IconDownload, IconFolder, IconPause, IconPlay, IconPlus, IconX } from "./Icons";
 import RouteLink from "./RouteLink";
+import TrackCover from "./TrackCover";
 import TrackRow from "./TrackRow";
 
 type SearchSource = "audius" | "catalog";
@@ -535,7 +536,11 @@ export default function SearchView({
                     >
                       {track.artworkUrl ? (
                         <>
-                          <img src={track.artworkUrl} alt="" loading="lazy" />
+                          <TrackCover
+                            src={track.artworkUrl}
+                            loading="lazy"
+                            fallback={isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
+                          />
                           <span className="track-play-overlay" aria-hidden="true">
                             {isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
                           </span>

@@ -369,7 +369,18 @@ export class LocalFilePlayerService {
     this.seek(Math.max(0, this.state.currentTime + seconds));
   }
 
-  setVolume(volume: number): void {
+  applyCoordinatedVolume(volume: number, muted: boolean): void {
+    const safe = Math.max(0, Math.min(1, volume));
+    if (safe > 0) {
+      this.lastNonzeroVolume = safe;
+    }
+    if (this.audio) {
+      this.audio.volume = (muted ? 0 : safe) * this.fadeMultiplier;
+    }
+    this.update({ volume: safe, muted });
+  }
+
+  setVolume(volume: number, broadcast = true): void {
     const safe = Math.max(0, Math.min(1, volume));
     if (safe > 0) {
       this.lastNonzeroVolume = safe;
@@ -378,6 +389,9 @@ export class LocalFilePlayerService {
       this.audio.volume = safe * this.fadeMultiplier;
     }
     this.update({ volume: safe, muted: safe === 0 });
+    if (broadcast) {
+      getPlaybackCoordinator().setMasterVolume(safe, "local");
+    }
   }
 
   setFadeMultiplier(multiplier: number): void {
@@ -482,6 +496,7 @@ export function getLocalFilePlayer(): LocalFilePlayerService {
       seekBy: (seconds) => instance.seekBy(seconds),
       changeVolumeBy: (amount) => instance.changeVolumeBy(amount),
       toggleMute: () => instance.toggleMute(),
+      applyVolume: (volume, muted) => instance.applyCoordinatedVolume(volume, muted),
       nextTrack: () => instance.nextTrack(),
       previousTrack: () => instance.previousTrack(),
     });

@@ -24,6 +24,7 @@ import {
 } from "./Icons";
 import RouteLink from "./RouteLink";
 import SyncedLyricsPanel from "./SyncedLyricsPanel";
+import TrackCover from "./TrackCover";
 
 function formatSize(bytes: number): string {
   const mb = bytes / (1024 * 1024);
@@ -240,7 +241,11 @@ export default function LocalAudioView({
         >
           <div className="local-active-cover">
             {activeTrack.coverUrl ? (
-              <img src={activeTrack.coverUrl} alt={`Portada de ${activeTrack.title}`} />
+              <TrackCover
+                src={activeTrack.coverUrl}
+                alt={`Portada de ${activeTrack.title}`}
+                fallback={<IconDisc size={28} />}
+              />
             ) : (
               <IconDisc size={28} />
             )}
@@ -288,7 +293,10 @@ export default function LocalAudioView({
                 >
                   {track.coverUrl ? (
                     <>
-                      <img src={track.coverUrl} alt="" />
+                      <TrackCover
+                        src={track.coverUrl}
+                        fallback={isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
+                      />
                       <span className="track-play-overlay" aria-hidden="true">
                         {isPlayingCurrent ? <IconPause size={16} /> : <IconPlay size={16} />}
                       </span>
