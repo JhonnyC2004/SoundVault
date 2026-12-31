@@ -285,21 +285,6 @@
     color: var(--sv-accent-bright);
   }
 
-  .nav-item.is-active::before,
-  .nav-links [aria-current="page"] .nav-item::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    width: 24px;
-    height: 2px;
-    border-radius: 999px;
-    background: var(--sv-accent);
-  }
-
-  .nav-item {
-    position: relative;
-  }
-
   .main-content {
     grid-column: 1;
     padding: max(14px, env(safe-area-inset-top, 0px)) 16px calc(var(--sv-mobile-nav-height) + 96px + env(safe-area-inset-bottom, 0px));
