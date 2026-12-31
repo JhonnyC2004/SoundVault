@@ -24,8 +24,7 @@ import {
   loadSearchHistory,
   removeSearchHistoryItem,
 } from "../utils/search-history";
-import { openHelpModal } from "./HelpModal";
-import { IconDownload, IconFolder, IconPause, IconPlay, IconPlus, IconX } from "./Icons";
+import { IconDownload, IconPause, IconPlay, IconPlus, IconX } from "./Icons";
 import RouteLink from "./RouteLink";
 import TrackCover from "./TrackCover";
 import TrackRow from "./TrackRow";
@@ -329,57 +328,9 @@ export default function SearchView({
     <section aria-labelledby="search-heading">
       <div className="section-heading">
         <h1 id="search-heading">Buscar</h1>
-        <RouteLink href="/local" navigate={navigate} className="button button-secondary shortcut-pill">
-          <IconFolder size={16} />
-          <span>Música local</span>
-        </RouteLink>
       </div>
 
-      <div
-        className="search-source-tabs"
-        role="tablist"
-        aria-label="Fuente de búsqueda"
-        onKeyDown={(event) => handleTabListKeyDown(event, SEARCH_TABS, source, setSource)}
-      >
-        <button
-          type="button"
-          id="search-tab-audius"
-          role="tab"
-          aria-selected={source === "audius"}
-          aria-controls="search-panel-audius"
-          tabIndex={source === "audius" ? 0 : -1}
-          className={source === "audius" ? "source-tab active" : "source-tab"}
-          onClick={() => {
-            setAutoSwitchedOffline(false);
-            setSource("audius");
-          }}
-        >
-          Audius
-        </button>
-        <button
-          type="button"
-          id="search-tab-catalog"
-          role="tab"
-          aria-selected={source === "catalog"}
-          aria-controls="search-panel-catalog"
-          tabIndex={source === "catalog" ? 0 : -1}
-          className={source === "catalog" ? "source-tab active" : "source-tab"}
-          onClick={() => setSource("catalog")}
-        >
-          Catálogo
-        </button>
-      </div>
-
-      <p className="section-description">
-        {source === "audius"
-          ? "Streaming abierto de Audius. Los archivos descargables se guardan como MP3 en tu dispositivo, aparte de la bóveda offline verificada."
-          : "Catálogo autorizado de SoundVault con descargas offline verificadas dentro de la app. Para archivos propios, usa el acceso a Música local."}{" "}
-        <button type="button" className="inline-help-link" onClick={() => openHelpModal("sources")}>
-          ¿Cómo funcionan las fuentes?
-        </button>
-      </p>
-
-      <div className="search-controls">
+      <div className="search-controls search-controls-top">
         <label className="search-field">
           <span className="visually-hidden">
             {source === "audius" ? "Buscar canciones en Audius" : "Buscar en el catálogo"}
@@ -393,6 +344,44 @@ export default function SearchView({
             onChange={(event) => setQueryInput(event.currentTarget.value)}
           />
         </label>
+      </div>
+
+      <div className="search-filter-row">
+        <div
+          className="search-source-tabs"
+          role="tablist"
+          aria-label="Fuente de búsqueda"
+          onKeyDown={(event) => handleTabListKeyDown(event, SEARCH_TABS, source, setSource)}
+        >
+          <button
+            type="button"
+            id="search-tab-audius"
+            role="tab"
+            aria-selected={source === "audius"}
+            aria-controls="search-panel-audius"
+            tabIndex={source === "audius" ? 0 : -1}
+            className={source === "audius" ? "source-tab active" : "source-tab"}
+            onClick={() => {
+              setAutoSwitchedOffline(false);
+              setSource("audius");
+            }}
+          >
+            Audius
+          </button>
+          <button
+            type="button"
+            id="search-tab-catalog"
+            role="tab"
+            aria-selected={source === "catalog"}
+            aria-controls="search-panel-catalog"
+            tabIndex={source === "catalog" ? 0 : -1}
+            className={source === "catalog" ? "source-tab active" : "source-tab"}
+            onClick={() => setSource("catalog")}
+          >
+            Catálogo
+          </button>
+        </div>
+
         {source === "audius" ? (
           <label className="downloadable-toggle">
             <input
@@ -403,8 +392,8 @@ export default function SearchView({
             <span>Solo descargables</span>
           </label>
         ) : (
-          <label className="filter-field">
-            <span>Tipo</span>
+          <label className="filter-field search-type-filter">
+            <span className="visually-hidden">Tipo</span>
             <select
               value={type}
               onChange={(event) => setType(SearchTypeSchema.parse(event.currentTarget.value))}

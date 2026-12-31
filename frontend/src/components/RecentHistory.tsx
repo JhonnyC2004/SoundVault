@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-import RouteLink from "./RouteLink";
 import TrackRow from "./TrackRow";
 import type { HistoryItem } from "../schemas/history";
 import { ApiRequestError } from "../services/api-client";
@@ -57,25 +56,23 @@ export default function RecentHistory({
     index === 0 || items[index - 1]?.track.id !== item.track.id
   ));
 
+  // Keep Inicio focused: hide empty/anonymous history blocks until the user has plays.
+  if (auth.status === "anonymous" || auth.status === "checking") {
+    return null;
+  }
+  if (auth.status === "authenticated" && !loading && !error && dedupedItems.length === 0) {
+    return null;
+  }
+
   return (
     <section className="recent-section" aria-labelledby="recent-heading">
       <div className="collection-heading">
-        <div>
-          <p className="eyebrow">Sigue donde lo dejaste</p>
-          <h2 id="recent-heading">Reproducido recientemente</h2>
-        </div>
+        <h2 id="recent-heading">Recientes</h2>
       </div>
-      {auth.status === "checking" && <p role="status">Comprobando sesión…</p>}
       {auth.status === "authenticated" && loading && <p role="status">Cargando historial…</p>}
-      {auth.status === "anonymous" && (
-        <p className="section-description">
-          <RouteLink href="/login" navigate={navigate}>Inicia sesión</RouteLink>
-          {" "}para consultar tus últimas reproducciones.
-        </p>
-      )}
       {auth.status === "unavailable" && (
         <div className="notice notice-error notice-with-action" role="alert">
-          <span>No se pudo verificar tu sesión. Comprueba la conexión e inténtalo de nuevo.</span>
+          <span>No se pudo verificar tu sesión.</span>
           <button
             type="button"
             className="button button-secondary"
@@ -86,9 +83,6 @@ export default function RecentHistory({
         </div>
       )}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {auth.status === "authenticated" && !loading && !error && dedupedItems.length === 0 && (
-        <p className="empty-state">Todavía no has reproducido ninguna pista.</p>
-      )}
       {auth.status === "authenticated" && !loading && dedupedItems.length > 0 && (
         <>
           <ul className="track-list" aria-label="Pistas reproducidas recientemente">

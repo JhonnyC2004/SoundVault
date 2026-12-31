@@ -201,7 +201,6 @@ export function LibraryView({
           </button>
         )}
       </div>
-      <p className="section-description">Organiza tus playlists, importa listas o abre archivos locales.</p>
       <div className="library-toolbar">
         <RouteLink href="/import" navigate={navigate} className="button button-secondary shortcut-pill">
           <IconUpload size={16} />

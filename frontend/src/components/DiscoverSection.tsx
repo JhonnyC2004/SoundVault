@@ -12,12 +12,10 @@ import TrackCover from "./TrackCover";
 
 function MixRow({
   title,
-  eyebrow,
   tracks,
   navigate,
 }: {
   title: string;
-  eyebrow: string;
   tracks: PublicTrack[];
   navigate: (path: string) => void;
 }) {
@@ -39,10 +37,7 @@ function MixRow({
   return (
     <div className="discover-block">
       <div className="discover-block-heading">
-        <div>
-          <p className="eyebrow">{eyebrow}</p>
-          <h2>{title}</h2>
-        </div>
+        <h2>{title}</h2>
         <button
           type="button"
           className="button button-secondary discover-play-all"
@@ -157,8 +152,8 @@ export default function DiscoverSection({
     <section className="discover-section" aria-label="Descubrimiento personalizado">
       <div className="discover-hero-row">
         <div>
-          <p className="eyebrow">Mix del día · {formatIsoDateEs(discover.dateKey)}</p>
-          <h2 className="discover-main-title">Para ti hoy</h2>
+          <h1 id="catalog-heading" className="discover-main-title">Para ti hoy</h1>
+          <p className="discover-date-label">{formatIsoDateEs(discover.dateKey)}</p>
         </div>
         <button
           type="button"
@@ -167,18 +162,16 @@ export default function DiscoverSection({
           onClick={startRadio}
         >
           <IconRadio size={17} />
-          <span>{startingRadio ? "Creando radio…" : "Iniciar radio"}</span>
+          <span>{startingRadio ? "Creando radio…" : "Radio"}</span>
         </button>
       </div>
       <MixRow
-        eyebrow="Selección diaria"
         title="Mix Diario"
         tracks={discover.dailyMix}
         navigate={navigate}
       />
       {discover.becauseYouListen && (
         <MixRow
-          eyebrow="Basado en tu historial"
           title={`Porque escuchas a ${discover.becauseYouListen.artist.name}`}
           tracks={discover.becauseYouListen.tracks}
           navigate={navigate}

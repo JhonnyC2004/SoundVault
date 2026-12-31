@@ -265,14 +265,11 @@ function TrackCatalog({
 
   return (
     <section aria-labelledby="catalog-heading">
-      <div className="section-heading">
-        <div>
-          <h1 id="catalog-heading">Inicio</h1>
-          <p className="catalog-heading-subtitle">
-            Catálogo SoundVault, streaming abierto de Audius y tus archivos locales.
-          </p>
+      {(loading || error || usingOfflineCatalog) && (
+        <div className="section-heading">
+          <h1 id="catalog-heading">{usingOfflineCatalog ? "Descargas offline" : "Inicio"}</h1>
         </div>
-      </div>
+      )}
       {loading && (
         <div className="skeleton-list" role="status" aria-label="Cargando catálogo">
           <div className="skeleton-row" />
