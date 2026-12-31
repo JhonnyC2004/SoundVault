@@ -19,10 +19,16 @@ SoundVault está empaquetado con **Capacitor 9** sobre la aplicación web móvil
 
 ## 2. Compilar para Android (APK / AAB)
 
-### Requisitos previos
+### Opción rápida: descargar el APK desde GitHub Actions (sin instalar Android Studio)
+El repositorio incluye el workflow automático [`.github/workflows/android-apk.yml`](.github/workflows/android-apk.yml):
+1. En cada push a `main` que modifique `frontend/` (o ejecutándolo manualmente desde la pestaña **Actions → Android APK → Run workflow**), GitHub compila `soundvault-debug-<n>.apk`.
+2. Para apuntar el APK a tu servidor backend público, define la variable `VITE_API_BASE_URL` en **Settings → Secrets and variables → Actions → Variables** (o ingrésala directamente al pulsar **Run workflow**).
+3. Abre la ejecución completada en **Actions**, descarga el artefacto `soundvault-android-apk-<n>` e instala el `.apk` en tu dispositivo Android.
+
+### Requisitos previos (compilación local en Android Studio)
 - **Node.js 22+** y **npm 10+**
 - **JDK 21** (incluido con Android Studio)
-- **Android Studio** con Android SDK Platform 35+ y Build-Tools instalados
+- **Android Studio** con Android SDK Platform 37 y Build-Tools instalados
 
 ### Pasos
 ```bash
