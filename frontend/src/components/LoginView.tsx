@@ -1,13 +1,55 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ApiRequestError } from "../services/api-client";
 import { getAuthService } from "../services/auth-service";
 import { useAuthStore } from "../stores/authStore";
-import { getFavoritesStore } from "../stores/favoritesStore";
+import { getFavoritesStore, useFavoritesStore } from "../stores/favoritesStore";
+import { useOfflineStore } from "../stores/offlineStore";
 import { showToast } from "../stores/toastStore";
+import { deriveAmbientPalette } from "../utils/artwork-palette";
 import { handleTabListKeyDown } from "../utils/tablist";
-import { SoundVaultLogo } from "./Icons";
+import { openHelpModal } from "./HelpModal";
+import {
+  IconCheck,
+  IconDownload,
+  IconFolder,
+  IconHeart,
+  IconHelpCircle,
+  IconLibrary,
+  IconUpload,
+  SoundVaultLogo,
+} from "./Icons";
 import RouteLink from "./RouteLink";
+
+function getInitials(displayName: string): string {
+  const cleaned = displayName.trim();
+  if (!cleaned) {
+    return "SV";
+  }
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return [...parts[0]!].slice(0, 2).join("").toLocaleUpperCase();
+  }
+  const first = [...parts[0]!][0] ?? "";
+  const second = [...parts[1]!][0] ?? "";
+  return `${first}${second}`.toLocaleUpperCase() || "SV";
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return "0 KB";
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  if (bytes < 1024 * 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
 
 type AuthMode = "login" | "register";
 const AUTH_TABS: readonly AuthMode[] = ["login", "register"];
@@ -39,6 +81,8 @@ export default function LoginView({
   navigate: (path: string) => void;
 }) {
   const auth = useAuthStore();
+  const favorites = useFavoritesStore();
+  const offline = useOfflineStore();
   const [mode, setMode] = useState<AuthMode>("login");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -48,9 +92,18 @@ export default function LoginView({
   const [error, setError] = useState<string | null>(null);
   const [invalidField, setInvalidField] = useState<"displayName" | "email" | "password" | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const displayNameRef = useRef<HTMLInputElement | null>(null);
   const emailRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  }, []);
 
   const handleLogout = (): void => {
     setBusy(true);
@@ -129,7 +182,15 @@ export default function LoginView({
     }
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(value).then(() => {
+        setCopiedEmail(true);
         showToast("Correo copiado.");
+        if (copyTimerRef.current) {
+          clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = setTimeout(() => {
+          setCopiedEmail(false);
+          copyTimerRef.current = null;
+        }, 1800);
       }).catch(() => {
         setError("No se pudo copiar automáticamente. Selecciona tu correo y cópialo manualmente.");
       });
@@ -139,43 +200,164 @@ export default function LoginView({
   };
 
   if (auth.status === "authenticated" && auth.user) {
+    const palette = deriveAmbientPalette(auth.user.displayName || auth.user.email);
+    const initials = getInitials(auth.user.displayName);
+    const completedDownloads = offline.tracks.filter(
+      (item) => item.downloadState === "completed",
+    ).length;
+    const favCount = favorites.ids.size;
+
     return (
-      <section className="auth-view" aria-labelledby="account-heading">
-        <div className="auth-brand-header">
-          <span className="brand-mark" aria-hidden="true">
-            <SoundVaultLogo size={34} />
-          </span>
-          <span>SoundVault</span>
+      <section className="auth-view account-view" aria-labelledby="account-heading">
+        <header
+          className="account-hero-card"
+          style={{
+            background: `radial-gradient(circle at 88% 18%, color-mix(in srgb, ${palette.coverStart} 52%, transparent), transparent 58%), var(--sv-surface)`,
+          }}
+        >
+          <div
+            className="account-avatar"
+            aria-hidden="true"
+            style={{
+              background: `linear-gradient(145deg, ${palette.coverStart}, ${palette.coverEnd})`,
+            }}
+          >
+            {initials}
+          </div>
+          <div className="account-hero-copy">
+            <p className="eyebrow account-status-eyebrow">
+              <span
+                className={offline.isOnline ? "account-status-dot is-online" : "account-status-dot is-offline"}
+                aria-hidden="true"
+              />
+              {offline.isOnline ? "Sesión sincronizada" : "Modo sin conexión"}
+            </p>
+            <h1 id="account-heading" className="account-display-name" title={auth.user.displayName}>
+              {auth.user.displayName}
+            </h1>
+            <p className="account-hero-subtitle">Tu santuario personal en SoundVault</p>
+          </div>
+        </header>
+
+        <div className="account-stats-grid" role="group" aria-label="Resumen de tu cuenta">
+          <RouteLink href="/favorites" navigate={navigate} className="account-stat-card">
+            <span className="account-stat-icon" aria-hidden="true">
+              <IconHeart size={18} />
+            </span>
+            <strong className="account-stat-value">{favCount}</strong>
+            <span className="account-stat-label">
+              {favCount === 1 ? "Favorito" : "Favoritos"}
+            </span>
+          </RouteLink>
+          <RouteLink href="/downloads" navigate={navigate} className="account-stat-card">
+            <span className="account-stat-icon" aria-hidden="true">
+              <IconDownload size={18} />
+            </span>
+            <strong className="account-stat-value">{completedDownloads}</strong>
+            <span className="account-stat-label">
+              {completedDownloads === 1 ? "Pista offline" : "Pistas offline"}
+            </span>
+          </RouteLink>
+          <RouteLink href="/downloads" navigate={navigate} className="account-stat-card">
+            <span className="account-stat-icon" aria-hidden="true">
+              <IconLibrary size={18} />
+            </span>
+            <strong className="account-stat-value">
+              {formatBytes(offline.storage.storedBytes)}
+            </strong>
+            <span className="account-stat-label">En bóveda</span>
+          </RouteLink>
         </div>
-        <h1 id="account-heading">Tu cuenta</h1>
-        <p className="section-description">
-          Has iniciado sesión como <strong>{auth.user.displayName}</strong>.
-        </p>
+
         <div className="account-id-card">
-          <span className="account-id-label">Correo para invitaciones</span>
-          <div className="account-id-row">
-            <code className="account-id-value">{auth.user.email}</code>
+          <div className="account-card-head">
+            <span className="account-id-label">Correo para invitaciones</span>
             <button
               type="button"
-              className="button button-secondary"
+              className="inline-help-link"
+              onClick={() => openHelpModal("playlists")}
+            >
+              Ver permisos
+            </button>
+          </div>
+          <div className="account-id-row">
+            <code className="account-id-value" title={auth.user.email}>
+              {auth.user.email}
+            </code>
+            <button
+              type="button"
+              className={copiedEmail ? "button button-primary account-copy-btn" : "button button-secondary account-copy-btn"}
+              aria-live="polite"
               onClick={handleCopyEmail}
             >
-              Copiar correo
+              {copiedEmail ? (
+                <>
+                  <IconCheck size={16} />
+                  <span>Copiado</span>
+                </>
+              ) : (
+                <span>Copiar</span>
+              )}
             </button>
           </div>
           <small className="field-hint">
-            Comparte este correo para que te inviten a playlists colaborativas.
+            Comparte este correo para colaborar en playlists con rol Lector o Editor.
           </small>
         </div>
-        {status && <p className="notice" role="status">{status}</p>}
-        {error && <p className="notice notice-error" role="alert">{error}</p>}
-        <div className="form-actions">
-          <RouteLink href="/library" navigate={navigate} className="button button-primary">
-            Ir a Biblioteca
+
+        <nav className="account-links-card" aria-label="Accesos rápidos de cuenta">
+          <RouteLink href="/library" navigate={navigate} className="account-link-row">
+            <span className="account-link-icon" aria-hidden="true">
+              <IconLibrary size={18} />
+            </span>
+            <span className="account-link-text">
+              <strong>Biblioteca</strong>
+              <span>Playlists propias y colaborativas</span>
+            </span>
+          </RouteLink>
+          <RouteLink href="/import" navigate={navigate} className="account-link-row">
+            <span className="account-link-icon" aria-hidden="true">
+              <IconUpload size={18} />
+            </span>
+            <span className="account-link-text">
+              <strong>Importar playlist</strong>
+              <span>Empareja listas CSV, JSON o TXT con el catálogo</span>
+            </span>
+          </RouteLink>
+          <RouteLink href="/local" navigate={navigate} className="account-link-row">
+            <span className="account-link-icon" aria-hidden="true">
+              <IconFolder size={18} />
+            </span>
+            <span className="account-link-text">
+              <strong>Música local</strong>
+              <span>Escucha tus propios archivos y letras LRC</span>
+            </span>
           </RouteLink>
           <button
             type="button"
-            className="button button-secondary"
+            className="account-link-row"
+            onClick={() => openHelpModal("sources")}
+          >
+            <span className="account-link-icon" aria-hidden="true">
+              <IconHelpCircle size={18} />
+            </span>
+            <span className="account-link-text">
+              <strong>Ayuda y guía rápida</strong>
+              <span>Fuentes de audio, bóveda offline y controles</span>
+            </span>
+          </button>
+        </nav>
+
+        {status && <p className="notice" role="status">{status}</p>}
+        {error && <p className="notice notice-error" role="alert">{error}</p>}
+
+        <div className="account-session-zone">
+          <span className="account-session-note">
+            Cerrar sesión no borra tus descargas offline verificadas de este dispositivo.
+          </span>
+          <button
+            type="button"
+            className="button button-secondary account-logout-btn"
             disabled={busy}
             onClick={handleLogout}
           >
@@ -187,16 +369,18 @@ export default function LoginView({
   }
 
   return (
-    <section className="auth-view" aria-labelledby="auth-heading">
+    <section className="auth-view auth-card" aria-labelledby="auth-heading">
       <div className="auth-brand-header">
         <span className="brand-mark" aria-hidden="true">
           <SoundVaultLogo size={34} />
         </span>
         <span>SoundVault</span>
       </div>
-      <h1 id="auth-heading">{mode === "login" ? "Iniciar sesión" : "Crear cuenta"}</h1>
+      <h1 id="auth-heading" className="auth-title">
+        {mode === "login" ? "Iniciar sesión" : "Crear cuenta"}
+      </h1>
       <p className="section-description">
-        Sincroniza favoritos, historial de escucha, playlists colaborativas y letras personalizadas.
+        Sincroniza favoritos, playlists colaborativas y letras personalizadas en un santuario sin anuncios.
       </p>
 
       {auth.status === "unavailable" && (
