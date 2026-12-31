@@ -235,7 +235,7 @@ a {
   grid-row: 1;
   min-width: 0;
   overflow: auto;
-  padding: 46px clamp(20px, 4.5vw, 64px) calc(var(--sv-player-height) + 56px);
+  padding: 28px clamp(20px, 4vw, 56px) calc(var(--sv-player-height) + 48px);
 }
 
 .main-content section {
@@ -279,12 +279,30 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  margin-bottom: 16px;
+}
+
+.section-heading h1 {
+  margin: 0;
 }
 
 .heading-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.section-subtitle-inline {
+  margin: 4px 0 0;
+  color: var(--sv-text-muted);
+  font-size: 13px;
+}
+
+.section-count {
+  color: var(--sv-text-muted);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .section-description {

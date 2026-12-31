@@ -2,8 +2,8 @@
 
 .discover-section {
   display: grid;
-  gap: 18px;
-  margin: 0 0 38px;
+  gap: 20px;
+  margin: 0 0 26px;
 }
 
 .discover-hero-row,
@@ -716,7 +716,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin: 34px 0 16px;
+  margin: 24px 0 12px;
 }
 
 .playlist-list,
@@ -1662,4 +1662,91 @@ button.sleep-pill {
   max-height: none;
   height: 100%;
   min-height: 0;
+}
+
+/* ---------- Clean Flow Hierarchy & Rhythm ---------- */
+
+.discover-date-label {
+  margin: 4px 0 0;
+  color: var(--sv-text-muted);
+  font-size: 13px;
+}
+
+.search-controls-top {
+  margin: 0 0 12px;
+}
+
+.search-controls-top .search-field {
+  flex: 1 1 100%;
+  max-width: none;
+}
+
+.search-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: 0 0 18px;
+}
+
+.search-type-filter {
+  margin: 0;
+  min-width: 132px;
+}
+
+.storage-summary-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  margin: 0 0 16px;
+}
+
+.storage-summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+
+.storage-summary-meta h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.storage-summary-meta span {
+  color: var(--sv-text-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .search-filter-row {
+    align-items: center;
+  }
+
+  .storage-summary-compact {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .section-heading {
+    margin-bottom: 12px;
+    gap: 10px;
+  }
+
+  .discover-section {
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .collection-heading {
+    margin: 20px 0 10px;
+  }
 }
