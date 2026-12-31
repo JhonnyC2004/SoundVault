@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import { ApiRequestError } from "../services/api-client";
 import { getAuthService } from "../services/auth-service";
@@ -48,6 +48,9 @@ export default function LoginView({
   const [error, setError] = useState<string | null>(null);
   const [invalidField, setInvalidField] = useState<"displayName" | "email" | "password" | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const displayNameRef = useRef<HTMLInputElement | null>(null);
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
 
   const handleLogout = (): void => {
     setBusy(true);
@@ -69,21 +72,25 @@ export default function LoginView({
     if (mode === "register" && trimmedName.length === 0) {
       setInvalidField("displayName");
       setError("Introduce un nombre visible para tu perfil.");
+      displayNameRef.current?.focus();
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setInvalidField("email");
       setError("Introduce un correo electrónico válido.");
+      emailRef.current?.focus();
       return;
     }
     if (mode === "register" && password.length < 12) {
       setInvalidField("password");
       setError("La contraseña debe tener al menos 12 caracteres.");
+      passwordRef.current?.focus();
       return;
     }
     if (mode === "login" && password.length === 0) {
       setInvalidField("password");
       setError("Introduce tu contraseña.");
+      passwordRef.current?.focus();
       return;
     }
 
@@ -262,12 +269,14 @@ export default function LoginView({
             <label htmlFor="auth-display-name">
               Nombre visible
               <input
+                ref={displayNameRef}
                 id="auth-display-name"
                 type="text"
                 autoComplete="name"
                 maxLength={80}
                 required
                 aria-invalid={invalidField === "displayName" ? "true" : undefined}
+                aria-describedby={invalidField === "displayName" && error ? "auth-form-error" : undefined}
                 placeholder="Cómo aparecerás en playlists"
                 value={displayName}
                 onChange={(event) => {
@@ -282,12 +291,14 @@ export default function LoginView({
           <label htmlFor="auth-email">
             Correo electrónico
             <input
+              ref={emailRef}
               id="auth-email"
               type="email"
               autoComplete="email"
               maxLength={254}
               required
               aria-invalid={invalidField === "email" ? "true" : undefined}
+              aria-describedby={invalidField === "email" && error ? "auth-form-error" : undefined}
               placeholder="tu@correo.com"
               value={email}
               onChange={(event) => {
@@ -302,6 +313,7 @@ export default function LoginView({
             Contraseña
             <div className="password-input-wrap">
               <input
+                ref={passwordRef}
                 id="auth-password"
                 type={showPassword ? "text" : "password"}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
@@ -309,7 +321,10 @@ export default function LoginView({
                 maxLength={128}
                 required
                 aria-invalid={invalidField === "password" ? "true" : undefined}
-                aria-describedby={mode === "register" ? "auth-password-hint" : undefined}
+                aria-describedby={[
+                  mode === "register" ? "auth-password-hint" : null,
+                  invalidField === "password" && error ? "auth-form-error" : null,
+                ].filter(Boolean).join(" ") || undefined}
                 placeholder={mode === "register" ? "Mínimo 12 caracteres" : "Tu contraseña"}
                 value={password}
                 onChange={(event) => {
@@ -337,7 +352,7 @@ export default function LoginView({
           </label>
 
           {status && <p className="notice" role="status">{status}</p>}
-          {error && <p className="notice notice-error" role="alert">{error}</p>}
+          {error && <p id="auth-form-error" className="notice notice-error" role="alert">{error}</p>}
 
           <div className="form-actions">
             <button

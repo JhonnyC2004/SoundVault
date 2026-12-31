@@ -84,6 +84,7 @@ export function LibraryView({
   const [createError, setCreateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const createNameRef = useRef<HTMLInputElement | null>(null);
 
   const requestCloseCreate = (): void => {
     if (creating) {
@@ -143,6 +144,7 @@ export function LibraryView({
     const trimmedName = name.trim();
     if (!trimmedName) {
       setCreateError("Escribe un nombre para la playlist.");
+      createNameRef.current?.focus();
       return;
     }
     setCreating(true);
@@ -312,10 +314,12 @@ export function LibraryView({
               <label className="filter-field">
                 Nombre
                 <input
+                  ref={createNameRef}
                   required
                   maxLength={100}
                   placeholder="Ej. Noche acústica"
                   aria-invalid={createError ? "true" : undefined}
+                  aria-describedby={createError ? "create-playlist-error" : undefined}
                   value={name}
                   onChange={(event) => {
                     setName(event.currentTarget.value);
@@ -350,7 +354,7 @@ export function LibraryView({
                   <option value="PUBLIC">Pública</option>
                 </select>
               </label>
-              {createError && <p className="notice notice-error" role="alert">{createError}</p>}
+              {createError && <p id="create-playlist-error" className="notice notice-error" role="alert">{createError}</p>}
               <div className="form-actions">
                 <button type="submit" className="button button-primary" disabled={creating}>
                   {creating ? "Creando…" : "Crear playlist"}

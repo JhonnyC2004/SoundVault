@@ -99,6 +99,7 @@ export class LocalFilePlayerService {
       if (seen.has(item.id)) {
         revokeTrackUrls(item);
       } else {
+        seen.add(item.id);
         updated.push(item);
       }
     }
@@ -420,7 +421,10 @@ export class LocalFilePlayerService {
       }
     });
     audio.addEventListener("error", () => {
-      this.update({ isPlaying: false, error: "Error al leer el archivo local." });
+      this.update({
+        isPlaying: false,
+        error: this.state.error ?? "Error al leer el archivo local.",
+      });
     });
     this.audio = audio;
     return audio;

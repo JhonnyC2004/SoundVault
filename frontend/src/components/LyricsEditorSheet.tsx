@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
@@ -30,6 +30,7 @@ export default function LyricsEditorSheet({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const contentRef = useRef<HTMLTextAreaElement | null>(null);
 
   const isDirty = (
     format !== (initialLyrics?.format ?? "LRC")
@@ -68,6 +69,7 @@ export default function LyricsEditorSheet({
     event.preventDefault();
     if (!content.trim()) {
       setError("Escribe o pega al menos una línea.");
+      contentRef.current?.focus();
       return;
     }
     setSaving(true);
@@ -141,7 +143,7 @@ export default function LyricsEditorSheet({
               />
             </label>
             <label className="filter-field">
-              Ajuste de tiempo (ms)
+              Ajuste (ms · {(syncOffsetMs / 1000).toFixed(2)} s)
               <input
                 type="number"
                 min={-10000}
@@ -157,10 +159,18 @@ export default function LyricsEditorSheet({
           <label className="lyrics-editor-textarea-label">
             Contenido
             <textarea
+              ref={contentRef}
               rows={10}
+              aria-invalid={Boolean(error && !content.trim()) || undefined}
+              aria-describedby={error ? "lyrics-editor-error" : undefined}
               placeholder={"[00:01.00] Escribe aquí tu primera línea\n[00:04.50] Segunda línea sincronizada"}
               value={content}
-              onChange={(event) => setContent(event.currentTarget.value)}
+              onChange={(event) => {
+                setContent(event.currentTarget.value);
+                if (error) {
+                  setError(null);
+                }
+              }}
             />
             <small className="field-hint">
               Usa tiempos <code>[mm:ss.xx]</code> en LRC o etiquetas TTML.{" "}
@@ -174,7 +184,7 @@ export default function LyricsEditorSheet({
             </small>
           </label>
 
-          {error && <p className="notice notice-error" role="alert">{error}</p>}
+          {error && <p id="lyrics-editor-error" className="notice notice-error" role="alert">{error}</p>}
 
           <div className="form-actions">
             <button type="submit" className="button button-primary" disabled={saving}>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import type { TrackLyrics, TranslateLanguage } from "../schemas/lyrics";
 import type { PublicTrack } from "../schemas/track";
 import {
@@ -14,6 +15,7 @@ import {
 } from "../services/lyrics-service";
 import { useAuthStore } from "../stores/authStore";
 import { playerStore, usePlayerStore } from "../stores/playerStore";
+import { showToast } from "../stores/toastStore";
 import { formatLyricsSource } from "../utils/labels";
 import { IconEdit, IconLyrics, IconShare } from "./Icons";
 import LyricsEditorSheet from "./LyricsEditorSheet";
@@ -46,10 +48,12 @@ function LyricsViewContent({
   const [translatedLines, setTranslatedLines] = useState<string[] | null>(null);
   const [translating, setTranslating] = useState(false);
 
+  const prefersReducedMotion = usePrefersReducedMotion();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef(new Map<number, HTMLElement>());
   const wordRefs = useRef(new Map<string, HTMLSpanElement>());
   const clockRef = useRef({ baseTimeSec: 0, baseWallMs: 0, isPlaying: false });
+  const translateAbortRef = useRef<AbortController | null>(null);
   const manualScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const programmaticScroll = useRef(false);
 
@@ -85,14 +89,31 @@ function LyricsViewContent({
     [lyrics],
   );
 
+  const textIndexByLine = useMemo(() => {
+    if (!parsed) {
+      return [] as number[];
+    }
+    let counter = 0;
+    return parsed.lines.map((item) => {
+      if (item.isInstrumental) {
+        return -1;
+      }
+      const idx = counter;
+      counter += 1;
+      return idx;
+    });
+  }, [parsed]);
+
   const totalOffsetMs = (lyrics?.syncOffsetMs ?? 0) + (parsed?.headerOffsetMs ?? 0) + localOffsetMs;
 
-  // Clean up manual scroll debounce timer on unmount.
+  // Clean up manual scroll debounce timer and pending translation request on unmount.
   useEffect(() => () => {
     if (manualScrollTimer.current) {
       clearTimeout(manualScrollTimer.current);
       manualScrollTimer.current = null;
     }
+    translateAbortRef.current?.abort();
+    translateAbortRef.current = null;
   }, []);
 
   // 60 fps animation loop: runs only while playing; paints once on pause/seek.
@@ -149,7 +170,7 @@ function LyricsViewContent({
       cancelled = true;
       window.cancelAnimationFrame(frameId);
     };
-  }, [parsed, totalOffsetMs, player.isPlaying, player.currentTime, player.track?.id, track.id]);
+  }, [parsed, totalOffsetMs, player.isPlaying, player.track?.id, track.id]);
 
   // Smooth auto-scroll when active line advances (unless paused by user).
   useEffect(() => {
@@ -161,9 +182,6 @@ function LyricsViewContent({
     if (!element || !container) {
       return;
     }
-    const prefersReducedMotion = typeof window !== "undefined"
-      && typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     programmaticScroll.current = true;
     const targetTop = element.offsetTop - container.clientHeight * 0.34;
     container.scrollTo({
@@ -174,7 +192,7 @@ function LyricsViewContent({
       programmaticScroll.current = false;
     }, 360);
     return () => window.clearTimeout(resetTimer);
-  }, [activeIndex, autoScrollPaused]);
+  }, [activeIndex, autoScrollPaused, prefersReducedMotion]);
 
   const handleUserScroll = (): void => {
     if (programmaticScroll.current) {
@@ -207,20 +225,34 @@ function LyricsViewContent({
   };
 
   const handleTranslate = (lang: TranslateLanguage | ""): void => {
+    translateAbortRef.current?.abort();
+    translateAbortRef.current = null;
     setTranslateLang(lang);
     if (!lang) {
       setTranslatedLines(null);
+      setTranslating(false);
       return;
     }
+    const controller = new AbortController();
+    translateAbortRef.current = controller;
     setTranslating(true);
     setError(null);
-    void getLyricsService().translateForTrack(track.id, lang).then((res) => {
-      setTranslatedLines(res.lines);
-    }).catch(() => {
+    void getLyricsService().translateForTrack(track.id, lang, controller.signal).then((res) => {
+      if (!controller.signal.aborted) {
+        setTranslatedLines(res.lines);
+      }
+    }).catch((err: unknown) => {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+        return;
+      }
       setError("No se pudo traducir la letra en este momento.");
       setTranslateLang("");
       setTranslatedLines(null);
-    }).finally(() => setTranslating(false));
+    }).finally(() => {
+      if (!controller.signal.aborted) {
+        setTranslating(false);
+      }
+    });
   };
 
   if (loading) {
@@ -348,17 +380,10 @@ function LyricsViewContent({
           onScroll={handleUserScroll}
         >
           {parsed.lines.map((line, index) => {
-            const prefersReducedMotion = typeof window !== "undefined"
-              && typeof window.matchMedia === "function"
-              && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            const distance = parsed.synced && activeIndex >= 0
-              ? Math.abs(index - activeIndex)
-              : 0;
             const isActive = parsed.synced && index === activeIndex;
             const isPast = parsed.synced && activeIndex >= 0 && index < activeIndex;
-            const blurLevel = !parsed.synced || prefersReducedMotion || autoScrollPaused || distance === 0
-              ? 0
-              : Math.min(1.4, distance * 0.45);
+            const textIndex = textIndexByLine[index] ?? -1;
+            const translation = translatedLines && textIndex >= 0 ? translatedLines[textIndex] : null;
 
             if (line.isInstrumental) {
               return (
@@ -395,15 +420,9 @@ function LyricsViewContent({
                   className="lyric-line is-plain"
                 >
                   {line.text}
-                  {translatedLines && (() => {
-                    const textIndex = parsed.lines
-                      .slice(0, index)
-                      .filter((item) => !item.isInstrumental).length;
-                    const translation = translatedLines[textIndex];
-                    return translation ? (
-                      <span className="lyric-translation">{translation}</span>
-                    ) : null;
-                  })()}
+                  {translation ? (
+                    <span className="lyric-translation">{translation}</span>
+                  ) : null}
                 </p>
               );
             }
@@ -425,7 +444,6 @@ function LyricsViewContent({
                   isPast ? "is-past" : "",
                 ].filter(Boolean).join(" ")}
                 aria-current={isActive ? "true" : undefined}
-                style={blurLevel > 0 ? { filter: `blur(${blurLevel}px)` } : undefined}
                 onClick={() => handleSeekLine(line.startMs)}
               >
                 {line.words && line.words.length > 0 ? (
@@ -450,15 +468,9 @@ function LyricsViewContent({
                 ) : (
                   line.text
                 )}
-                {translatedLines && (() => {
-                  const textIndex = parsed.lines
-                    .slice(0, index)
-                    .filter((item) => !item.isInstrumental).length;
-                  const translation = translatedLines[textIndex];
-                  return translation ? (
-                    <span className="lyric-translation">{translation}</span>
-                  ) : null;
-                })()}
+                {translation ? (
+                  <span className="lyric-translation">{translation}</span>
+                ) : null}
               </button>
             );
           })}
@@ -486,6 +498,7 @@ function LyricsViewContent({
           setTranslateLang("");
           setTranslatedLines(null);
           setError(null);
+          showToast("Letras guardadas.");
         }}
       />
 

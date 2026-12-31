@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 
 import { getAudiusPlayer, type AudiusPlayerState } from "../audio/audius-player";
 import { getLocalFilePlayer, type LocalPlayerState } from "../audio/local-file-player";
@@ -38,6 +38,26 @@ export default function QueueList({
   const audiusPlayer = getAudiusPlayer();
   const localPlayer = getLocalFilePlayer();
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [liveMessage, setLiveMessage] = useState("");
+
+  const handleQueueKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+    total: number,
+    title: string,
+    move: (from: number, to: number) => void,
+  ): void => {
+    if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
+      return;
+    }
+    const targetIndex = event.key === "ArrowUp" ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= total) {
+      return;
+    }
+    event.preventDefault();
+    move(index, targetIndex);
+    setLiveMessage(`${title} movida a la posición ${targetIndex + 1} de ${total}.`);
+  };
 
   const isAudius = source === "audius";
   const isLocal = source === "local";
@@ -189,6 +209,13 @@ export default function QueueList({
                       type="button"
                       className="queue-track"
                       aria-current={index === audius.currentIndex ? "true" : undefined}
+                      onKeyDown={(event) => handleQueueKeyDown(
+                        event,
+                        index,
+                        audius.queue.length,
+                        item.title,
+                        (from, to) => audiusPlayer.moveQueueEntry(from, to),
+                      )}
                       onClick={() => audiusPlayer.playFromQueue(audius.queue, index)}
                     >
                       <strong>{item.title}</strong>
@@ -275,6 +302,13 @@ export default function QueueList({
                       type="button"
                       className="queue-track"
                       aria-current={item.id === local.activeTrackId ? "true" : undefined}
+                      onKeyDown={(event) => handleQueueKeyDown(
+                        event,
+                        index,
+                        local.tracks.length,
+                        item.title,
+                        (from, to) => localPlayer.moveTrack(from, to),
+                      )}
                       onClick={() => localPlayer.playTrack(item)}
                     >
                       <strong>{item.title}</strong>
@@ -361,6 +395,13 @@ export default function QueueList({
                       type="button"
                       className="queue-track"
                       aria-current={entry.entryId === player.currentEntryId ? "true" : undefined}
+                      onKeyDown={(event) => handleQueueKeyDown(
+                        event,
+                        index,
+                        player.queue.length,
+                        entry.track.title,
+                        (_from, to) => playerStore.moveQueueEntry(entry.entryId, to),
+                      )}
                       onClick={() => {
                         void playerStore.playEntry(entry.entryId).catch((error: unknown) => {
                           console.error("Queue playback failed.", error);
@@ -413,6 +454,9 @@ export default function QueueList({
           )}
         </>
       )}
+      <p className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {liveMessage}
+      </p>
       <ConfirmDialog
         open={confirmClearOpen}
         title="¿Vaciar la cola?"
