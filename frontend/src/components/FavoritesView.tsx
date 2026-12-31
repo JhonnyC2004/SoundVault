@@ -115,9 +115,14 @@ export default function FavoritesView({
 
   return (
     <section aria-labelledby="favorites-heading">
-      <p className="eyebrow">Tu colección</p>
-      <h1 id="favorites-heading">Favoritos</h1>
-      <p className="section-description">Las pistas que has guardado.</p>
+      <div className="section-heading">
+        <h1 id="favorites-heading">Favoritos</h1>
+        {auth.status === "authenticated" && !loading && tracks.length > 0 && (
+          <span className="section-count">
+            {tracks.length} {tracks.length === 1 ? "pista" : "pistas"}
+          </span>
+        )}
+      </div>
       {auth.status === "anonymous" && (
         <p className="empty-state">
           Inicia sesión para consultar y administrar tus pistas favoritas.{" "}

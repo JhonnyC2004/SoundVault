@@ -240,7 +240,6 @@ export default function LoginView({
             <h1 id="account-heading" className="account-display-name" title={auth.user.displayName}>
               {auth.user.displayName}
             </h1>
-            <p className="account-hero-subtitle">Tu santuario personal en SoundVault</p>
           </div>
         </header>
 

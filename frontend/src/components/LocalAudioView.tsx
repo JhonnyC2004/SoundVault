@@ -17,12 +17,12 @@ import { openHelpModal } from "./HelpModal";
 import {
   IconDisc,
   IconFolder,
+  IconHelpCircle,
   IconLyrics,
   IconPause,
   IconPlay,
   IconX,
 } from "./Icons";
-import RouteLink from "./RouteLink";
 import SyncedLyricsPanel from "./SyncedLyricsPanel";
 import TrackCover from "./TrackCover";
 
@@ -31,11 +31,7 @@ function formatSize(bytes: number): string {
   return `${mb.toFixed(1)} MB`;
 }
 
-export default function LocalAudioView({
-  navigate,
-}: {
-  navigate: (path: string) => void;
-}) {
+export default function LocalAudioView() {
   const [readingMeta, setReadingMeta] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [fileNotice, setFileNotice] = useState<string | null>(null);
@@ -175,59 +171,68 @@ export default function LocalAudioView({
 
   return (
     <section aria-labelledby="local-audio-heading">
-      <h1 id="local-audio-heading">Música local</h1>
-      <p className="section-description">
-        Abre archivos de audio (MP3, FLAC, WAV, M4A, OGG) junto con letras sincronizadas <code>.lrc</code> opcionales del mismo nombre.
-        Leemos título, artista, álbum y portada en tu navegador; la lista dura solo durante esta pestaña (se limpia al recargar).{" "}
-        <button type="button" className="inline-help-link" onClick={() => openHelpModal("lyrics")}>
-          ¿Cómo adjuntar letras?
-        </button>
-      </p>
-
-      <div className="form-actions local-actions">
-        <label className="button button-primary import-file-btn">
-          <IconFolder size={17} />
-          <span>{readingMeta ? "Leyendo etiquetas…" : "Elegir audio y letras (.lrc)"}</span>
-          <input
-            type="file"
-            accept="audio/*,.lrc,.txt"
-            multiple
-            className="visually-hidden"
-            onChange={handleFiles}
-          />
-        </label>
-        {activeTrack && (
-          <label className="button button-secondary import-file-btn">
-            <IconLyrics size={16} />
-            <span>Adjuntar .lrc</span>
-            <input
-              type="file"
-              accept=".lrc,.txt,text/plain"
-              className="visually-hidden"
-              onChange={attachLyricToActive}
-            />
-          </label>
-        )}
-        {tracks.length > 0 && (
+      <div className="section-heading">
+        <div>
+          <h1 id="local-audio-heading">Música local</h1>
+          <p className="section-subtitle-inline">
+            MP3, FLAC, WAV, M4A u OGG · Solo en esta sesión.
+          </p>
+        </div>
+        <div className="heading-actions">
           <button
             type="button"
-            className="button button-secondary"
-            onClick={() => {
-              if (tracks.length >= 2) {
-                setConfirmClearOpen(true);
-              } else {
-                clearLocalList();
-              }
-            }}
+            className="icon-button"
+            aria-label="Cómo adjuntar letras LRC"
+            onClick={() => openHelpModal("lyrics")}
           >
-            <IconX size={16} />
-            <span>Limpiar lista</span>
+            <IconHelpCircle size={19} />
           </button>
-        )}
-        <RouteLink href="/library" navigate={navigate} className="button button-secondary">
-          Volver a Biblioteca
-        </RouteLink>
+          <label className="button button-primary import-file-btn">
+            <IconFolder size={17} />
+            <span>{readingMeta ? "Leyendo…" : "Elegir archivos"}</span>
+            <input
+              type="file"
+              accept="audio/*,.lrc,.txt"
+              multiple
+              className="visually-hidden"
+              onChange={handleFiles}
+            />
+          </label>
+        </div>
       </div>
+
+      {(activeTrack || tracks.length > 0) && (
+        <div className="form-actions local-actions">
+          {activeTrack && (
+            <label className="button button-secondary import-file-btn">
+              <IconLyrics size={16} />
+              <span>Adjuntar LRC</span>
+              <input
+                type="file"
+                accept=".lrc,.txt,text/plain"
+                className="visually-hidden"
+                onChange={attachLyricToActive}
+              />
+            </label>
+          )}
+          {tracks.length > 0 && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => {
+                if (tracks.length >= 2) {
+                  setConfirmClearOpen(true);
+                } else {
+                  clearLocalList();
+                }
+              }}
+            >
+              <IconX size={16} />
+              <span>Limpiar lista</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {fileNotice && <p className="notice notice-error" role="alert">{fileNotice}</p>}
       {state.error && <p className="notice notice-error" role="alert">{state.error}</p>}

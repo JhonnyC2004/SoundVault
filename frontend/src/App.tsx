@@ -512,7 +512,7 @@ function MainRoute({
     return <PlaylistImportView navigate={navigate} />;
   }
   if (pathname === "/local") {
-    return <LocalAudioView navigate={navigate} />;
+    return <LocalAudioView />;
   }
   if (pathname === "/favorites") {
     return <FavoritesView navigate={navigate} />;

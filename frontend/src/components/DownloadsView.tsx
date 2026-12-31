@@ -7,6 +7,7 @@ import { showToast } from "../stores/toastStore";
 import { formatDownloadErrorCode } from "../utils/labels";
 import ConfirmDialog from "./ConfirmDialog";
 import { openHelpModal } from "./HelpModal";
+import { IconHelpCircle } from "./Icons";
 import TrackRow from "./TrackRow";
 
 type PendingConfirm = {
@@ -122,14 +123,17 @@ export default function DownloadsView({
 
   return (
     <section aria-labelledby="downloads-heading">
-      <h1 id="downloads-heading">Descargas offline</h1>
-      <p className="section-description">
-        Aquí aparecen tus pistas verificadas de SoundVault para escuchar sin conexión.
-        Los MP3 guardados desde Audius se guardan en tu dispositivo y tus archivos propios se abren en Música local.{" "}
-        <button type="button" className="inline-help-link" onClick={() => openHelpModal("offline")}>
-          ¿Cómo funciona?
+      <div className="section-heading">
+        <h1 id="downloads-heading">Descargas</h1>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Cómo funcionan las descargas offline"
+          onClick={() => openHelpModal("offline")}
+        >
+          <IconHelpCircle size={19} />
         </button>
-      </p>
+      </div>
       {offline.isCheckingConnection && <p role="status">Verificando conexión…</p>}
       {offline.error && <p className="notice notice-error" role="alert">{offline.error}</p>}
       {catalogError && (
@@ -145,14 +149,15 @@ export default function DownloadsView({
         </div>
       )}
 
-      <section className="storage-summary" aria-labelledby="storage-heading">
+      <section className="storage-summary storage-summary-compact" aria-labelledby="storage-heading">
         <div className="storage-summary-copy">
-          <h2 id="storage-heading">Almacenamiento offline</h2>
-          <p>
-            Descargas verificadas: {formatBytes(offline.storage.storedBytes)}
-            {" · "}Uso del navegador: {formatBytes(offline.storage.browserUsageBytes)}
-            {" · "}Capacidad disponible: {formatBytes(offline.storage.availableBytes)}
-          </p>
+          <div className="storage-summary-meta">
+            <h2 id="storage-heading">Bóveda offline</h2>
+            <span>
+              {formatBytes(offline.storage.storedBytes)} guardados
+              {offline.storage.availableBytes !== null ? ` · ${formatBytes(offline.storage.availableBytes)} libres` : ""}
+            </span>
+          </div>
           {storageRatio !== null && (
             <div
               className="storage-bar"
@@ -165,12 +170,9 @@ export default function DownloadsView({
               <div className="storage-bar-fill" style={{ width: `${Math.max(2, storageRatio)}%` }} />
             </div>
           )}
-          <small className="field-hint">
-            Proteger descargas pide al navegador que no borre automáticamente tus pistas guardadas.
-          </small>
         </div>
         <button type="button" className="button button-secondary" onClick={requestPersistence}>
-          Proteger descargas offline
+          Proteger
         </button>
       </section>
       {persistenceMessage && <p className="notice" role="status">{persistenceMessage}</p>}

@@ -141,15 +141,16 @@ export default function PlaylistImportView({
 
   return (
     <section aria-labelledby="import-heading">
-      <p className="eyebrow">Solo metadatos · Catálogo autorizado</p>
-      <h1 id="import-heading">Importar playlist</h1>
-      <p className="section-description">
-        Sube un archivo CSV/JSON exportado de Spotify o Apple Music (o pega líneas{" "}
-        <code>Artista - Título</code>). SoundVault busca coincidencias exclusivamente en su catálogo autorizado.
-      </p>
+      <div className="section-heading">
+        <div>
+          <h1 id="import-heading">Importar playlist</h1>
+          <p className="section-subtitle-inline">
+            Sube un CSV, JSON o pega líneas Artista - Título.
+          </p>
+        </div>
+      </div>
       {auth.status !== "authenticated" && (
         <p className="notice" role="status">
-          Puedes buscar coincidencias sin iniciar sesión; para guardar la playlist necesitarás tu cuenta.{" "}
           <RouteLink
             href="/login?next=/import"
             navigate={(path) => {
@@ -161,8 +162,9 @@ export default function PlaylistImportView({
               navigate(path);
             }}
           >
-            Iniciar sesión
+            Inicia sesión
           </RouteLink>
+          {" "}para guardar la playlist en tu cuenta.
         </p>
       )}
 
@@ -233,9 +235,6 @@ export default function PlaylistImportView({
               Limpiar
             </button>
           )}
-          <RouteLink href="/library" navigate={navigate} className="button button-secondary">
-            Volver a Biblioteca
-          </RouteLink>
         </div>
       </div>
 
