@@ -847,18 +847,26 @@ a {
 
 .help-sheet {
   width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 18px 20px;
+  gap: 12px;
 }
 
 .help-guide-list {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   margin: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .help-guide-card {
   display: grid;
-  gap: 6px;
-  padding: 12px 14px;
+  gap: 4px;
+  padding: 10px 12px;
   border: 1px solid var(--sv-border);
   border-radius: var(--sv-radius-sm);
   background: var(--sv-bg-elevated);
@@ -878,8 +886,13 @@ a {
 .help-guide-card dd {
   margin: 0;
   color: var(--sv-text-muted);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.help-sheet .form-actions {
+  flex: 0 0 auto;
+  padding-top: 4px;
 }
 
 .feedback-help-callout {

@@ -507,8 +507,8 @@
   }
 
   :root[data-modal-open="true"] .toast-host {
-    top: calc(64px + env(safe-area-inset-top, 0px));
-    bottom: auto;
+    top: auto;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   }
 }
 

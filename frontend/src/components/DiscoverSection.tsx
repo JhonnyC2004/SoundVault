@@ -131,13 +131,14 @@ export default function DiscoverSection({
       return;
     }
     setStartingRadio(true);
-    void getCatalogService().getRadio(seed.id).then((radio) => {
-      void playerStore.setQueue([seed, ...radio.items], 0).catch((error: unknown) => {
+    void getCatalogService().getRadio(seed.id).then((radio) => (
+      playerStore.setQueue([seed, ...radio.items], 0).then(() => {
+        showToast(`Radio iniciada (${radio.items.length + 1} pistas).`);
+      }).catch((error: unknown) => {
         console.error("Radio playback failed.", error);
         showToast("No se pudo iniciar la reproducción de la radio.");
-      });
-      showToast(`Radio iniciada (${radio.items.length + 1} pistas).`);
-    }).catch(() => {
+      })
+    )).catch(() => {
       showToast("No se pudo iniciar la radio.");
     }).finally(() => setStartingRadio(false));
   };

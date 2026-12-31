@@ -34,16 +34,23 @@ function wrapCanvasText(
   return lines;
 }
 
-function renderShareCardBlob(
+async function renderShareCardBlob(
   track: PublicTrack,
   selectedLines: string[],
-): Promise<Blob | null> {
+): Promise<{ blob: Blob | null; truncated: boolean }> {
+  if (typeof document !== "undefined" && document.fonts?.ready) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Proceed with fallback fonts if Font Loading API fails.
+    }
+  }
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
   canvas.height = 1080;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
-    return Promise.resolve(null);
+    return { blob: null, truncated: false };
   }
 
   const palette = deriveAmbientPalette(track.album?.title ?? track.artist.name ?? track.title);
@@ -73,19 +80,42 @@ function renderShareCardBlob(
     888,
   );
 
+  // Pick largest font size that fits selected lyrics cleanly above the brand mark.
+  const maxContentHeight = 560;
+  let fontSize = 58;
+  let lineHeight = 76;
+  let paragraphGap = 18;
+  let wrappedBlocks: string[][] = [];
+  for (const candidate of [58, 50, 44, 38, 34]) {
+    fontSize = candidate;
+    lineHeight = Math.round(candidate * 1.32);
+    paragraphGap = Math.round(candidate * 0.3);
+    ctx.font = `600 ${fontSize}px Newsreader, Georgia, serif`;
+    wrappedBlocks = selectedLines.map((line) => wrapCanvasText(ctx, line, 888));
+    const totalLines = wrappedBlocks.reduce((acc, block) => acc + block.length, 0);
+    const totalHeight = totalLines * lineHeight + Math.max(0, wrappedBlocks.length - 1) * paragraphGap;
+    if (totalHeight <= maxContentHeight) {
+      break;
+    }
+  }
+
   ctx.fillStyle = "#f2eee8";
-  ctx.font = "600 58px Newsreader, Georgia, serif";
+  ctx.font = `600 ${fontSize}px Newsreader, Georgia, serif`;
   let y = 340;
-  for (const rawLine of selectedLines) {
-    const wrapped = wrapCanvasText(ctx, rawLine, 888);
+  let truncated = false;
+  for (const wrapped of wrappedBlocks) {
     for (const chunk of wrapped) {
-      if (y > 880) {
+      if (y > 895) {
+        truncated = true;
         break;
       }
       ctx.fillText(chunk, 96, y);
-      y += 78;
+      y += lineHeight;
     }
-    y += 18;
+    if (truncated) {
+      break;
+    }
+    y += paragraphGap;
   }
 
   ctx.fillStyle = "#d4a359";
@@ -97,7 +127,8 @@ function renderShareCardBlob(
   ctx.font = "600 28px 'IBM Plex Sans', system-ui, sans-serif";
   ctx.fillText("SoundVault", 148, 986);
 
-  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((result) => resolve(result), "image/png"));
+  return { blob, truncated };
 }
 
 export default function LyricsShareSheet({
@@ -164,7 +195,7 @@ export default function LyricsShareSheet({
     }
     setBusy(true);
     setFeedback(null);
-    void renderShareCardBlob(track, selectedTexts).then((blob) => {
+    void renderShareCardBlob(track, selectedTexts).then(({ blob, truncated }) => {
       if (!blob) {
         setFeedback("No se pudo generar la imagen.");
         return;
@@ -175,7 +206,9 @@ export default function LyricsShareSheet({
       anchor.download = `${track.title.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}-soundvault.png`;
       anchor.click();
       URL.revokeObjectURL(url);
-      setFeedback("Tarjeta descargada en PNG.");
+      setFeedback(truncated
+        ? "Tarjeta descargada en PNG (se recortó parte del texto por longitud)."
+        : "Tarjeta descargada en PNG.");
     }).finally(() => setBusy(false));
   };
 
@@ -185,7 +218,7 @@ export default function LyricsShareSheet({
     }
     setBusy(true);
     setFeedback(null);
-    void renderShareCardBlob(track, selectedTexts).then(async (blob) => {
+    void renderShareCardBlob(track, selectedTexts).then(async ({ blob, truncated }) => {
       if (!blob) {
         setFeedback("No se pudo generar la imagen.");
         return;
@@ -197,12 +230,17 @@ export default function LyricsShareSheet({
           title: `${track.title} — ${track.artist.name}`,
           text: selectedTexts.join("\n"),
         });
-        setFeedback("Tarjeta compartida.");
+        setFeedback(truncated
+          ? "Tarjeta compartida (parte del texto se ajustó por longitud)."
+          : "Tarjeta compartida.");
       } else {
         handleDownload();
       }
-    }).catch(() => {
-      setFeedback("Se canceló o no fue posible compartir.");
+    }).catch((shareError: unknown) => {
+      if (shareError instanceof DOMException && shareError.name === "AbortError") {
+        return;
+      }
+      setFeedback("No fue posible compartir la tarjeta en este dispositivo.");
     }).finally(() => setBusy(false));
   };
 

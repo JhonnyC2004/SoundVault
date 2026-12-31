@@ -50,17 +50,58 @@ export default function QueueList({
   const executeClearQueue = (): void => {
     setConfirmClearOpen(false);
     if (isAudius) {
+      const singleItem = audius.queue.length === 1 ? audius.queue[0] : null;
       audiusPlayer.clearQueue();
       onQueueCleared?.("audius");
-      showToast("Cola de Audius vaciada.");
+      if (singleItem) {
+        showToast("Cola de Audius vaciada.", {
+          action: {
+            label: "Deshacer",
+            onAction: () => {
+              audiusPlayer.restoreQueueEntry(singleItem, 0);
+              showToast(`Restaurada en la cola: ${singleItem.title}`);
+            },
+          },
+        });
+      } else {
+        showToast("Cola de Audius vaciada.");
+      }
     } else if (isLocal) {
-      localPlayer.clearQueue();
-      onQueueCleared?.("local");
-      showToast("Lista local vaciada.");
+      const singleItem = local.tracks.length === 1 ? local.tracks[0] : null;
+      if (singleItem) {
+        localPlayer.removeTrack(singleItem.id, true);
+        onQueueCleared?.("local");
+        showToast("Lista local vaciada.", {
+          action: {
+            label: "Deshacer",
+            onAction: () => {
+              localPlayer.restoreTrack(singleItem, 0);
+              showToast(`Restaurada en lista local: ${singleItem.title}`);
+            },
+          },
+        });
+      } else {
+        localPlayer.clearQueue();
+        onQueueCleared?.("local");
+        showToast("Lista local vaciada.");
+      }
     } else {
+      const singleEntry = player.queue.length === 1 ? player.queue[0] : null;
       playerStore.clearQueue();
       onQueueCleared?.("catalog");
-      showToast("Cola vaciada.");
+      if (singleEntry) {
+        showToast("Cola vaciada.", {
+          action: {
+            label: "Deshacer",
+            onAction: () => {
+              playerStore.restoreQueueEntry(singleEntry.track, 0);
+              showToast(`Restaurada en la cola: ${singleEntry.track.title}`);
+            },
+          },
+        });
+      } else {
+        showToast("Cola vaciada.");
+      }
     }
     onAfterClear?.();
   };
@@ -155,7 +196,7 @@ export default function QueueList({
                             action: {
                               label: "Deshacer",
                               onAction: () => {
-                                audiusPlayer.addToQueue(item);
+                                audiusPlayer.restoreQueueEntry(item, index);
                                 showToast(`Restaurada en la cola: ${item.title}`);
                               },
                             },
@@ -321,7 +362,7 @@ export default function QueueList({
                               action: {
                                 label: "Deshacer",
                                 onAction: () => {
-                                  playerStore.addToQueue(removedTrack);
+                                  playerStore.restoreQueueEntry(removedTrack, index);
                                   showToast(`Restaurada en la cola: ${removedTrack.title}`);
                                 },
                               },

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { popPopoverLayer, pushPopoverLayer } from "../utils/modal-manager";
 import { IconMoreHorizontal } from "./Icons";
 
 export interface ActionMenuItem {
@@ -89,6 +90,8 @@ export default function ActionMenu({
       return undefined;
     }
 
+    pushPopoverLayer(menuId);
+
     const handlePointerDown = (event: PointerEvent): void => {
       const target = event.target as Node | null;
       if (
@@ -129,12 +132,13 @@ export default function ActionMenu({
     window.addEventListener("resize", handleResize);
     window.addEventListener("scroll", handleScroll, true);
     return () => {
+      popPopoverLayer(menuId);
       document.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("scroll", handleScroll, true);
     };
-  }, [open]);
+  }, [open, menuId]);
 
   if (visibleItems.length === 0) {
     return null;

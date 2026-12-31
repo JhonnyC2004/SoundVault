@@ -359,14 +359,15 @@
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--sv-transition), color var(--sv-transition);
+  transition: color 120ms ease;
 }
 
 .source-tab:hover {
   color: var(--sv-text);
 }
 
-.source-tab.active {
+.source-tab.active,
+.source-tab[aria-selected="true"] {
   background: var(--sv-accent);
   color: var(--sv-accent-ink);
   box-shadow: 0 2px 8px rgb(0 0 0 / 28%);

@@ -156,9 +156,22 @@ export default function AddToPlaylistSheet({
         )}
 
         {!loading && !loadError && playlists.length === 0 && (
-          <p className="empty-state">
-            No tienes playlists editables todavía. Crea una en tu Biblioteca para añadir pistas.
-          </p>
+          <div className="empty-state">
+            <p>No tienes playlists editables todavía. Crea una en tu Biblioteca para añadir pistas.</p>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => {
+                onClose();
+                if (typeof window !== "undefined") {
+                  window.history.pushState(null, "", "/library");
+                  window.dispatchEvent(new PopStateEvent("popstate"));
+                }
+              }}
+            >
+              Ir a Biblioteca
+            </button>
+          </div>
         )}
 
         {!loading && !loadError && playlists.length > 0 && (

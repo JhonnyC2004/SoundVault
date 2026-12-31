@@ -70,6 +70,19 @@ export class AudiusPlayerService {
     return true;
   }
 
+  restoreQueueEntry(track: AudiusTrackItem, index: number): void {
+    if (this.state.queue.some((item) => item.id === track.id)) {
+      return;
+    }
+    const queue = [...this.state.queue];
+    const targetIndex = Math.max(0, Math.min(index, queue.length));
+    queue.splice(targetIndex, 0, track);
+    const nextIndex = this.state.currentIndex >= targetIndex
+      ? this.state.currentIndex + 1
+      : this.state.currentIndex;
+    this.update({ queue, currentIndex: nextIndex });
+  }
+
   removeFromQueue(trackId: string): void {
     const removedIndex = this.state.queue.findIndex((item) => item.id === trackId);
     if (removedIndex < 0) {

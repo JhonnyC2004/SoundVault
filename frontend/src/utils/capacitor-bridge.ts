@@ -3,7 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 
-import { getOpenModalCount } from "./modal-manager";
+import { getOpenModalCount, hasOpenPopover } from "./modal-manager";
 
 let initialized = false;
 
@@ -33,7 +33,7 @@ export function initNativeBridge(): void {
   void SplashScreen.hide().catch(() => undefined);
 
   void CapacitorApp.addListener("backButton", ({ canGoBack }) => {
-    if (getOpenModalCount() > 0 && typeof window !== "undefined") {
+    if ((hasOpenPopover() || getOpenModalCount() > 0) && typeof window !== "undefined") {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       return;
     }

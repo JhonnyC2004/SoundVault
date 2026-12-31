@@ -125,6 +125,19 @@
   box-shadow: var(--sv-shadow-bar);
 }
 
+.bottom-player.is-empty {
+  display: none;
+}
+
+.app-shell.player-empty .main-content {
+  padding-bottom: 56px;
+}
+
+.app-shell.player-empty .sidebar,
+.app-shell.player-empty .side-panel {
+  padding-bottom: 24px;
+}
+
 .mini-progress-bar {
   display: none;
   position: absolute;

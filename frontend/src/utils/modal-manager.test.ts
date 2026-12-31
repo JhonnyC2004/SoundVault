@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   arePlayerShortcutsBlocked,
   getOpenModalCount,
+  hasOpenPopover,
   isTopModalLayer,
   popModalLayer,
+  popPopoverLayer,
   pushModalLayer,
+  pushPopoverLayer,
 } from "./modal-manager";
 
 function createFakeElement(attrs: Record<string, string> = {}, parent: HTMLElement | null = null) {
@@ -107,5 +110,21 @@ describe("modal-manager", () => {
 
     popModalLayer("now-playing");
     expect(arePlayerShortcutsBlocked()).toBe(false);
+  });
+
+  it("tracks open popovers and blocks dialog Escape/shortcuts while a popover is open", () => {
+    pushModalLayer("now-playing", null, { allowPlayerShortcuts: true });
+    expect(hasOpenPopover()).toBe(false);
+    expect(arePlayerShortcutsBlocked()).toBe(false);
+
+    pushPopoverLayer("action-menu-1");
+    expect(hasOpenPopover()).toBe(true);
+    expect(arePlayerShortcutsBlocked()).toBe(true);
+
+    popPopoverLayer("action-menu-1");
+    expect(hasOpenPopover()).toBe(false);
+    expect(arePlayerShortcutsBlocked()).toBe(false);
+
+    popModalLayer("now-playing");
   });
 });

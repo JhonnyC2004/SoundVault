@@ -152,6 +152,21 @@ export default function LocalAudioView({
   const palette = deriveAmbientPalette(activeTrack?.album ?? activeTrack?.artist ?? activeTrack?.title ?? "local");
 
   const clearLocalList = (): void => {
+    const singleItem = tracks.length === 1 ? tracks[0] : null;
+    if (singleItem) {
+      player.removeTrack(singleItem.id, true);
+      setConfirmClearOpen(false);
+      showToast("Lista local vaciada.", {
+        action: {
+          label: "Deshacer",
+          onAction: () => {
+            player.restoreTrack(singleItem, 0);
+            showToast(`Restaurada en lista local: ${singleItem.title}`);
+          },
+        },
+      });
+      return;
+    }
     player.clearAll();
     setConfirmClearOpen(false);
     showToast("Lista local vaciada.");
@@ -162,7 +177,7 @@ export default function LocalAudioView({
       <h1 id="local-audio-heading">Música local</h1>
       <p className="section-description">
         Abre archivos de audio (MP3, FLAC, WAV, M4A, OGG) junto con letras sincronizadas <code>.lrc</code> opcionales del mismo nombre.
-        Leemos título, artista, álbum y portada en tu navegador, y la reproducción continúa mientras navegas.{" "}
+        Leemos título, artista, álbum y portada en tu navegador; la lista dura solo durante esta pestaña (se limpia al recargar).{" "}
         <button type="button" className="inline-help-link" onClick={() => openHelpModal("lyrics")}>
           ¿Cómo adjuntar letras?
         </button>

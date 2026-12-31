@@ -48,6 +48,9 @@ export const playerStore = {
   addToQueue(track: PublicTrack) {
     return getPlayerService().addToQueue(track);
   },
+  restoreQueueEntry(track: PublicTrack, index: number) {
+    return getPlayerService().restoreQueueEntry(track, index);
+  },
   removeFromQueue(entryId: string): Promise<void> {
     return getPlayerService().removeFromQueue(entryId);
   },

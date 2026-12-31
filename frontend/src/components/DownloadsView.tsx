@@ -187,7 +187,9 @@ export default function DownloadsView({
 
       <div className="collection-heading">
         <h2>Disponibles offline</h2>
-        <span>{completed.length} pistas · {formatBytes(offline.storage.storedBytes)}</span>
+        <span>
+          {completed.length} {completed.length === 1 ? "pista" : "pistas"} · {formatBytes(offline.storage.storedBytes)}
+        </span>
       </div>
       {completed.length === 0 && (
         <p className="empty-state">

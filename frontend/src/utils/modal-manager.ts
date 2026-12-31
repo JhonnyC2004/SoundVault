@@ -9,6 +9,7 @@ export interface ModalLayerOptions {
 }
 
 const modalStack: ModalLayerEntry[] = [];
+const openPopovers = new Set<string>();
 
 function resolveLayerRoot(entry: ModalLayerEntry): HTMLElement | null {
   if (!entry.element) {
@@ -43,6 +44,8 @@ function syncBackgroundInert(): void {
   }
   const backgroundRoot = document.querySelector<HTMLElement>("[data-modal-inert-root]");
   setInert(backgroundRoot, hasModal);
+  const skipLink = document.querySelector<HTMLElement>(".skip-link");
+  setInert(skipLink, hasModal);
 
   for (let index = 0; index < modalStack.length; index += 1) {
     const isTop = index === modalStack.length - 1;
@@ -92,8 +95,23 @@ export function getOpenModalCount(): number {
 }
 
 export function arePlayerShortcutsBlocked(): boolean {
+  if (openPopovers.size > 0) {
+    return true;
+  }
   if (modalStack.length === 0) {
     return false;
   }
   return !modalStack[modalStack.length - 1]?.allowPlayerShortcuts;
+}
+
+export function pushPopoverLayer(id: string): void {
+  openPopovers.add(id);
+}
+
+export function popPopoverLayer(id: string): void {
+  openPopovers.delete(id);
+}
+
+export function hasOpenPopover(): boolean {
+  return openPopovers.size > 0;
 }

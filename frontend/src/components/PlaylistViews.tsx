@@ -452,12 +452,18 @@ export function PlaylistDetailView({
               setTracksError(messageFromError(catalogError, "No se pudo cargar el catálogo de pistas."));
             }
           }
-          const result = await getPlaylistService().listMembers(
-            playlistId,
-            controller.signal,
-          );
-          if (!controller.signal.aborted) {
-            setMembers(result.items);
+          try {
+            const result = await getPlaylistService().listMembers(
+              playlistId,
+              controller.signal,
+            );
+            if (!controller.signal.aborted) {
+              setMembers(result.items);
+            }
+          } catch (membersRequestError: unknown) {
+            if (!controller.signal.aborted) {
+              setMemberError(messageFromError(membersRequestError, "No se pudieron cargar los miembros de la playlist."));
+            }
           }
         }
         if (!controller.signal.aborted) {

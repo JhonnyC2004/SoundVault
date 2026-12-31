@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type RefObject } from "react";
 
 import {
+  hasOpenPopover,
   isTopModalLayer,
   popModalLayer,
   pushModalLayer,
@@ -15,20 +16,23 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
 
+function isVisibleFocusable(element: HTMLElement): boolean {
+  if (element.hasAttribute("inert") || element.getAttribute("aria-hidden") === "true") {
+    return false;
+  }
+  if (typeof element.getClientRects === "function") {
+    return element.getClientRects().length > 0;
+  }
+  return element.offsetParent !== null;
+}
+
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   const modalFocusable = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
-    .filter((element) => (
-      !element.hasAttribute("inert")
-      && element.getAttribute("aria-hidden") !== "true"
-      && element.offsetParent !== null
-    ));
+    .filter(isVisibleFocusable);
   const toastHost = document.querySelector<HTMLElement>(".toast-host");
   const toastActions = toastHost
     ? Array.from(toastHost.querySelectorAll<HTMLElement>(".toast-action, .toast-close"))
-      .filter((element) => (
-        !element.hasAttribute("inert")
-        && element.offsetParent !== null
-      ))
+      .filter(isVisibleFocusable)
     : [];
   return [...modalFocusable, ...toastActions];
 }
@@ -89,7 +93,7 @@ export function useAccessibleDialog({
     });
 
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (!isTopModalLayer(modalId)) {
+      if (!isTopModalLayer(modalId) || hasOpenPopover()) {
         return;
       }
 

@@ -199,6 +199,23 @@ export class PlayerService {
     return entry;
   }
 
+  restoreQueueEntry(trackInput: PublicTrack, index: number): QueueEntry {
+    const track = PublicTrackSchema.parse(trackInput);
+    const entry = { entryId: crypto.randomUUID(), track };
+    const queue = [...this.state.queue];
+    const targetIndex = Math.max(0, Math.min(index, queue.length));
+    queue.splice(targetIndex, 0, entry);
+    if (this.state.shuffle) {
+      const order = [...this.queueOrder];
+      order.splice(Math.max(0, Math.min(targetIndex, order.length)), 0, entry.entryId);
+      this.queueOrder = order;
+    } else {
+      this.queueOrder = queue.map(({ entryId }) => entryId);
+    }
+    this.update({ queue });
+    return entry;
+  }
+
   removeFromQueue(entryId: string): Promise<void> {
     const removedIndex = this.state.queue.findIndex((entry) => entry.entryId === entryId);
     if (removedIndex < 0) {
