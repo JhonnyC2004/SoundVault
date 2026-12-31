@@ -266,7 +266,12 @@ function TrackCatalog({
   return (
     <section aria-labelledby="catalog-heading">
       <div className="section-heading">
-        <h1 id="catalog-heading">Inicio</h1>
+        <div>
+          <h1 id="catalog-heading">Inicio</h1>
+          <p className="catalog-heading-subtitle">
+            Catálogo SoundVault, streaming abierto de Audius y tus archivos locales.
+          </p>
+        </div>
       </div>
       {loading && (
         <div className="skeleton-list" role="status" aria-label="Cargando catálogo">

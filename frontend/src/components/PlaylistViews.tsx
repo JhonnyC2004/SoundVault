@@ -84,6 +84,7 @@ export function LibraryView({
   const [createError, setCreateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const [filterText, setFilterText] = useState("");
   const createNameRef = useRef<HTMLInputElement | null>(null);
 
   const requestCloseCreate = (): void => {
@@ -257,21 +258,72 @@ export function LibraryView({
           )}
         </>
       )}
-      {!loading && playlists.length > 0 && (
-        <ul className="playlist-list">
-          {playlists.map((playlist) => (
-            <li key={playlist.id}>
-              <RouteLink href={`/playlists/${playlist.id}`} navigate={navigate}>
-                <strong>{playlist.name}</strong>
-                <span>{playlist.description || "Sin descripción"} · {playlist.trackCount} pistas</span>
-                <span className="playlist-badge">
-                  {playlist.visibility === "PUBLIC" ? "Pública" : "Privada"} · {formatPlaylistRole(playlist.role)}
-                </span>
-              </RouteLink>
-            </li>
-          ))}
-        </ul>
-      )}
+      {!loading && playlists.length > 0 && (() => {
+        const query = filterText.trim().toLocaleLowerCase();
+        const visiblePlaylists = query
+          ? playlists.filter((playlist) => (
+            playlist.name.toLocaleLowerCase().includes(query)
+            || (playlist.description ?? "").toLocaleLowerCase().includes(query)
+            || formatPlaylistRole(playlist.role).toLocaleLowerCase().includes(query)
+          ))
+          : playlists;
+        return (
+          <>
+            {playlists.length >= 2 && (
+              <div className="library-filter-bar">
+                <label className="visually-hidden" htmlFor="library-filter-input">
+                  Filtrar playlists
+                </label>
+                <input
+                  id="library-filter-input"
+                  type="search"
+                  placeholder="Filtrar por nombre o rol…"
+                  value={filterText}
+                  onChange={(event) => setFilterText(event.currentTarget.value)}
+                />
+              </div>
+            )}
+            {visiblePlaylists.length === 0 ? (
+              <p className="empty-state">No hay playlists que coincidan con «{filterText.trim()}».</p>
+            ) : (
+              <ul className="playlist-list">
+                {visiblePlaylists.map((playlist) => {
+                  const palette = deriveAmbientPalette(playlist.name);
+                  return (
+                    <li key={playlist.id}>
+                      <RouteLink
+                        href={`/playlists/${playlist.id}`}
+                        navigate={navigate}
+                        className="playlist-card-link"
+                      >
+                        <span
+                          className="playlist-cover-thumb"
+                          aria-hidden="true"
+                          style={{
+                            background: `linear-gradient(135deg, ${palette.coverStart}, ${palette.coverEnd})`,
+                          }}
+                        >
+                          <IconFolder size={22} />
+                        </span>
+                        <span className="playlist-card-body">
+                          <strong>{playlist.name}</strong>
+                          <span>
+                            {playlist.description || "Sin descripción"} · {playlist.trackCount}{" "}
+                            {playlist.trackCount === 1 ? "pista" : "pistas"}
+                          </span>
+                          <span className="playlist-badge">
+                            {playlist.visibility === "PUBLIC" ? "Pública" : "Privada"} · {formatPlaylistRole(playlist.role)}
+                          </span>
+                        </span>
+                      </RouteLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        );
+      })()}
       {nextCursor && (
         <button
           type="button"

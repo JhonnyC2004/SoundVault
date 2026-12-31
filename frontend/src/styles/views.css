@@ -307,9 +307,9 @@
   font-size: 12.5px;
 }
 
-.import-badge-ok {
-  background: rgb(125 184 146 / 14%) !important;
-  color: var(--sv-success) !important;
+.import-result-row .import-badge-ok {
+  background: rgb(125 184 146 / 14%);
+  color: var(--sv-success);
 }
 
 .local-actions {
@@ -735,6 +735,46 @@
   gap: 6px;
   min-height: 70px;
   padding: 14px 16px;
+}
+
+.playlist-list a.playlist-card-link {
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.playlist-cover-thumb {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: var(--sv-radius-sm);
+  color: rgb(255 255 255 / 90%);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 32%);
+}
+
+.playlist-card-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.playlist-card-body strong,
+.playlist-card-body > span:not(.playlist-badge) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-filter-bar {
+  margin: 0 0 14px;
+  max-width: 360px;
+}
+
+.catalog-heading-subtitle {
+  margin: 4px 0 0;
+  color: var(--sv-text-muted);
+  font-size: 13.5px;
 }
 
 .playlist-list a:hover,

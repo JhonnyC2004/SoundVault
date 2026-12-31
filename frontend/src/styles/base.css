@@ -617,7 +617,21 @@ a {
   color: var(--sv-accent-ink);
   cursor: pointer;
   box-shadow: var(--sv-shadow-elev);
-  transition: transform var(--sv-transition), background-color var(--sv-transition);
+  transition: transform var(--sv-transition), background-color var(--sv-transition), opacity var(--sv-transition);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .catalog-card-play {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  .catalog-card:hover .catalog-card-play,
+  .catalog-card:focus-within .catalog-card-play,
+  .catalog-card.is-current .catalog-card-play {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .catalog-card-play:hover {

@@ -122,7 +122,6 @@
 }
 
 .lyric-line:hover {
-  filter: none !important;
   color: var(--sv-text);
 }
 
@@ -313,10 +312,10 @@
   line-height: 1.25;
 }
 
-.share-card-empty {
-  color: var(--sv-text-muted) !important;
-  font-size: 14px !important;
-  font-weight: 500 !important;
+.share-card-lines .share-card-empty {
+  color: var(--sv-text-muted);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .share-card-brand {

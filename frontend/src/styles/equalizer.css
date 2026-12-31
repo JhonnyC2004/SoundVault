@@ -29,8 +29,8 @@
   padding: 22px;
   border: 1px solid var(--sv-border-strong);
   border-radius: var(--sv-radius-lg);
-  background: #14161c;
-  background-color: #14161c;
+  background: var(--sv-bg-elevated);
+  background-color: var(--sv-bg-elevated);
   box-shadow: 0 24px 64px rgb(0 0 0 / 72%);
   display: grid;
   gap: 18px;
