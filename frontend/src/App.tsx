@@ -663,7 +663,7 @@ function QueuePanel({
           {isAudius ? (
             <div className="lyrics-empty">
               <h3>Letras no disponibles</h3>
-              <p>Las letras sincronizadas aplican a pistas del catálogo y archivos locales con <code>.lrc</code>.</p>
+              <p>Las letras sincronizadas están disponibles en el catálogo y en archivos locales con letras LRC.</p>
             </div>
           ) : isLocal && local.track?.lyricsContent ? (
             <SyncedLyricsPanel
@@ -677,7 +677,7 @@ function QueuePanel({
           ) : isLocal ? (
             <div className="lyrics-empty">
               <h3>Sin letras cargadas</h3>
-              <p>Abre Música local para adjuntar un archivo <code>.lrc</code>.</p>
+              <p>Abre Música local para adjuntar un archivo de letras LRC.</p>
               <button
                 type="button"
                 className="button button-secondary"
@@ -1128,7 +1128,14 @@ export default function App() {
     seekBy: (seconds) => getPlaybackCoordinator().seekBy(seconds),
     changeVolumeBy: (amount) => getPlaybackCoordinator().changeVolumeBy(amount),
     toggleMute: () => getPlaybackCoordinator().toggleMute(),
-    cycleRepeatMode: () => getPlaybackCoordinator().cycleRepeatMode(),
+    cycleRepeatMode: () => {
+      const source = getPlaybackCoordinator().getActiveSource();
+      if (source === "audius" || source === "local") {
+        showToast("El modo repetir solo está disponible en el catálogo SoundVault.");
+        return;
+      }
+      getPlaybackCoordinator().cycleRepeatMode();
+    },
     nextTrack: () => getPlaybackCoordinator().nextTrack(),
     previousTrack: () => getPlaybackCoordinator().previousTrack(),
     focusSearch: () => {
@@ -1262,7 +1269,59 @@ export default function App() {
     bind("nexttrack", () => coord.nextTrack());
     bind("seekbackward", (details) => coord.seekBy(-Math.abs(details.seekOffset ?? 5)));
     bind("seekforward", (details) => coord.seekBy(Math.abs(details.seekOffset ?? 5)));
+    bind("seekto", (details) => {
+      if (typeof details.seekTime !== "number" || !Number.isFinite(details.seekTime)) {
+        return;
+      }
+      if (isAudiusActive) {
+        getAudiusPlayer().seek(details.seekTime);
+      } else if (isLocalActive) {
+        getLocalFilePlayer().seek(details.seekTime);
+      }
+    });
   }, [activeSource, audiusState.track, audiusState.isPlaying, localState.track, localState.isPlaying]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
+      return;
+    }
+    if (activeSource !== "audius" && activeSource !== "local") {
+      return;
+    }
+    const session = navigator.mediaSession;
+    if (typeof session.setPositionState !== "function") {
+      return;
+    }
+    const isAudiusActive = activeSource === "audius" && audiusState.track !== null;
+    const isLocalActive = activeSource === "local" && localState.track !== null;
+    if (!isAudiusActive && !isLocalActive) {
+      return;
+    }
+    const duration = isAudiusActive
+      ? (audiusState.duration || audiusState.track!.durationSeconds)
+      : localState.duration;
+    const position = isAudiusActive ? audiusState.currentTime : localState.currentTime;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      return;
+    }
+    try {
+      session.setPositionState({
+        duration,
+        playbackRate: 1,
+        position: Math.max(0, Math.min(position, duration)),
+      });
+    } catch {
+      // Ignore invalid MediaSession position state in unsupported browsers.
+    }
+  }, [
+    activeSource,
+    audiusState.track,
+    audiusState.currentTime,
+    audiusState.duration,
+    localState.track,
+    localState.currentTime,
+    localState.duration,
+  ]);
 
   const sleepRemainingSeconds = sleepEndAt === null
     ? null

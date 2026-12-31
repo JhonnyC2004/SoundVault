@@ -281,6 +281,12 @@ export class AudiusPlayerService {
     }
   }
 
+  refreshVolume(): void {
+    if (this.audio) {
+      this.audio.volume = (this.state.muted ? 0 : this.state.volume) * this.fadeMultiplier;
+    }
+  }
+
   changeVolumeBy(amount: number): void {
     this.setVolume(Math.max(0, Math.min(1, this.state.volume + amount)));
   }
@@ -325,9 +331,9 @@ export class AudiusPlayerService {
         ? audio.duration
         : (this.state.track?.durationSeconds ?? 0);
       const cf = loadCrossfadeSettings();
+      const baseVolume = this.state.volume * this.fadeMultiplier;
       if (cf.enabled && !this.state.muted && total > cf.durationSeconds * 2) {
         const remaining = total - time;
-        const baseVolume = this.state.volume * this.fadeMultiplier;
         if (time < cf.durationSeconds) {
           audio.volume = baseVolume * computeFadeInGain(time / cf.durationSeconds);
         } else if (remaining <= cf.durationSeconds && remaining >= 0) {
@@ -335,6 +341,8 @@ export class AudiusPlayerService {
         } else {
           audio.volume = baseVolume;
         }
+      } else {
+        audio.volume = this.state.muted ? 0 : baseVolume;
       }
       this.update({ currentTime: time });
     });

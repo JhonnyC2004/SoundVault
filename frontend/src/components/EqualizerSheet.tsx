@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
+import { getAudiusPlayer } from "../audio/audius-player";
 import {
   EQUALIZER_PRESETS,
   EQ_BANDS,
@@ -191,7 +192,7 @@ export default function EqualizerSheet({
         </div>
 
         <div className="eq-crossfade" role="group" aria-labelledby="eq-crossfade-heading">
-          <h3 id="eq-crossfade-heading" className="eq-section-label">Transición entre pistas</h3>
+          <h3 id="eq-crossfade-heading" className="eq-section-label">Fundido entrada/salida (solo Audius)</h3>
           <div className="eq-enable-row">
             <span className="eq-enable-label">
               Fundido suave ({crossfade.enabled ? `${crossfade.durationSeconds} s` : "desactivado"})
@@ -200,15 +201,21 @@ export default function EqualizerSheet({
               type="button"
               role="switch"
               aria-checked={crossfade.enabled}
-              aria-label="Activar fundido suave entre pistas"
+              aria-label="Activar fundido de entrada y salida en Audius"
               className={crossfade.enabled ? "eq-switch is-on" : "eq-switch"}
-              onClick={() => updateCrossfade({ ...crossfade, enabled: !crossfade.enabled })}
+              onClick={() => {
+                const next = { ...crossfade, enabled: !crossfade.enabled };
+                updateCrossfade(next);
+                if (!next.enabled) {
+                  getAudiusPlayer().refreshVolume();
+                }
+              }}
             >
               <span className="eq-switch-thumb" />
             </button>
           </div>
           <p className="field-hint">
-            Aplica un fundido de entrada y salida en pistas de Audius (no afecta al catálogo ni a archivos locales).
+            Aplica un fundido suave al inicio y al final de cada pista de Audius (no afecta al catálogo ni a archivos locales).
           </p>
           {crossfade.enabled && (
             <input

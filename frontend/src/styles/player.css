@@ -643,3 +643,11 @@ input[type="range"] {
   min-height: 280px;
 }
 
+
+.sheet-source-hint {
+  margin: -4px 0 0;
+  color: var(--sv-text-subtle);
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.35;
+}

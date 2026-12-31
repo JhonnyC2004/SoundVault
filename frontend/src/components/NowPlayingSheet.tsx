@@ -422,7 +422,7 @@ export default function NowPlayingSheet({
           <IconLyrics size={32} />
           <h3>Letras no disponibles para Audius</h3>
           <p>
-            Las letras sincronizadas están disponibles para pistas del catálogo y archivos locales con <code>.lrc</code>.
+            El streaming abierto de Audius no incluye letras sincronizadas. Disponibles en el catálogo SoundVault y archivos locales con letras LRC.
           </p>
         </div>
       ) : isLocal && local.track?.lyricsContent ? (
@@ -437,7 +437,7 @@ export default function NowPlayingSheet({
         <div className="lyrics-empty">
           <IconLyrics size={32} />
           <h3>Sin letras para este archivo</h3>
-          <p>Puedes adjuntar un archivo .lrc desde Música local.</p>
+          <p>Puedes adjuntar un archivo de letras LRC desde Música local.</p>
           <button
             type="button"
             className="button button-secondary"
@@ -604,6 +604,11 @@ export default function NowPlayingSheet({
           {player.repeatMode === "one" ? <IconRepeatOne size={20} /> : <IconRepeat size={20} />}
         </button>
       </div>
+      {hasActiveTrack && !isCatalog && (
+        <p className="sheet-source-hint" role="note">
+          Aleatorio y repetir solo están disponibles en el catálogo SoundVault.
+        </p>
+      )}
 
       <div className="sheet-volume">
         <button
