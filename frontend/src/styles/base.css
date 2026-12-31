@@ -6,12 +6,18 @@ html,
 body {
   background: var(--sv-bg);
   color: var(--sv-text);
+  overscroll-behavior: none;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-width: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   background-image: radial-gradient(ellipse 80% 42% at 50% -18%, rgb(212 163 89 / 4%), transparent 62%);
   background-attachment: fixed;
   color: var(--sv-text);
@@ -36,6 +42,25 @@ input,
 textarea,
 select {
   -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+[role="button"],
+[role="tab"] {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.button:not(:disabled):active,
+.icon-button:not(:disabled):active,
+.play-button:not(:disabled):active,
+.sheet-play-btn:not(:disabled):active,
+.catalog-card-play:not(:disabled):active {
+  transform: scale(0.97);
+  transition-duration: 100ms;
 }
 
 button {
@@ -99,6 +124,7 @@ a {
   grid-template-columns: var(--sv-sidebar-width) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .app-shell.panel-visible {
@@ -113,12 +139,14 @@ a {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   padding: 24px 14px calc(var(--sv-player-height) + 64px);
   border-right: 1px solid var(--sv-border);
   background: var(--sv-surface);
   backdrop-filter: var(--sv-glass-blur);
   -webkit-backdrop-filter: var(--sv-glass-blur);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sidebar > a {
@@ -539,8 +567,10 @@ a {
   max-width: 420px;
 }
 
-.track-play:hover {
-  transform: scale(1.05);
+@media (hover: hover) and (pointer: fine) {
+  .track-play:hover {
+    transform: scale(1.05);
+  }
 }
 
 .track-info,
@@ -594,10 +624,12 @@ a {
   transition: transform var(--sv-transition), background-color var(--sv-transition), border-color var(--sv-transition);
 }
 
-.catalog-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--sv-border-strong);
-  background: var(--sv-surface-raised);
+@media (hover: hover) and (pointer: fine) {
+  .catalog-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--sv-border-strong);
+    background: var(--sv-surface-raised);
+  }
 }
 
 .catalog-card.is-current {
@@ -892,6 +924,7 @@ a {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 4px;
 }
 
@@ -940,3 +973,10 @@ a {
   font-size: 13px;
 }
 
+
+.sheet-body,
+.eq-sheet,
+.lyrics-scroll,
+.local-lyrics-card {
+  overscroll-behavior: contain;
+}

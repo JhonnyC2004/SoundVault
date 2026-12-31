@@ -61,6 +61,8 @@
   grid-auto-columns: minmax(156px, 180px);
   gap: 14px;
   overflow-x: auto;
+  touch-action: pan-y;
+  scroll-snap-type: x proximity;
   margin-inline: -10px;
   padding: 2px 10px 10px;
   scroll-padding-inline: 10px;
@@ -78,13 +80,16 @@
   border: 1px solid var(--sv-border);
   border-radius: var(--sv-radius-md);
   background: var(--sv-surface);
+  scroll-snap-align: start;
   transition: transform var(--sv-transition), border-color var(--sv-transition), background-color var(--sv-transition);
 }
 
-.discover-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--sv-border-strong);
-  background: var(--sv-surface-raised);
+@media (hover: hover) and (pointer: fine) {
+  .discover-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--sv-border-strong);
+    background: var(--sv-surface-raised);
+  }
 }
 
 .discover-card-cover {

@@ -13,8 +13,10 @@
   grid-column: 3;
   grid-row: 1;
   height: 100vh;
+  height: 100dvh;
   min-width: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 22px 18px calc(var(--sv-player-height) + 40px);
   border-left: 1px solid var(--sv-border);
   background: var(--sv-surface);
@@ -640,6 +642,7 @@ input[type="range"] {
 .side-lyrics-content {
   display: grid;
   height: calc(100vh - 220px);
+  height: calc(100dvh - 220px);
   min-height: 280px;
 }
 
