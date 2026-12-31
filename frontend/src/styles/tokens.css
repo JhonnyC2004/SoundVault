@@ -43,6 +43,7 @@
   --sv-shadow-float: 0 18px 44px rgb(0 0 0 / 52%);
   --sv-shadow-bar: 0 -10px 36px rgb(0 0 0 / 48%);
   --sv-shadow-elev: 0 8px 20px rgb(0 0 0 / 38%);
+  --sv-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --sv-transition: 200ms cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Layout metrics */

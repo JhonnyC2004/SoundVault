@@ -883,9 +883,11 @@ export function PlaylistDetailView({
 
           {canEdit && detailTab === "manage" && (
             <div
+              key="manage"
               id="playlist-panel-manage"
               role="tabpanel"
               aria-labelledby="playlist-tab-manage"
+              className="tab-panel-view"
             >
             <form className="playlist-create-form playlist-edit-form" onSubmit={updatePlaylist} noValidate>
               <h2>Detalles</h2>
@@ -940,9 +942,11 @@ export function PlaylistDetailView({
 
           {detailTab === "tracks" && (
           <div
+            key="tracks"
             id="playlist-panel-tracks"
             role={canEdit ? "tabpanel" : undefined}
             aria-labelledby={canEdit ? "playlist-tab-tracks" : undefined}
+            className="tab-panel-view"
           >
           {canEdit && (
             <div className="add-track-form">
@@ -1059,10 +1063,11 @@ export function PlaylistDetailView({
 
           {canEdit && detailTab === "members" && (
             <section
+              key="members"
               id="playlist-panel-members"
               role="tabpanel"
               aria-labelledby="playlist-tab-members"
-              className="members-section"
+              className="members-section tab-panel-view"
             >
               <h2 id="members-heading">Miembros</h2>
               <p className="section-description">

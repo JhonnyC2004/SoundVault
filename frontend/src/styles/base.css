@@ -980,3 +980,38 @@ a {
 .local-lyrics-card {
   overscroll-behavior: contain;
 }
+
+/* ---------- Unified Tab & Route Panel Entrance (emil-design-eng / choreograph) ---------- */
+
+@keyframes sv-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.route-view,
+.tab-panel-view {
+  animation: sv-panel-in 180ms var(--sv-ease-out) both;
+}
+
+.sheet-mode-tab,
+.panel-tab,
+.source-tab {
+  transition:
+    background-color 180ms var(--sv-ease-out),
+    color 180ms var(--sv-ease-out),
+    border-color 180ms var(--sv-ease-out),
+    box-shadow 180ms var(--sv-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-view,
+  .tab-panel-view {
+    animation: none;
+  }
+}

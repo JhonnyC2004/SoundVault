@@ -260,9 +260,11 @@ export default function LoginView({
       </div>
 
       <div
+        key={mode}
         id="auth-panel-form"
         role="tabpanel"
         aria-labelledby={mode === "login" ? "auth-tab-login" : "auth-tab-register"}
+        className="tab-panel-view"
       >
         <form className="playlist-create-form auth-form" onSubmit={handleSubmit} noValidate>
           {mode === "register" && (

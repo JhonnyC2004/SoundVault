@@ -460,10 +460,11 @@ export default function SearchView({
 
       {source === "audius" && (
         <div
+          key="audius"
           id="search-panel-audius"
           role="tabpanel"
           aria-labelledby="search-tab-audius"
-          className="audius-results-block"
+          className="audius-results-block tab-panel-view"
         >
           <div className="collection-heading">
             <h2>{query.length >= 2 ? `Resultados para "${query}"` : "Tendencias en Audius"}</h2>
@@ -624,9 +625,11 @@ export default function SearchView({
 
       {source === "catalog" && (
         <div
+          key="catalog"
           id="search-panel-catalog"
           role="tabpanel"
           aria-labelledby="search-tab-catalog"
+          className="tab-panel-view"
         >
           {autoSwitchedOffline && !offline.isOnline && (
             <p className="notice" role="status">

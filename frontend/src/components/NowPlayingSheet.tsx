@@ -387,10 +387,11 @@ export default function NowPlayingSheet({
 
   const artworkNode = (
     <div
+      key={isDesktop ? "artwork-desktop" : "artwork-mobile"}
       id={panelId("artwork")}
       role={isDesktop ? undefined : "tabpanel"}
       aria-labelledby={isDesktop ? undefined : tabId("artwork")}
-      className="sheet-artwork-stage"
+      className={isDesktop ? "sheet-artwork-stage" : "sheet-artwork-stage tab-panel-view"}
     >
       <div className={isPlaying ? "sheet-artwork-card is-playing" : "sheet-artwork-card"}>
         <div className="sheet-artwork-glow" aria-hidden="true" />
@@ -422,10 +423,11 @@ export default function NowPlayingSheet({
 
   const lyricsNode = (
     <div
+      key="lyrics"
       id={panelId("lyrics")}
       role="tabpanel"
       aria-labelledby={tabId("lyrics")}
-      className="sheet-lyrics-stage"
+      className="sheet-lyrics-stage tab-panel-view"
     >
       {isAudius ? (
         <div className="lyrics-empty">
@@ -465,10 +467,11 @@ export default function NowPlayingSheet({
 
   const queueNode = (
     <div
+      key="queue"
       id={panelId("queue")}
       role="tabpanel"
       aria-labelledby={tabId("queue")}
-      className="sheet-queue-stage"
+      className="sheet-queue-stage tab-panel-view"
     >
       <QueueList
         source={queueSource}

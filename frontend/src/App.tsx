@@ -651,10 +651,11 @@ function QueuePanel({
       </div>
       {tab === "queue" ? (
         <div
+          key="queue"
           id="panel-content-queue"
           role="tabpanel"
           aria-labelledby="panel-tab-queue"
-          className="queue-content"
+          className="queue-content tab-panel-view"
         >
           <QueueList
             source={resolvedSource}
@@ -665,10 +666,11 @@ function QueuePanel({
         </div>
       ) : (
         <div
+          key="lyrics"
           id="panel-content-lyrics"
           role="tabpanel"
           aria-labelledby="panel-tab-lyrics"
-          className="queue-content side-lyrics-content"
+          className="queue-content side-lyrics-content tab-panel-view"
         >
           {isAudius ? (
             <div className="lyrics-empty">
@@ -1505,7 +1507,9 @@ export default function App() {
               <span>Sin conexión. Las pistas descargadas y verificadas siguen disponibles.</span>
             </p>
           )}
-          <MainRoute pathname={pathname} navigate={navigate} />
+          <div key={pathname} className="route-view">
+            <MainRoute pathname={pathname} navigate={navigate} />
+          </div>
         </main>
         {panelOpen && (
           <QueuePanel
