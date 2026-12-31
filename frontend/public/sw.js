@@ -1,4 +1,4 @@
-const CACHE_NAME = "soundvault-app-shell-v2";
+const CACHE_NAME = "soundvault-app-shell-v3";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -86,7 +86,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (request.destination === "script" || request.destination === "style") {
+  if (
+    request.destination === "script"
+    || request.destination === "style"
+    || request.destination === "font"
+  ) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) {
